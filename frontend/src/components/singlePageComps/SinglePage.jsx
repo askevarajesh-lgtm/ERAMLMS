@@ -1,0 +1,1289 @@
+import React from "react";
+import {
+  Box,
+  Button,
+  Card,
+  CardBody,
+  Flex,
+  Heading,
+  Grid,
+  Stack,
+  Text,
+  useDisclosure,
+  Divider,
+  Icon,
+  Spinner,
+  VStack,
+  HStack,
+  Drawer,
+  DrawerOverlay,
+  DrawerContent,
+  DrawerHeader,
+  Badge,
+  DrawerBody,
+  DrawerFooter,
+  DrawerCloseButton,
+  Input,
+  Textarea,
+  useColorModeValue,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalFooter,
+  ModalBody,
+  ModalCloseButton,
+  FormControl,
+  FormLabel,
+  FormErrorMessage
+} from "@chakra-ui/react";
+import { FaPlayCircle, FaFilePdf, FaLock, FaCheckCircle, FaBrain } from "react-icons/fa";
+import { useParams, useLocation, useNavigate } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+// import Payment from "../../Pages/Payment/Payment";
+import convertDateFormat from "../../Redux/AdminReducer/action";
+import { capitalizeFirstLetter } from "../../Redux/UserReducer/action";
+import Navbar from "../UserComponents/UserNavbar";
+import Footer from "../../Pages/Footer";
+import { useSelector } from "react-redux";
+import Quiz from "./Quiz";
+import axios from "axios";
+import SingleAbsolute from "./SingleAbsolute";
+import { useModalToast } from "../../context/GlobalModalToast";
+
+const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
+  const playerRef = React.useRef(null);
+  const intervalRef = React.useRef(null);
+  
+  let videoId = '';
+  if (videoUrl.includes('embed/')) {
+    videoId = videoUrl.split('embed/')[1]?.split('?')[0];
+  } else if (videoUrl.includes('v=')) {
+    videoId = videoUrl.split('v=')[1]?.split('&')[0];
+  } else if (videoUrl.includes('youtu.be/')) {
+    videoId = videoUrl.split('youtu.be/')[1]?.split('?')[0];
+  } else {
+    videoId = videoUrl.split('/').pop()?.split('?')[0];
+  }
+
+  const iframeId = `yt-player-${sectionId}`;
+
+  React.useEffect(() => {
+    if (!window.YT) {
+      const tag = document.createElement('script');
+      tag.src = 'https://www.youtube.com/iframe_api';
+      const firstScriptTag = document.getElementsByTagName('script')[0];
+      firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+    }
+
+    let player;
+    const initPlayer = () => {
+      player = new window.YT.Player(iframeId, {
+        events: {
+          onReady: (event) => {
+            if (initialTime > 0) {
+              event.target.seekTo(initialTime, true);
+            }
+          },
+          onStateChange: async (event) => {
+            if (event.data === window.YT.PlayerState.PLAYING) {
+              intervalRef.current = setInterval(async () => {
+                if (player && player.getCurrentTime) {
+                  const currentTime = Math.round(player.getCurrentTime());
+                  const duration = Math.round(player.getDuration());
+                  if (currentTime > 0) {
+                    try {
+                      const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+                      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
+                        courseId,
+                        sectionId,
+                        position: currentTime,
+                        duration
+                      }, {
+                        headers: { Authorization: `Bearer ${reqToken}` }
+                      });
+                      if (res.data.progress && onComplete) {
+                        onComplete();
+                      }
+                    } catch (e) {
+                      console.log("Error saving position", e);
+                    }
+                  }
+                }
+              }, 4000);
+            } else {
+              clearInterval(intervalRef.current);
+              if (event.data === window.YT.PlayerState.ENDED) {
+                try {
+                  const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+                  await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
+                    courseId,
+                    sectionId
+                  }, {
+                    headers: { Authorization: `Bearer ${reqToken}` }
+                  });
+                  if (onComplete) onComplete();
+                } catch (e) {
+                  console.log("Error marking video completed", e);
+                }
+              }
+            }
+          }
+        }
+      });
+    };
+
+    if (window.YT && window.YT.Player) {
+      initPlayer();
+    } else {
+      window.onYouTubeIframeAPIReady = initPlayer;
+    }
+
+    return () => {
+      clearInterval(intervalRef.current);
+      if (player && player.destroy) player.destroy();
+    };
+  }, [videoId, sectionId, courseId, initialTime, iframeId]);
+
+  return (
+    <iframe
+      id={iframeId}
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+      src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&start=${initialTime}`}
+      title="YouTube Video Player"
+      frameBorder="0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowFullScreen
+    ></iframe>
+  );
+};
+
+const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
+  const videoRef = React.useRef(null);
+  const intervalRef = React.useRef(null);
+  const [loaded, setLoaded] = React.useState(false);
+
+  React.useEffect(() => {
+    if (videoRef.current) {
+      videoRef.current.load();
+      setLoaded(false);
+    }
+  }, [videoUrl]);
+
+  const handlePlay = () => {
+    intervalRef.current = setInterval(async () => {
+      if (videoRef.current) {
+        const currentTime = Math.round(videoRef.current.currentTime);
+        const duration = Math.round(videoRef.current.duration);
+        if (currentTime > 0 && duration > 0) {
+          try {
+            const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+            const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
+              courseId,
+              sectionId,
+              position: currentTime,
+              duration
+            }, {
+              headers: { Authorization: `Bearer ${reqToken}` }
+            });
+            if (res.data.progress && onComplete) {
+              onComplete();
+            }
+          } catch (e) {
+            console.log("Error saving local video position", e);
+          }
+        }
+      }
+    }, 4000);
+  };
+
+  const handlePause = () => {
+    clearInterval(intervalRef.current);
+  };
+
+  const handleEnded = async () => {
+    clearInterval(intervalRef.current);
+    try {
+      const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
+        courseId,
+        sectionId
+      }, {
+        headers: { Authorization: `Bearer ${reqToken}` }
+      });
+      if (onComplete) onComplete();
+    } catch (e) {
+      console.log("Error marking local video completed", e);
+    }
+  };
+
+  React.useEffect(() => {
+    return () => {
+      clearInterval(intervalRef.current);
+    };
+  }, []);
+
+  const onLoadedMetadata = () => {
+    setLoaded(true);
+    if (videoRef.current && initialTime > 0) {
+      videoRef.current.currentTime = initialTime;
+    }
+  };
+
+  return (
+    <video
+      ref={videoRef}
+      src={videoUrl}
+      controls
+      onPlay={handlePlay}
+      onPause={handlePause}
+      onEnded={handleEnded}
+      onLoadedMetadata={onLoadedMetadata}
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: '12px', backgroundColor: '#000' }}
+    />
+  );
+};
+
+export default function SinglePage() {
+  const textColor = useColorModeValue("gray.800", "gray.100");
+  const subTextColor = useColorModeValue("gray.500", "gray.400");
+  const cardBg = useColorModeValue("white", "gray.800");
+  const cardBorder = useColorModeValue("gray.200", "gray.700");
+  const selectedBg = useColorModeValue("purple.50", "purple.900");
+  const selectedBorder = useColorModeValue("purple.500", "purple.300");
+  const hoverBg = useColorModeValue("gray.50", "gray.700");
+  const pageBg = useColorModeValue("gray.50", "gray.900");
+  const [res, setRes] = useState({});
+  const [recommendedCourses, setRecommendedCourses] = useState([]);
+  const { toast, confirm } = useModalToast();
+  const [enrollment, setEnrollment] = useState(null);
+  const [showQuiz, setShowQuiz] = useState(false);
+  const [selectedSection, setSelectedSection] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
+  const [error, setError] = useState(null);
+  const { id } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const userStore = useSelector((store) => store.UserReducer);
+
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
+  
+  const [messages, setMessages] = useState([
+    { sender: "ai", text: "Hello! I am your SkillUp AI tutor. How can I help you understand this course today?" }
+  ]);
+  const [aiInput, setAiInput] = useState("");
+  const [isAiLoading, setIsAiLoading] = useState(false);
+
+  const handleSendAi = async (customPrompt) => {
+    const textToSend = customPrompt || aiInput;
+    if (!textToSend.trim()) return;
+
+    setMessages(prev => [...prev, { sender: "user", text: textToSend }]);
+    setAiInput("");
+    setIsAiLoading(true);
+
+    try {
+      const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${id}/ask-ai`, {
+        question: textToSend,
+        sectionId: selectedSection?._id
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      setMessages(prev => [...prev, { sender: "ai", text: response.data.answer }]);
+    } catch (err) {
+      console.error(err);
+      const errMsg = err.response?.data?.message || err.response?.data || "Sorry, I ran into an issue answering your question. Please try again.";
+      setMessages(prev => [...prev, { sender: "ai", text: errMsg }]);
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
+
+  const getSinglePageData = useCallback(async (id) => {
+    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+    setLoading(true);
+    setError(null);
+    try {
+      const courseRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/courses/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setRes({ course: courseRes.data });
+
+      try {
+        const allRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/courses`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const others = allRes.data.filter(c => c._id !== id);
+        setRecommendedCourses(others.slice(0, 4));
+      } catch (e) {
+        console.log("Failed to fetch recommendations", e);
+      }
+
+      try {
+        const enrollRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/enrollments/my-courses`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const currentEnroll = enrollRes.data.find(en => en.courseId && (en.courseId._id || en.courseId) === id);
+        setEnrollment(currentEnroll);
+      } catch (e) {
+        console.log("Enrollment check failed (likely not enrolled)", e);
+      }
+    } catch (err) {
+      console.log(err);
+      setError(err.response?.data?.message || "Failed to load course data");
+    } finally {
+      setLoading(false);
+    }
+  }, [userStore?.token]);
+
+  const { isOpen: isOtpOpen, onOpen: onOtpOpen, onClose: onOtpClose } = useDisclosure();
+  const [otpInput, setOtpInput] = useState("");
+  const [otpError, setOtpError] = useState("");
+  const [isOtpSubmitting, setIsOtpSubmitting] = useState(false);
+
+  const handleEnroll = async () => {
+    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+    
+    if (res?.course?.isInviteOnly) {
+      setOtpInput("");
+      setOtpError("");
+      onOtpOpen();
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/enroll`, { 
+        courseId: id
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      getSinglePageData(id);
+    } catch (err) {
+      console.log(err);
+      toast({ title: err.response?.data?.message || "Failed to enroll in course", status: "info" });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOtpSubmit = async () => {
+    if (!otpInput.trim()) {
+      setOtpError("Please enter a valid 6-digit OTP code.");
+      return;
+    }
+
+    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+    setIsOtpSubmitting(true);
+    setOtpError("");
+
+    try {
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/enroll`, {
+        courseId: id,
+        otp: otpInput.trim()
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      
+      onOtpClose();
+      setOtpInput("");
+      getSinglePageData(id);
+    } catch (err) {
+      console.log(err);
+      setOtpError(err.response?.data?.message || "Invalid OTP code. Please check your email.");
+    } finally {
+      setIsOtpSubmitting(false);
+    }
+  };
+
+  const handleGenerateQuiz = async () => {
+    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+    setIsGeneratingQuiz(true);
+    try {
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${id}/generate-full-quiz`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      getSinglePageData(id);
+    } catch (err) {
+      console.error(err);
+      setError(err.response?.data?.message || err.response?.data || "Failed to generate AI quiz. Make sure course has content.");
+    } finally {
+      setIsGeneratingQuiz(false);
+    }
+  };
+
+  const [hasAttemptedOtp, setHasAttemptedOtp] = useState(false);
+
+  const autoEnrollWithOTP = useCallback(async (otpCode) => {
+    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+    if (!token) return;
+    
+    setLoading(true);
+    setHasAttemptedOtp(true);
+    try {
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/enroll`, { 
+        courseId: id,
+        otp: otpCode.trim()
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      navigate(location.pathname, { replace: true });
+      getSinglePageData(id);
+    } catch (err) {
+      console.log("Auto-enrollment failed", err);
+      // Remove otp from url to stop loop even if it fails
+      navigate(location.pathname, { replace: true });
+    } finally {
+      setLoading(false);
+    }
+  }, [id, location.pathname, navigate, userStore?.token, getSinglePageData]);
+
+  const isCreatorOrAdmin = userStore?.role === 'admin' || (res?.course?.createdBy === userStore?.userId);
+
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    const otpParam = query.get("otp");
+    if (otpParam && res?.course && !enrollment && !loading && !hasAttemptedOtp) {
+      autoEnrollWithOTP(otpParam);
+    }
+  }, [location.search, res?.course, enrollment, loading, hasAttemptedOtp, autoEnrollWithOTP]);
+
+  useEffect(() => {
+    getSinglePageData(id);
+  }, [id, getSinglePageData]);
+
+  useEffect(() => {
+    if ((enrollment || isCreatorOrAdmin) && !res?.course?.isLocked && !selectedSection && res?.course?.sections?.length > 0) {
+      const incomplete = res.course.sections.find(
+        section => !enrollment?.completedSections?.some(id => id.toString() === section._id.toString())
+      );
+      setSelectedSection(incomplete || res.course.sections[0]);
+    }
+  }, [enrollment, isCreatorOrAdmin, res?.course, selectedSection]);
+
+  useEffect(() => {
+    if (selectedSection && selectedSection.type === 'documentation' && enrollment) {
+      const isAlreadyCompleted = enrollment.completedSections.some(id => id.toString() === selectedSection._id.toString());
+      if (!isAlreadyCompleted) {
+        const markDocumentationCompleted = async () => {
+          try {
+            const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+            await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
+              courseId: id,
+              sectionId: selectedSection._id
+            }, {
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            setEnrollment(prev => {
+              if (!prev) return null;
+              const newCompleted = [...prev.completedSections];
+              if (!newCompleted.some(id => id.toString() === selectedSection._id.toString())) {
+                newCompleted.push(selectedSection._id);
+              }
+              const totalSections = res?.course?.sections?.length || 1;
+              const newProgress = Math.round((newCompleted.length / totalSections) * 100);
+              return {
+                ...prev,
+                completedSections: newCompleted,
+                progress: newProgress
+              };
+            });
+          } catch (e) {
+            console.log("Error marking doc completed", e);
+          }
+        };
+        markDocumentationCompleted();
+      }
+    }
+  }, [selectedSection, enrollment?.completedSections, id, res?.course?.sections?.length, userStore?.token]);
+
+  const renderContent = () => {
+    if (res?.course?.isLocked && !isCreatorOrAdmin) {
+      return (
+        <Box textAlign="center" p={10} bg="red.50" border="1px solid" borderColor="red.200" borderRadius="2xl" boxShadow="sm">
+          <Icon as={FaLock} w={12} h={12} color="red.500" mb={4} />
+          <Heading size="md" color="red.800">Sequential Learning Lock Active</Heading>
+          <Text mt={3} color="red.700" fontWeight="bold" fontSize="sm">
+            {res?.course?.lockReason || "This course is currently locked."}
+          </Text>
+          <Text mt={2} color="gray.600" fontSize="xs">
+            To maintain company compliance standards, you must complete the previous course in this learning bundle first.
+          </Text>
+          <Button mt={6} colorScheme="red" size="sm" borderRadius="xl" onClick={() => navigate('/dashboard')}>
+            Go to Dashboard
+          </Button>
+        </Box>
+      );
+    }
+
+    if (!enrollment && !isCreatorOrAdmin) {
+      return (
+        <Box textAlign="center" p={10} bg="gray.100" borderRadius="md">
+          <Icon as={FaLock} w={10} h={10} color="gray.500" mb={4} />
+          <Heading size="md">Content Locked</Heading>
+          <Text mt={2}>This course is provided by your company. Enroll to start learning.</Text>
+          <Button mt={4} colorScheme="blue" isLoading={loading} onClick={handleEnroll}>Enroll Now</Button>
+        </Box>
+      );
+    }
+
+    if (!selectedSection) {
+      return (
+        <Box textAlign="center" p={10} bg="gray.50" borderRadius="md">
+          <Heading size="md">Select a lesson to start learning</Heading>
+        </Box>
+      );
+    }
+
+    if (selectedSection.type === 'video') {
+      const initialTime = enrollment?.videoPositions?.find(
+        vp => vp.sectionId.toString() === selectedSection._id.toString()
+      )?.position || 0;
+
+      return (
+        <Flex direction={{ base: "column", lg: "row" }} gap={6} align="stretch" w="full">
+          {/* Video Aspect Frame */}
+          <Box flex={selectedSection.transcript ? 3 : 1} position="relative" pb="56.25%" h={0} overflow="hidden" borderRadius="2xl" boxShadow="2xl">
+            {selectedSection.isVideoUpload ? (
+              <LocalVideoResumer
+                videoUrl={selectedSection.content}
+                sectionId={selectedSection._id}
+                courseId={id}
+                initialTime={initialTime}
+                onComplete={() => getSinglePageData(id)}
+              />
+            ) : (
+              <YouTubeResumer
+                videoUrl={selectedSection.content}
+                sectionId={selectedSection._id}
+                courseId={id}
+                initialTime={initialTime}
+                onComplete={() => getSinglePageData(id)}
+              />
+            )}
+          </Box>
+
+          {/* Premium Glassmorphic Transcript Panel */}
+          {selectedSection.transcript && (
+            <Box 
+              flex={1.2} 
+              p={6} 
+              bg="rgba(107, 70, 193, 0.05)" 
+              backdropFilter="blur(8px)"
+              borderRadius="2xl" 
+              border="1px solid" 
+              borderColor="purple.100" 
+              boxShadow="inner"
+              maxH={{ base: "300px", lg: "450px" }}
+              overflowY="auto"
+              display="flex"
+              flexDirection="column"
+            >
+              <Heading size="xs" color="purple.800" mb={3} textTransform="uppercase" letterSpacing="1px" display="flex" alignItems="center" gap={2}>
+                🗣️ Lecture Transcript
+              </Heading>
+              <Text fontSize="xs" lineHeight="relaxed" color="gray.700" textAlign="justify" whiteSpace="pre-wrap">
+                {selectedSection.transcript}
+              </Text>
+            </Box>
+          )}
+        </Flex>
+      );
+    }
+
+    if (selectedSection.type === 'documentation') {
+      const isUrl = selectedSection.content && (
+        selectedSection.content.startsWith('http://') || 
+        selectedSection.content.startsWith('https://') || 
+        selectedSection.content.startsWith('/uploads/') || 
+        selectedSection.content.startsWith('/api/uploads/') || 
+        selectedSection.content.startsWith('blob:')
+      );
+
+      if (!isUrl) {
+        return (
+          <VStack spacing={6} align="stretch" w="full">
+            {/* Header Card */}
+            <Box 
+              p={6} 
+              bg="rgba(107, 70, 193, 0.05)" 
+              backdropFilter="blur(8px)" 
+              borderRadius="2xl" 
+              border="1px solid" 
+              borderColor="purple.100" 
+              boxShadow="sm"
+            >
+              <Heading size="md" color="purple.950" mb={1}>📄 {selectedSection.title || "Lesson Document"}</Heading>
+              <Text fontSize="xs" color="gray.600">Company Compliance Training & Study Materials</Text>
+            </Box>
+
+            {/* Premium Article Container */}
+            <Box 
+              p={8} 
+              bg="white" 
+              borderRadius="2xl" 
+              border="1px solid" 
+              borderColor="gray.200" 
+              boxShadow="xl" 
+              fontSize="md"
+              lineHeight="tall"
+              color="gray.800"
+            >
+              <div 
+                style={{ 
+                  fontFamily: "'Inter', sans-serif",
+                  fontSize: "16px",
+                  lineHeight: "1.8"
+                }}
+                dangerouslySetInnerHTML={{ __html: selectedSection.content }} 
+              />
+            </Box>
+          </VStack>
+        );
+      }
+
+      return (
+        <VStack spacing={6} align="stretch" w="full">
+          {/* Action Header Card */}
+          <Box 
+            p={6} 
+            bg="rgba(107, 70, 193, 0.05)" 
+            backdropFilter="blur(8px)" 
+            borderRadius="2xl" 
+            border="1px solid" 
+            borderColor="purple.100" 
+            boxShadow="sm"
+          >
+            <Flex justify="space-between" align="center" direction={{ base: "column", sm: "row" }} gap={4}>
+              <Box>
+                <Heading size="md" color="purple.950" mb={1}>📄 {selectedSection.title || "Lesson Document"}</Heading>
+                <Text fontSize="xs" color="gray.600">Company Compliance Training & Resource Materials</Text>
+              </Box>
+              <HStack spacing={3}>
+                <Badge colorScheme="purple" p={2} borderRadius="md">
+                  View Only
+                </Badge>
+              </HStack>
+            </Flex>
+          </Box>
+
+          {(() => {
+            const isExternalUrl = selectedSection.content.startsWith('http') && !selectedSection.content.includes('localhost') && !selectedSection.content.includes('127.0.0.1');
+            const baseUrl = selectedSection.content.startsWith('/') ? `${process.env.REACT_APP_API_URL}${selectedSection.content}` : selectedSection.content;
+            const embedUrl = isExternalUrl 
+              ? `https://docs.google.com/gview?url=${encodeURIComponent(baseUrl)}&embedded=true`
+              : `${baseUrl}#toolbar=0`;
+
+            return (
+              <Box h="70vh" borderRadius="2xl" overflow="hidden" border="1px solid" borderColor="gray.200" boxShadow="xl" bg="gray.50">
+                <iframe
+                  src={embedUrl}
+                  width="100%"
+                  height="100%"
+                  title={selectedSection.title}
+                  style={{ border: 'none' }}
+                >
+                  <Box p={10} textAlign="center" mt={20}>
+                    <Text fontSize="lg" fontWeight="bold" mb={4}>Unable to display PDF inline.</Text>
+                    <Button as="a" href={baseUrl} target="_blank" colorScheme="purple" size="md">
+                      Open Document in New Tab
+                    </Button>
+                  </Box>
+                </iframe>
+              </Box>
+            );
+          })()}
+        </VStack>
+      );
+    }
+
+    if (selectedSection.type === 'quiz') {
+      return (
+        <Box p={6} bg="white" borderRadius="2xl" border="1px solid" borderColor="purple.150" boxShadow="xl">
+          <Heading size="md" color="purple.950" mb={4}>📝 {selectedSection.title}</Heading>
+          <Quiz 
+            courseId={id} 
+            quizContent={selectedSection.content} 
+            onComplete={() => {
+              getSinglePageData(id);
+              setSelectedSection(res?.course?.sections[0]);
+            }}
+          />
+        </Box>
+      );
+    }
+
+    return null;
+  };
+
+  if (loading) {
+    return (
+      <Box h="100vh" display="flex" alignItems="center" justifyContent="center">
+        <Spinner size="xl" color="purple.500" thickness="4px" />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return (
+      <Box>
+        <Navbar />
+        <Box pt="100px" maxW="600px" mx="auto" textAlign="center">
+          <Heading color="red.500">Error</Heading>
+          <Text mt={4}>{error}</Text>
+          <Button mt={6} colorScheme="purple" borderRadius="xl" onClick={() => getSinglePageData(id)}>Try Again</Button>
+        </Box>
+      </Box>
+    );
+  }
+
+  const nonQuizSections = res?.course?.sections?.filter(s => s.type !== 'quiz') || [];
+  const completedNonQuizCount = nonQuizSections.filter(s => enrollment?.completedSections?.some(id => id.toString() === s._id.toString())).length;
+  const isFinalQuizLocked = !isCreatorOrAdmin && !!enrollment && nonQuizSections.length > 0 && completedNonQuizCount < nonQuizSections.length;
+
+  return (
+    <Box bg={pageBg} minH="100vh" pt={20} pb={20}>
+      <Flex maxW="1600px" mx="auto" px={{ base: 4, xl: 8 }} direction={{ base: "column", xl: "row" }} gap={6} pt={6}>
+        {/* LEFT COLUMN: Main Content Area */}
+        <Box flex={3} w="full" minW={0}>
+          
+          {/* Top Metadata Bar */}
+          <Flex bg="rgba(107, 70, 193, 0.05)" backdropFilter="blur(10px)" border="1px solid" borderColor="purple.100" p={4} borderRadius="2xl" mb={4} align="center" justify="space-between" boxShadow="sm" direction={{ base: "column", md: "row" }} gap={4}>
+            <Box>
+              <Heading size="md" mb={1} color="purple.950">{res?.course?.title}</Heading>
+              <HStack fontSize="xs" color="gray.600" spacing={4} wrap="wrap">
+                <Text>Instructor: <b>{res?.course?.teacher}</b></Text>
+                <Text>•</Text>
+                <Text>Category: <b>{res?.course?.category}</b></Text>
+                <Text>•</Text>
+                <Text>Created: <b>{convertDateFormat(res?.course?.createdAt)}</b></Text>
+              </HStack>
+            </Box>
+            <HStack>
+              {enrollment && (
+                <Badge colorScheme="green" p={2} borderRadius="md" fontSize="xs">
+                  Progress: {enrollment.progress || 0}%
+                </Badge>
+              )}
+              <SingleAbsolute props={{ ...res?.course, onOpen: handleEnroll, isEnrolled: !!enrollment }} />
+            </HStack>
+          </Flex>
+
+          {/* Dynamic Content Viewer (Video/PDF/Quiz) */}
+          <Box mb={6}>
+            {renderContent()}
+            {selectedSection && (
+              <Heading size="lg" mt={4} color="gray.800">{selectedSection.title}</Heading>
+            )}
+          </Box>
+
+          {/* Description & Curriculum Wrapper */}
+          <Flex direction={{ base: "column", lg: "row" }} gap={6} mb={10}>
+            <Box flex={1} bg={cardBg} p={6} borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
+              <Heading size="md" mb={4} color="gray.800">Course Description</Heading>
+              <Text fontSize="sm" color={subTextColor} lineHeight="tall" whiteSpace="pre-wrap">{res?.course?.description}</Text>
+            </Box>
+            
+            <Box flex={1} bg={cardBg} p={6} borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
+              <Heading size="md" mb={4} color="gray.800">Curriculum</Heading>
+              <Stack spacing={2} maxH="400px" overflowY="auto" pr={2} sx={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { bg: 'purple.200', borderRadius: 'full' } }}>
+                {res?.course?.sections?.map((section, index) => {
+                  const isCompleted = enrollment?.completedSections?.some(id => id.toString() === section._id.toString());
+                  const isThisSectionLocked = (!isCreatorOrAdmin && res?.course?.isLocked) || (section.type === 'quiz' && isFinalQuizLocked);
+
+                  return (
+                    <Card 
+                      key={index} 
+                      variant="outline" 
+                      cursor={((enrollment && !isThisSectionLocked) || isCreatorOrAdmin) ? "pointer" : "not-allowed"}
+                      bg={selectedSection?._id === section._id ? selectedBg : cardBg}
+                      borderColor={selectedSection?._id === section._id ? selectedBorder : cardBorder}
+                      onClick={() => {
+                        if (((enrollment && !isThisSectionLocked) || isCreatorOrAdmin)) {
+                          setSelectedSection(section);
+                        } else if (isThisSectionLocked && section.type === 'quiz') {
+                          toast({ title: "Quiz Locked", description: "You must complete all other videos and documents first.", status: "warning", duration: 3000 });
+                        }
+                      }}
+                      _hover={(enrollment && !isThisSectionLocked) ? { bg: hoverBg } : {}}
+                    >
+                      <CardBody p={3}>
+                        <Flex align="center" gap={3}>
+                          <Icon 
+                            as={isThisSectionLocked ? FaLock : (isCompleted ? FaCheckCircle : (section.type === 'video' ? FaPlayCircle : FaFilePdf))} 
+                            color={isThisSectionLocked ? "red.400" : (isCompleted ? "green.500" : "purple.500")} 
+                          />
+                          <Box flex={1}>
+                            <Text 
+                              fontWeight="bold" 
+                              fontSize="sm"
+                              textDecoration={isCompleted ? "line-through" : "none"}
+                              color={isThisSectionLocked ? subTextColor : (isCompleted ? subTextColor : textColor)}
+                            >
+                              {section.title}
+                            </Text>
+                            <Text fontSize="xs" color={subTextColor}>{capitalizeFirstLetter(section.type)}</Text>
+                          </Box>
+                          {((!enrollment && !isCreatorOrAdmin) || isThisSectionLocked) && <Icon as={FaLock} color={subTextColor} />}
+                        </Flex>
+                      </CardBody>
+                    </Card>
+                  );
+                })}
+                {res?.course?.sections?.length === 0 && (
+                  <Text color="gray.500" fontSize="sm">No content added yet.</Text>
+                )}
+              </Stack>
+
+              {/* Quiz Trigger */}
+              <Box mt={6} pt={4} borderTop="1px solid" borderColor={cardBorder}>
+                {error && (
+                  <Box bg="red.50" p={3} borderRadius="md" border="1px solid" borderColor="red.200" mb={3}>
+                    <Text color="red.700" fontSize="xs" fontWeight="semibold">{error}</Text>
+                  </Box>
+                )}
+                {enrollment?.status === 'Completed' ? (
+                  <Box bg="green.50" p={4} borderRadius="xl" textAlign="center" border="1px solid" borderColor="green.200">
+                    <Text fontWeight="bold" color="green.700" fontSize="sm">Course Completed! 🎉</Text>
+                    <Button 
+                      mt={3} 
+                      size="sm"
+                      colorScheme="green"
+                      borderRadius="full"
+                      onClick={() => {
+                        const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+                        window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${enrollment._id}?token=${token}`, '_blank');
+                      }}
+                    >
+                      Download Certificate
+                    </Button>
+                  </Box>
+                ) : (
+                  <VStack spacing={3} w="full">
+                    {!res?.course?.sections?.find(s => s.type === 'quiz') ? (
+                      <Button 
+                        colorScheme="purple" 
+                        variant="outline"
+                        w="full"
+                        size="sm"
+                        borderRadius="full"
+                        isDisabled={!enrollment || isGeneratingQuiz}
+                        isLoading={isGeneratingQuiz}
+                        onClick={handleGenerateQuiz}
+                      >
+                        {enrollment ? "Generate Final Assessment (AI)" : "Enroll to access Quiz"}
+                      </Button>
+                    ) : (
+                      <Button 
+                        colorScheme="purple" 
+                        w="full"
+                        size="sm"
+                        borderRadius="full"
+                        isDisabled={!enrollment || isFinalQuizLocked}
+                        onClick={() => {
+                          if (isFinalQuizLocked) {
+                            toast({ title: "Quiz Locked", description: "Complete all other modules to unlock the quiz.", status: "warning", duration: 3000 });
+                          } else {
+                            setShowQuiz(true);
+                          }
+                        }}
+                      >
+                        {isFinalQuizLocked ? "Complete all modules to unlock Quiz" : "Take Final Quiz"}
+                      </Button>
+                    )}
+                  </VStack>
+                )}
+              </Box>
+            </Box>
+          </Flex>
+
+          {/* Recommended Courses Wrapper */}
+          <Box mb={10}>
+            <Heading size="md" mb={4} color="gray.800">Recommended Courses</Heading>
+            <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }} gap={4}>
+              {recommendedCourses?.map((c, i) => (
+                <Card 
+                  key={i} 
+                  cursor="pointer" 
+                  borderRadius="2xl" 
+                  overflow="hidden" 
+                  border="1px solid" 
+                  borderColor={cardBorder}
+                  boxShadow="sm"
+                  _hover={{ boxShadow: "md", transform: "translateY(-2px)" }}
+                  transition="all 0.2s"
+                  onClick={() => navigate(`/course/${c._id}`)}
+                >
+                  <Box h="120px" bg="gray.200" position="relative" overflow="hidden">
+                    <img src={c.thumbnail || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop"} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    {c.isInviteOnly && (
+                      <Box position="absolute" top={2} right={2} bg="blackAlpha.700" backdropFilter="blur(4px)" p={1.5} borderRadius="md" color="white" display="flex" alignItems="center" gap={1}>
+                        <Icon as={FaLock} w={3} h={3} />
+                        <Text fontSize="10px" fontWeight="bold">Invite Only</Text>
+                      </Box>
+                    )}
+                  </Box>
+                  <CardBody p={4}>
+                    <Heading size="sm" noOfLines={2} mb={2}>{c.title}</Heading>
+                    <Text fontSize="xs" color="gray.500" noOfLines={1}>{c.teacher}</Text>
+                  </CardBody>
+                </Card>
+              ))}
+              {(!recommendedCourses || recommendedCourses.length === 0) && (
+                <Text fontSize="sm" color="gray.500">No other courses available right now.</Text>
+              )}
+            </Grid>
+          </Box>
+
+        </Box>
+
+        {/* RIGHT COLUMN: Live AI Chat */}
+        <Box flex={1} w={{ base: "100%", xl: "400px" }} minW={{ xl: "350px" }} maxW={{ xl: "450px" }}>
+          <Flex direction="column" h="100%" maxH={{ xl: "calc(100vh - 100px)" }} bg="white" borderRadius="2xl" border="1px solid" borderColor="purple.100" boxShadow="xl" overflow="hidden">
+            {/* Chat Header */}
+            <Flex bg="purple.600" color="white" p={4} align="center" justify="space-between">
+              <HStack>
+                <Icon as={FaBrain} w={5} h={5} />
+                <Heading size="sm" m={0}>Live Course Assistant</Heading>
+              </HStack>
+              <Badge colorScheme="green" variant="solid" display="flex" alignItems="center" gap={1} borderRadius="full" px={2}>
+                <Box w="6px" h="6px" bg="green.200" borderRadius="full" className="pulse-animation" />
+                Online
+              </Badge>
+            </Flex>
+
+            {/* Chat Body */}
+            <Box flex={1} p={4} overflowY="auto" bg="gray.50" sx={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { bg: 'purple.200', borderRadius: 'full' } }}>
+              <VStack spacing={4} align="stretch">
+                <Flex justify="flex-start">
+                  <Box maxW="85%" bg="white" p={3} borderRadius="2xl" borderBottomLeftRadius="0" boxShadow="sm" border="1px solid" borderColor="gray.100">
+                    <Text fontSize="xs" color="purple.600" fontWeight="bold" mb={1}>AI Tutor</Text>
+                    <Text fontSize="sm" color="gray.800">Hello! I am your AI course assistant. Feel free to ask me anything about the content or concepts you're learning!</Text>
+                  </Box>
+                </Flex>
+
+                {res?.course?.qaThreads?.map((msg, idx) => (
+                  <Flex key={idx} justify={msg.sender === 'user' ? "flex-end" : "flex-start"}>
+                    <Box maxW="85%" bg={msg.sender === 'user' ? "purple.500" : "white"} color={msg.sender === 'user' ? "white" : "gray.800"} p={3} borderRadius="2xl" borderBottomRightRadius={msg.sender === 'user' ? "0" : "2xl"} borderBottomLeftRadius={msg.sender === 'user' ? "2xl" : "0"} boxShadow="sm" border={msg.sender === 'user' ? "none" : "1px solid"} borderColor="gray.100">
+                      {msg.sender !== 'user' && <Text fontSize="xs" color="purple.600" fontWeight="bold" mb={1}>AI Tutor</Text>}
+                      <div style={{ fontSize: '14px', lineHeight: '1.5' }} dangerouslySetInnerHTML={{ __html: msg.message }} />
+                    </Box>
+                  </Flex>
+                ))}
+
+                {isAiLoading && (
+                  <Flex justify="flex-start">
+                    <Box maxW="85%" bg="white" p={3} borderRadius="2xl" borderBottomLeftRadius="0" boxShadow="sm" border="1px solid" borderColor="gray.100">
+                      <HStack spacing={1}>
+                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0s' }} />
+                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.2s' }} />
+                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.4s' }} />
+                      </HStack>
+                    </Box>
+                  </Flex>
+                )}
+              </VStack>
+            </Box>
+
+            {/* Chat Input */}
+            <Box p={3} bg="white" borderTop="1px solid" borderColor="gray.100">
+              <HStack>
+                <Textarea 
+                  value={aiInput}
+                  onChange={(e) => setAiInput(e.target.value)}
+                  placeholder="Ask a question..."
+                  size="sm"
+                  resize="none"
+                  rows={1}
+                  borderRadius="full"
+                  bg="gray.50"
+                  border="1px solid"
+                  borderColor="gray.200"
+                  _focus={{ borderColor: "purple.400", boxShadow: "none" }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendAi();
+                    }
+                  }}
+                />
+                <Button 
+                  colorScheme="purple" 
+                  borderRadius="full" 
+                  isLoading={isAiLoading}
+                  onClick={() => handleSendAi()}
+                  isDisabled={!aiInput.trim()}
+                >
+                  Send
+                </Button>
+              </HStack>
+            </Box>
+          </Flex>
+        </Box>
+      </Flex>
+
+      {showQuiz && (
+        <Box position="fixed" top={0} left={0} w="100vw" h="100vh" bg="white" zIndex={2000} p={10} overflowY="auto">
+          <Button position="absolute" top={5} right={5} colorScheme="red" variant="outline" borderRadius="xl" onClick={() => setShowQuiz(false)}>Close</Button>
+          <Quiz 
+            courseId={id} 
+            quizContent={res?.course?.sections?.find(s => s.type === 'quiz')?.content || []} 
+            onComplete={() => {
+              setShowQuiz(false);
+              getSinglePageData(id);
+            }}
+          />
+        </Box>
+      )}
+
+      {/* Payment removed for Corporate LMS */}
+      <Footer />
+
+      {(enrollment || isCreatorOrAdmin) && (
+        <Button
+          position="fixed"
+          bottom={8}
+          right={8}
+          bgGradient="linear(to-r, purple.500, blue.500)"
+          _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
+          transition="all 0.2s"
+          color="white"
+          borderRadius="full"
+          h="60px"
+          px={6}
+          boxShadow="2xl"
+          zIndex={1000}
+          leftIcon={<Icon as={FaBrain} />}
+          onClick={onAiOpen}
+        >
+          Ask AI Tutor
+        </Button>
+      )}
+
+      <Drawer isOpen={isAiOpen} placement="right" onClose={onAiClose} size="md">
+        <DrawerOverlay backdropFilter="blur(4px)" />
+        <DrawerContent borderLeftRadius="2xl" overflow="hidden">
+          <DrawerCloseButton color="white" zIndex={2000} />
+          
+          <Box bgGradient="linear(to-r, purple.600, blue.600)" p={6} color="white">
+            <Flex align="center" gap={3}>
+              <Icon as={FaBrain} w={6} h={6} />
+              <Box>
+                <Heading size="md" fontWeight="800">SkillUp AI Assistant</Heading>
+                <Text fontSize="xs" opacity={0.9}>Context-Aware Corporate Tutor</Text>
+              </Box>
+            </Flex>
+          </Box>
+
+          <DrawerBody bg="gray.50" p={4} display="flex" flexDir="column" gap={4} overflowY="auto">
+            <Flex direction="column" gap={3} flex={1}>
+              {messages.map((m, idx) => (
+                <Flex 
+                  key={idx} 
+                  justify={m.sender === 'user' ? 'flex-end' : 'flex-start'}
+                >
+                  <Box
+                    maxW="80%"
+                    p={3.5}
+                    borderRadius="2xl"
+                    bgGradient={m.sender === 'user' ? 'linear(to-r, purple.500, blue.500)' : undefined}
+                    bg={m.sender === 'user' ? undefined : 'white'}
+                    color={m.sender === 'user' ? 'white' : 'gray.800'}
+                    boxShadow="sm"
+                    fontSize="sm"
+                    border={m.sender === 'ai' ? '1px solid' : 'none'}
+                    borderColor="gray.150"
+                  >
+                    <Text whiteSpace="pre-line">{m.text}</Text>
+                  </Box>
+                </Flex>
+              ))}
+              {isAiLoading && (
+                <Flex justify="flex-start">
+                  <Box p={3.5} borderRadius="2xl" bg="white" boxShadow="sm" display="flex" align="center" gap={2}>
+                    <Spinner size="xs" color="purple.500" />
+                    <Text fontSize="xs" color="gray.500" fontWeight="600">AI is analyzing course content...</Text>
+                  </Box>
+                </Flex>
+              )}
+            </Flex>
+
+            {/* Quick Action Suggestions */}
+            <Flex wrap="wrap" gap={2} mt={4}>
+              <Button 
+                size="xs" 
+                variant="outline" 
+                colorScheme="purple" 
+                borderRadius="full"
+                onClick={() => handleSendAi("Explain the key concepts of this module.")}
+                isDisabled={isAiLoading}
+              >
+                💡 Explain this module
+              </Button>
+              <Button 
+                size="xs" 
+                variant="outline" 
+                colorScheme="purple" 
+                borderRadius="full"
+                onClick={() => handleSendAi("Give me 3 key takeaways.")}
+                isDisabled={isAiLoading}
+              >
+                📋 Key takeaways
+              </Button>
+              <Button 
+                size="xs" 
+                variant="outline" 
+                colorScheme="purple" 
+                borderRadius="full"
+                onClick={() => handleSendAi("Generate a custom practice question for me to solve.")}
+                isDisabled={isAiLoading}
+              >
+                🧠 Practice question
+              </Button>
+            </Flex>
+          </DrawerBody>
+
+          <DrawerFooter borderTopWidth="1px" borderColor="gray.100" bg="white" p={4}>
+            <Flex w="full" gap={2}>
+              <Input
+                placeholder="Ask your AI tutor a question..."
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleSendAi();
+                }}
+                borderRadius="xl"
+                h="48px"
+                bg="gray.50"
+                border="1px solid"
+                borderColor="gray.200"
+                _focus={{ borderColor: "purple.500", bg: "white" }}
+                isDisabled={isAiLoading}
+              />
+              <Button 
+                bgGradient="linear(to-r, purple.500, blue.500)" 
+                _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                color="white" 
+                h="48px" 
+                borderRadius="xl"
+                px={6}
+                onClick={() => handleSendAi()}
+                isLoading={isAiLoading}
+              >
+                Send
+              </Button>
+            </Flex>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
+
+      {/* PREMIUM GLASSMORPHIC OTP VERIFICATION MODAL */}
+      <Modal isOpen={isOtpOpen} onClose={onOtpClose} isCentered motionPreset="slideInBottom">
+        <ModalOverlay backdropFilter="blur(16px)" bg="blackAlpha.600" />
+        <ModalContent 
+          borderRadius="3xl" 
+          overflow="hidden" 
+          boxShadow="0 25px 50px -12px rgba(0, 0, 0, 0.5)" 
+          border="1px solid" 
+          borderColor="whiteAlpha.300"
+          bg="rgba(255, 255, 255, 0.85)"
+          maxW="md"
+          p={4}
+        >
+          <ModalHeader textAlign="center" pt={8} pb={0}>
+            <VStack spacing={4}>
+              <Box 
+                w={14} 
+                h={14} 
+                borderRadius="2xl" 
+                bg="linear-gradient(135deg, #6B46C1 0%, #4D2DB7 100%)" 
+                display="flex" 
+                alignItems="center" 
+                justifyContent="center"
+                boxShadow="0 10px 20px -5px rgba(107, 70, 193, 0.4)"
+              >
+                <Icon as={FaLock} color="white" w={6} h={6} />
+              </Box>
+              <VStack spacing={1}>
+                <Heading size="md" fontWeight="800" color="gray.800">Unlock Course Access</Heading>
+                <Text fontSize="xs" color="gray.500" fontWeight="600">Enterprise Invite Verification</Text>
+              </VStack>
+            </VStack>
+          </ModalHeader>
+          <ModalCloseButton color="gray.400" borderRadius="full" top={6} right={6} />
+          
+          <ModalBody py={6} px={8}>
+            <VStack spacing={6}>
+              <Text fontSize="sm" color="gray.600" textAlign="center" lineHeight="1.6">
+                This course is invite-only. Please enter the secure <strong>6-digit passcode (OTP)</strong> dispatched to your ERAM Group corporate mailbox.
+              </Text>
+              
+              <FormControl isInvalid={!!otpError}>
+                <Input 
+                  placeholder="000000" 
+                  value={otpInput}
+                  onChange={(e) => {
+                    const val = e.target.value.replace(/[^0-9]/g, '');
+                    if (val.length <= 6) setOtpInput(val);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleOtpSubmit();
+                  }}
+                  textAlign="center"
+                  fontSize="2xl"
+                  fontWeight="800"
+                  letterSpacing="8px"
+                  h="60px"
+                  bg="white"
+                  borderRadius="2xl"
+                  border="2px solid"
+                  borderColor="gray.200"
+                  boxShadow="inner"
+                  _focus={{ borderColor: "purple.500", boxShadow: "0 0 0 1px #6B46C1" }}
+                />
+                {otpError && (
+                  <Text fontSize="xs" fontWeight="700" color="red.500" mt={2} textAlign="center">
+                    ⚠️ {otpError}
+                  </Text>
+                )}
+              </FormControl>
+            </VStack>
+          </ModalBody>
+
+          <ModalFooter pb={8} px={8} pt={0} justifyContent="center" gap={3}>
+            <Button 
+              variant="ghost" 
+              onClick={onOtpClose} 
+              borderRadius="xl" 
+              h="50px" 
+              px={6}
+              fontSize="sm" 
+              fontWeight="700" 
+              color="gray.500"
+            >
+              Cancel
+            </Button>
+            <Button 
+              className="premium-gradient hover-lift" 
+              color="white" 
+              h="50px" 
+              px={8}
+              fontSize="sm"
+              fontWeight="700"
+              borderRadius="xl"
+              onClick={handleOtpSubmit}
+              isLoading={isOtpSubmitting}
+              loadingText="Verifying..."
+            >
+              Verify & Unlock
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+    </Box>
+  );
+}

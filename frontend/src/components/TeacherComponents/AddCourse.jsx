@@ -1,0 +1,142 @@
+import {
+  Box,
+  Button,
+  FormControl,
+  FormLabel,
+  Grid,
+  Input,
+  Text,
+  Textarea,
+} from "@chakra-ui/react";
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+
+import TeacherNavTop from "./TeacherNavTop";
+import { useDispatch, useSelector } from "react-redux";
+import { addProduct } from "../../Redux/TeacherReducer/action";
+import { useNavigate } from "react-router-dom";
+import { useModalToast } from "../../context/GlobalModalToast";
+
+const AddTeacherCourse = () => {
+  const dispatch = useDispatch();
+  const { toast, confirm } = useModalToast();
+  const navigate = useNavigate();
+
+  let obj = {
+    title: "",
+    description: "",
+    category: "",
+    img:""
+  };
+
+  const [detail, setDetail] = useState(obj);
+  const [categories, setCategories] = useState([]);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/categories`);
+        setCategories(res.data);
+      } catch (err) {
+        console.error("Failed to fetch categories");
+      }
+    };
+    fetchCategories();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setDetail((prev) => ({ ...prev, [name]: value }));
+  };
+  const handleSubmit = async () => {
+    setErrorMsg("");
+    try {
+      // Basic client validation first
+      if (!detail.title || !detail.category) {
+        setErrorMsg("Title and Category are required");
+        return;
+      }
+      
+      const res = await dispatch(addProduct(detail));
+      if (res && res.error) {
+        setErrorMsg(res.message || "Failed to add course");
+        return;
+      }
+      toast({ title: "Course Added Successfully", status: "success", duration: 2000 });
+      navigate("/Teacher/courses");
+    } catch (e) {
+      setErrorMsg(e.message || "Course name already taken or an error occurred.");
+    }
+  };
+
+  return (
+    <Grid className="Nav" h={"99vh"} w="94%" gap={10}>
+      <Box mt='80px'>
+        <TeacherNavTop />
+
+        <Box border={"2px solid gray"} borderRadius={10} p={10} h="90%">
+          {errorMsg && <Text color="red.500" mb={4} fontWeight="bold">{errorMsg}</Text>}
+          <FormControl isRequired>
+            <FormLabel>Title</FormLabel>
+            <Input
+              type="text"
+              placeholder="Enter Course Title"
+              name="title"
+              value={detail.title}
+              onChange={handleChange}
+            />
+          </FormControl>
+          <FormControl mt={4} isRequired>
+            <FormLabel>Description</FormLabel>
+            <Textarea
+              placeholder="Enter Course description"
+              name="description"
+              value={detail.description}
+              onChange={handleChange}
+            />
+          </FormControl>
+          <FormControl mt={4} isRequired>
+            <FormLabel>Category</FormLabel>
+            <Box as="select" 
+              name="category" 
+              value={detail.category} 
+              onChange={handleChange} 
+              w="100%" 
+              p={2} 
+              border="1px solid" 
+              borderColor="inherit" 
+              borderRadius="md"
+            >
+              <option value="">Select a Category</option>
+              {categories.map((cat) => (
+                <option key={cat._id} value={cat.name}>{cat.name}</option>
+              ))}
+            </Box>
+          </FormControl>
+          <FormControl mt={4} isRequired>
+            <FormLabel>Thumbnail Link</FormLabel>
+            <Input
+              type="text"
+              placeholder="Enter Course thumbnail Link"
+              name="img"
+              value={detail?.img}
+              onChange={handleChange}
+            />
+          </FormControl>
+          <Button
+            mt={8}
+            colorScheme="blue"
+            size="md"
+            w="full"
+            onClick={handleSubmit}
+          >
+            Submit
+          </Button>
+        </Box>
+      </Box>
+    </Grid>
+  );
+};
+
+export default AddTeacherCourse;

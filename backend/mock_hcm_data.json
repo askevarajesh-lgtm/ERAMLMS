@@ -1,0 +1,68 @@
+[
+  {
+    "hcmId": "EMP001",
+    "fullName": "Alice SuperAdmin",
+    "email": "alice.a@skillup.com",
+    "role": "admin",
+    "sector": "Corporate",
+    "department": "Management",
+    "managerEmail": null,
+    "nationality": "USA",
+    "status": "active"
+  },
+  {
+    "hcmId": "EMP002",
+    "fullName": "Bob FinanceManager",
+    "email": "bob.m@skillup.com",
+    "role": "instructor",
+    "sector": "Finance",
+    "department": "Accounts",
+    "managerEmail": "alice.a@skillup.com",
+    "nationality": "Canada",
+    "status": "active"
+  },
+  {
+    "hcmId": "EMP003",
+    "fullName": "Charlie FinanceWorker",
+    "email": "charlie.f@skillup.com",
+    "role": "employee",
+    "sector": "Finance",
+    "department": "Accounts",
+    "managerEmail": "bob.m@skillup.com",
+    "nationality": "UK",
+    "status": "active"
+  },
+  {
+    "hcmId": "EMP004",
+    "fullName": "Diana ITWorker",
+    "email": "diana.i@skillup.com",
+    "role": "employee",
+    "sector": "IT",
+    "department": "Infrastructure",
+    "managerEmail": "carry.m@skillup.com",
+    "nationality": "India",
+    "status": "active"
+  },
+  {
+    "hcmId": "EMP005",
+    "fullName": "Carry ITManager",
+    "email": "carry.m@skillup.com",
+    "role": "instructor",
+    "sector": "IT",
+    "department": "Infrastructure",
+    "managerEmail": "alice.a@skillup.com",
+    "nationality": "Australia",
+    "status": "active"
+  },
+  {
+    "hcmId": "EMP006",
+    "fullName": "Eve HRRep",
+    "email": "eve.h@skillup.com",
+    "role": "employee",
+    "sector": "HR",
+    "department": "People",
+    "managerEmail": "alice.a@skillup.com",
+    "nationality": "Germany",
+    "status": "active"
+  }
+]
