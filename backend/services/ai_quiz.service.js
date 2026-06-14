@@ -43,117 +43,37 @@ const getPdfText = async (pathOrUrl) => {
 };
 
 /**
- * Sends a local video/audio file to local 100% JS Whisper via @xenova/transformers
+ * Sends a local video/audio file to OpenAI Whisper API for transcription.
  */
-const { pipeline, env } = require('@xenova/transformers');
-const { WaveFile } = require('wavefile');
-
-let ffmpeg = null;
-try {
-  ffmpeg = require('fluent-ffmpeg');
-  const ffmpegStatic = require('ffmpeg-static');
-  ffmpeg.setFfmpegPath(ffmpegStatic);
-} catch (e) {
-  console.warn("ffmpeg-static is still installing in the background. Video transcription will be temporarily unavailable.");
-}
-
-// Skip local caching bugs
-env.allowLocalModels = false;
-
-let whisperPipeline = null;
-const getWhisperPipeline = async () => {
-  if (!whisperPipeline) {
-    console.log('Loading 100% JS Whisper Model (Xenova/whisper-tiny.en)...');
-    whisperPipeline = await pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny.en');
-  }
-  return whisperPipeline;
-};
-
-const extractAudio = (videoPath, audioPath) => {
-  return new Promise((resolve, reject) => {
-    ffmpeg(videoPath)
-      .toFormat('wav')
-      .on('error', (err) => reject(err))
-      .on('end', () => resolve(audioPath))
-      .save(audioPath);
-  });
-};
-
 const transcribeVideo = async (filePath) => {
   try {
-    console.log('Starting @xenova/transformers Whisper transcription for:', filePath);
-    
-    const audioPath = filePath + '.wav';
-    console.log('Extracting audio using fluent-ffmpeg...');
-    await extractAudio(filePath, audioPath);
+    console.log('Starting OpenAI Whisper transcription for:', filePath);
 
-    console.log('Audio extracted. Reading wav file...');
-    const buffer = fs.readFileSync(audioPath);
-    const wav = new WaveFile(buffer);
-    
-    wav.toBitDepth('32f'); 
-    wav.toSampleRate(16000);
-    
-    let audioData = wav.getSamples();
-    if (Array.isArray(audioData)) {
-      if (audioData.length > 1) {
-        const SCALING_FACTOR = Math.sqrt(2);
-        for (let i = 0; i < audioData[0].length; ++i) {
-          audioData[0][i] = SCALING_FACTOR * (audioData[0][i] + audioData[1][i]) / 2;
-        }
-      }
-      audioData = audioData[0];
-    }
-    
-    const transcriber = await getWhisperPipeline();
-    console.log('Running transcription (this may take a moment on CPU)...');
-    const result = await transcriber(audioData, { chunk_length_s: 30, stride_length_s: 5 });
-    
-    console.log('Local JS Whisper transcription successful!');
-    
-    if (fs.existsSync(audioPath)) {
-      fs.unlinkSync(audioPath);
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error('OPENAI_API_KEY is not defined in environment variables');
     }
 
-    return result.text;
+    // Check if file size exceeds OpenAI Whisper API 25MB limit
+    const stats = fs.statSync(filePath);
+    const fileSizeInMB = stats.size / (1024 * 1024);
+    if (fileSizeInMB > 25) {
+      console.warn(`File size (${fileSizeInMB.toFixed(2)}MB) exceeds OpenAI Whisper 25MB limit. Skipping transcription.`);
+      return "";
+    }
+
+    console.log('Using OpenAI Whisper API for:', filePath);
+    const response = await openai.audio.transcriptions.create({
+      file: fs.createReadStream(filePath),
+      model: 'whisper-1',
+    });
+    console.log('OpenAI Whisper transcription successful!');
+    return response.text;
   } catch (error) {
-    const audioPath = filePath + '.wav';
-    if (fs.existsSync(audioPath)) {
-      try {
-        fs.unlinkSync(audioPath);
-      } catch (cleanupErr) {
-        console.error('Failed to cleanup temp audio wav file:', cleanupErr.message);
-      }
-    }
-
-    console.warn('Local JS Whisper Transcription Error, trying OpenAI Whisper fallback:', error.message || error);
-    
-    try {
-      if (!process.env.OPENAI_API_KEY) {
-        throw new Error('OPENAI_API_KEY is not defined in environment variables');
-      }
-      
-      // Prevent crash if fallback file exceeds the OpenAI Whisper API 25MB limit
-      const stats = fs.statSync(filePath);
-      const fileSizeInMB = stats.size / (1024 * 1024);
-      if (fileSizeInMB > 25) {
-        console.warn(`File size (${fileSizeInMB.toFixed(2)}MB) exceeds OpenAI Whisper 25MB limit. Skipping transcription fallback.`);
-        return "";
-      }
-
-      console.log('Using OpenAI Whisper API fallback for:', filePath);
-      const response = await openai.audio.transcriptions.create({
-        file: fs.createReadStream(filePath),
-        model: 'whisper-1',
-      });
-      console.log('OpenAI Whisper fallback transcription successful!');
-      return response.text;
-    } catch (openaiErr) {
-      console.error('OpenAI Whisper fallback also failed or is unavailable:', openaiErr.message || openaiErr);
-      return null;
-    }
+    console.error('OpenAI Whisper transcription failed:', error.message || error);
+    return null;
   }
 };
+
 
 /**
  * Generates 25 MCQ questions from provided text using OpenAI.
