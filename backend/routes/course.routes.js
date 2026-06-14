@@ -11,6 +11,11 @@ const settingsService = require('../services/settings.service');
 // AI Role-Based Rate Limiter (24 hour window)
 const aiRateLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000, 
+  skip: (req, res) => {
+    // Only rate limit if askAi is true or if it's the dashboard ask-ai route
+    if (req.body && req.body.askAi === false) return true;
+    return false;
+  },
   max: (req, res) => {
     if (!req.user) return 0;
     const role = req.user.role;
@@ -59,8 +64,8 @@ router.post('/:id/sections/:sectionId/toggle-status', auth, companyIsolation, co
 router.post('/:id/generate-full-quiz', auth, companyIsolation, aiRateLimiter, courseController.generateFullCourseQuiz);
 router.post('/:id/invite', auth, companyIsolation, courseController.createCourseInvite);
 router.post('/:id/toggle-invite-only', auth, companyIsolation, courseController.toggleInviteOnly);
-router.post('/:id/ask-ai', auth, companyIsolation, aiRateLimiter, courseController.askAI);
 router.post('/:id/chat', auth, companyIsolation, aiRateLimiter, courseController.postCourseChat);
+router.post('/:id/chat/:threadId/reply', auth, companyIsolation, aiRateLimiter, courseController.replyToThread);
 router.get('/teacher/my-courses', auth, companyIsolation, courseController.getTeacherCourses);
 router.get('/teacher/:userId', auth, companyIsolation, courseController.getTeacherCourses);
 

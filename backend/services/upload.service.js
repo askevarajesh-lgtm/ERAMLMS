@@ -70,7 +70,7 @@ exports.uploadFile = async (tempFilePath, originalName, mimetype) => {
       // Copy the file to the uploads directory
       fs.copyFileSync(tempFilePath, destPath);
       
-      const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
+      const baseUrl = process.env.BASE_URL;
       const fileUrl = `${baseUrl}/api/uploads/${uniqueFileName}`;
       
       return { url: fileUrl };

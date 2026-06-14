@@ -102,7 +102,7 @@ exports.inviteBundle = async (req, res) => {
 
     // Build gorgeous unified email body detailing the complete Course Bundle
     const firstCourseId = bundle.courses && bundle.courses[0] ? (bundle.courses[0]._id || bundle.courses[0]) : '';
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const frontendUrl = process.env.FRONTEND_URL;
     const inviteUrl = `${frontendUrl}/course/${firstCourseId}?otp=${otp}`;
     const formattedDate = dueDate ? new Date(dueDate).toLocaleDateString('en-US', {
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'

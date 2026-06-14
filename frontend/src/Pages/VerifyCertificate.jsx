@@ -30,7 +30,7 @@ const VerifyCertificate = () => {
   useEffect(() => {
     const fetchCertificate = async () => {
       try {
-        const res = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/certificates/verify/${id}`);
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/certificates/verify/${id}`);
         setCertData(res.data);
         setLoading(false);
       } catch (err) {

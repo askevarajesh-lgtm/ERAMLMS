@@ -93,7 +93,17 @@ const courseSchema = new mongoose.Schema({
       userName: String,
       message: String,
       isAiResponse: { type: Boolean, default: false },
-      timestamp: { type: Date, default: Date.now }
+      timestamp: { type: Date, default: Date.now },
+      // Nested replies (Instagram-style threaded comments)
+      replies: [
+        {
+          userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+          userName: String,
+          message: String,
+          isAiResponse: { type: Boolean, default: false },
+          timestamp: { type: Date, default: Date.now }
+        }
+      ]
     }
   ],
   createdAt: {

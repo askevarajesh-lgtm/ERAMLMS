@@ -1,6 +1,7 @@
 const Enrollment = require('../models/Enrollment');
 const Course = require('../models/Course');
 const Certificate = require('../models/Certificate');
+const LnaLog = require('../models/LnaLog');
 const { v4: uuidv4 } = require('uuid');
 
 exports.enrollInCourse = async (req, res) => {
@@ -166,6 +167,26 @@ exports.submitQuiz = async (req, res) => {
     const passed = score >= (course.passingScore || 80);
 
     enrollment.quizAttempts.push({ score, passed });
+    
+    // Automatically log LNA event on quiz submission
+    try {
+      const quizDifficultyScore = passed ? Math.max(0, 50 - score) : (100 - score);
+      await LnaLog.create({
+        userId,
+        companyId: req.user.companyId || null,
+        source: 'QuizFailure',
+        topic: course.category,
+        score: quizDifficultyScore
+      });
+
+      // Recalculate LNA score for this category
+      const { recalculateLNA } = require('./lna.controller');
+      if (recalculateLNA) {
+        await recalculateLNA(userId, course.category);
+      }
+    } catch (lnaErr) {
+      console.warn("LNA Quiz Hook Error:", lnaErr.message);
+    }
     
     if (passed && enrollment.status !== 'Completed') {
       enrollment.status = 'Completed';

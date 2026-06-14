@@ -3,12 +3,11 @@ const cors = require('cors');
 require("dotenv").config();
 const { connection } = require("./db");
 
-// New Routes
+const certificateRoutes = require("./routes/certificate.routes");
 const authRoutes = require("./routes/auth.routes");
 const courseRoutes = require("./routes/course.routes");
 const enrollmentRoutes = require("./routes/enrollment.routes");
 const reportRoutes = require("./routes/report.routes");
-const certificateRoutes = require("./routes/certificate.routes");
 const videoRoutes = require("./routes/video.routes");
 const managerRoutes = require("./routes/manager.routes");
 const categoryRoutes = require("./routes/category.routes");
@@ -96,8 +95,26 @@ if (process.env.CLOUDINARY_URL) {
   });
 }
 
+const allowedOrigins = (process.env.FRONTEND_URL || '')
+  .split(',')
+  .map(s => s.trim())
+  .filter(Boolean);
+
 app.use(cors({
-  origin: ["http://localhost:5173", "http://localhost:3000"],
+  origin: (origin, callback) => {
+    // Allow requests with no origin (e.g. mobile apps, curl, Postman)
+    if (!origin) return callback(null, true);
+    
+    // Always allow explicitly defined frontend URLs
+    if (allowedOrigins.includes(origin)) return callback(null, true);
+    
+    // Developer fallback: Always allow local UI development (localhost / 127.0.0.1)
+    if (origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:')) {
+      return callback(null, true);
+    }
+
+    callback(new Error(`CORS: origin ${origin} not allowed`));
+  },
   credentials: true
 }));
 app.use(express.json());
@@ -148,8 +165,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
     // Explicit configurations take priority
     if (uploadStorage === 'local') {
       console.log('Using Local Filesystem Storage...', { isVideo, isPDF });
-      const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
-      fileUrl = `${baseUrl}/uploads/${req.file.filename}`;
+      fileUrl = `${process.env.BASE_URL}/uploads/${req.file.filename}`;
       keepLocalFile = true;
       console.log('Local Filesystem Storage successful. URL:', fileUrl);
     } else if (uploadStorage === 's3' && hasAWS) {
@@ -197,8 +213,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
         data: fs.readFileSync(tempFilePath)
       });
       await newFile.save();
-      const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
-      fileUrl = `${baseUrl}/api/uploads/${newFile._id}`;
+      fileUrl = `${process.env.BASE_URL}/api/uploads/${newFile._id}`;
       console.log('MongoDB File Upload successful. URL:', fileUrl);
     } else {
       // Waterfall fallback: S3 -> Cloudinary -> Local (Instead of MongoDB fallback, which crashes for >16MB files)
@@ -240,8 +255,7 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
         console.log('Cloudinary Upload successful via waterfall. URL:', fileUrl);
       } else {
         console.log('No AWS or Cloudinary keys found. Falling back to Local Filesystem Storage...');
-        const baseUrl = process.env.BASE_URL || 'http://localhost:5000';
-        fileUrl = `${baseUrl}/uploads/${req.file.filename}`;
+        fileUrl = `${process.env.BASE_URL}/uploads/${req.file.filename}`;
         keepLocalFile = true;
         console.log('Local Filesystem Storage successful. URL:', fileUrl);
       }
@@ -306,20 +320,44 @@ app.get('/', (req, res) => {
   res.status(200).json({ message: "Elearning Platform API V2" });
 });
 
+// Global Error Handler Middleware (Production Hardening)
+app.use((err, req, res, next) => {
+  console.error("Unhandled Error Stack:", err.stack || err);
+  
+  const statusCode = err.status || err.statusCode || 500;
+  res.status(statusCode).json({
+    message: err.message || "An unexpected error occurred on the server",
+    error: process.env.NODE_ENV === "development" ? err.stack : undefined
+  });
+});
+
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, async () => {
-  try {
-    await connection;
-    console.log(`Connected to Database`);
-    await categoryController.seedDefaultCategories();
-    await settingsService.seedDefaults();
-    
-    // Start Cron Jobs
-    startMonthlyReports();
-    
-    console.log(`Server running on port ${PORT}`);
-  } catch (error) {
-    console.error(`Database connection error: ${error}`);
-  }
-});
+const startServer = (port) => {
+  const server = app.listen(port, async () => {
+    try {
+      await connection;
+      console.log(`Connected to Database`);
+      await categoryController.seedDefaultCategories();
+      await settingsService.seedDefaults();
+      
+      // Start Cron Jobs
+      startMonthlyReports();
+      
+      console.log(`Server running on port ${port}`);
+    } catch (error) {
+      console.error(`Database connection error: ${error}`);
+    }
+  });
+
+  server.on('error', (error) => {
+    if (error.code === 'EADDRINUSE') {
+      console.warn(`Port ${port} is in use, dynamically trying port ${port + 1}...`);
+      startServer(port + 1);
+    } else {
+      console.error('Server error:', error);
+    }
+  });
+};
+
+startServer(parseInt(PORT));

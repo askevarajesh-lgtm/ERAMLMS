@@ -6,13 +6,15 @@ const LnaLog = require('../models/LnaLog');
 /**
  * Helper to recalculate the User's LNA score for a specific category
  */
+/**
+ * Helper to recalculate the User's LNA score for a specific category
+ */
 const recalculateLNA = async (userId, category) => {
   try {
     const user = await User.findById(userId);
     if (!user) return;
 
     // 1. Fetch all enrollments for this user in this category
-    // We need to populate the course to check the category
     const enrollments = await Enrollment.find({ userId }).populate('courseId');
     const categoryEnrollments = enrollments.filter(e => e.courseId && e.courseId.category === category);
 
@@ -29,7 +31,6 @@ const recalculateLNA = async (userId, category) => {
       }
 
       // Empirical Time Score
-      // If timeSpentSeconds > baseline (e.g., 3600s), score goes up.
       let timeScoreSum = 0;
       categoryEnrollments.forEach(e => {
         let baseline = 3600; // 1 hour fallback
@@ -40,33 +41,40 @@ const recalculateLNA = async (userId, category) => {
         
         let ratio = e.timeSpentSeconds / baseline;
         if (ratio > 2) ratio = 2; // cap at 2x
-        // 1.0 ratio = 50 score. 2.0 ratio = 100 score.
         let ts = (ratio / 2) * 100; 
         timeScoreSum += ts;
       });
       empiricalTimeScore = timeScoreSum / categoryEnrollments.length;
     }
 
-    // 2. Fetch Monthly Survey Logs for this category
+    // 2. Fetch Quiz Performance Logs for this category
+    const quizLogs = await LnaLog.find({ userId, source: 'QuizFailure', topic: category });
+    let quizScore = 50; // Neutral default if they haven't taken a quiz yet
+    if (quizLogs.length > 0) {
+      const sum = quizLogs.reduce((acc, curr) => acc + curr.score, 0);
+      quizScore = sum / quizLogs.length;
+    }
+
+    // 3. Fetch Monthly Survey Logs for this category (now used as optional override bonus)
     const monthlyLogs = await LnaLog.find({ userId, source: 'MonthlySurvey', topic: category });
-    // More monthly hits = higher monthly score
-    // E.g., each time they mention it, add 20 points, up to 100
-    let monthlyScore = Math.min(monthlyLogs.length * 20, 100);
+    const monthlyBonus = Math.min(monthlyLogs.length * 10, 20); // max +20 points override boost
 
-    // 3. Weighting (33% each)
-    const pAvg = Math.round(postCourseAvg * 0.33);
-    const tAvg = Math.round(empiricalTimeScore * 0.33);
-    const mAvg = Math.round(monthlyScore * 0.34);
-    const finalScore = pAvg + tAvg + mAvg;
+    // 4. Weighting
+    // postCourseAvg (20%), empiricalTimeScore (30%), quizScore (50%) + monthly override boost
+    const pWeight = Math.round(postCourseAvg * 0.20);
+    const tWeight = Math.round(empiricalTimeScore * 0.30);
+    const qWeight = Math.round(quizScore * 0.50);
+    
+    let finalScore = pWeight + tWeight + qWeight + monthlyBonus;
+    finalScore = Math.min(Math.max(finalScore, 0), 100); // Clamp between 0-100
 
-    // 4. Update User Profile
+    // 5. Update User Profile
     const existingIndex = user.lnaCategoryScores.findIndex(s => s.category === category);
     
-    // Calculate Breakdown relative to the final score (to make it a nice 100% tooltip)
     const breakdown = {
-      surveyPercent: finalScore > 0 ? Math.round((pAvg / finalScore) * 100) : 0,
-      timePercent: finalScore > 0 ? Math.round((tAvg / finalScore) * 100) : 0,
-      quizPercent: finalScore > 0 ? Math.round((mAvg / finalScore) * 100) : 0 // Treating Monthly Checkins as Quiz/Checkin factor
+      surveyPercent: finalScore > 0 ? Math.round((pWeight / finalScore) * 100) : 0,
+      timePercent: finalScore > 0 ? Math.round((tWeight / finalScore) * 100) : 0,
+      quizPercent: finalScore > 0 ? Math.round(((qWeight + monthlyBonus) / finalScore) * 100) : 0
     };
 
     if (existingIndex >= 0) {
@@ -91,6 +99,9 @@ const recalculateLNA = async (userId, category) => {
     console.error("Error recalculating LNA:", err);
   }
 };
+
+exports.recalculateLNA = recalculateLNA;
+
 
 /**
  * Submit Post-Course Survey

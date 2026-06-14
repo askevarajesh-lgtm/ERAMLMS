@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Box,
   Button,
@@ -13,7 +13,7 @@ import {
 import axios from 'axios';
 import { useModalToast } from "../../context/GlobalModalToast";
 
-const Quiz = ({ courseId, quizContent, onComplete }) => {
+const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState([]);
   const [selectedOption, setSelectedOption] = useState(null);
@@ -22,20 +22,37 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
   const bgColor = useColorModeValue("white", "gray.800");
   const borderColor = useColorModeValue("gray.200", "gray.700");
 
+  const [randomizedQuestions, setRandomizedQuestions] = useState([]);
+
   // Normalize quizContent to always be an array of questions
-  let normalizedQuestions = [];
-  if (Array.isArray(quizContent)) {
-    normalizedQuestions = quizContent;
-  } else if (quizContent && typeof quizContent === 'object') {
-    normalizedQuestions = quizContent.questions || quizContent.quiz || Object.values(quizContent)[0] || [];
-  }
+  useEffect(() => {
+    let rawQuestions = [];
+    if (Array.isArray(quizContent)) {
+      rawQuestions = [...quizContent];
+    } else if (quizContent && typeof quizContent === 'object') {
+      rawQuestions = [...(quizContent.questions || quizContent.quiz || Object.values(quizContent)[0] || [])];
+    }
+
+    if (rawQuestions.length > 0) {
+      // Shuffle the questions (Fisher-Yates)
+      for (let i = rawQuestions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rawQuestions[i], rawQuestions[j]] = [rawQuestions[j], rawQuestions[i]];
+      }
+      // Pick 10 max
+      setRandomizedQuestions(rawQuestions.slice(0, 10));
+    }
+  }, [quizContent]);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [quizResult, setQuizResult] = useState(null);
 
   const handleNext = () => {
     const newAnswers = [...answers];
     newAnswers[currentQuestion] = selectedOption;
     setAnswers(newAnswers);
 
-    if (currentQuestion < normalizedQuestions.length - 1) {
+    if (currentQuestion < randomizedQuestions.length - 1) {
       setCurrentQuestion(currentQuestion + 1);
       setSelectedOption(null);
     } else {
@@ -44,6 +61,7 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
   };
 
   const submitQuiz = async (finalAnswers) => {
+    setIsSubmitting(true);
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/submit-quiz`, {
@@ -58,21 +76,33 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
           title: 'Quiz Passed!',
           description: `Score: ${res.data.score}%`,
           status: 'success',
-          duration: 5000});
+          duration: 5000
+        });
         onComplete();
       } else {
-        toast({
-          title: 'Quiz Failed',
-          description: `Score: ${res.data.score}%. Passing score is required for certificate.`,
-          status: 'error',
-          duration: 5000});
+        setQuizResult({ passed: false, score: res.data.score });
       }
     } catch (err) {
       console.error(err);
+      toast({
+        title: 'Submission Failed',
+        description: 'Failed to submit quiz. Please try again.',
+        status: 'error',
+        duration: 3000
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  if (!normalizedQuestions || normalizedQuestions.length === 0) {
+  const handleRetry = () => {
+    setCurrentQuestion(0);
+    setAnswers([]);
+    setSelectedOption(null);
+    setQuizResult(null);
+  };
+
+  if (!randomizedQuestions || randomizedQuestions.length === 0) {
     return (
       <Box p={8} textAlign="center">
         <Text fontSize="lg" mb={4}>Preparing your corporate certification quiz...</Text>
@@ -81,7 +111,23 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
     );
   }
 
-  const currentQuizData = normalizedQuestions[currentQuestion];
+  if (quizResult && !quizResult.passed) {
+    return (
+      <Box p={8} borderWidth={1} borderColor={borderColor} borderRadius="lg" bg={bgColor} shadow="md" textAlign="center">
+        <VStack spacing={6}>
+          <Heading size="lg" color="red.500">Quiz Failed</Heading>
+          <Text fontSize="md">You scored <strong>{quizResult.score}%</strong>.</Text>
+          <Text fontSize="sm" color="gray.500">A passing score is required to earn your certificate.</Text>
+          <Stack direction="row" spacing={4} justify="center">
+            <Button colorScheme="purple" onClick={handleRetry}>Retry Quiz</Button>
+            <Button variant="outline" onClick={() => { if(onClose) onClose(); else window.location.reload(); }}>Close</Button>
+          </Stack>
+        </VStack>
+      </Box>
+    );
+  }
+
+  const currentQuizData = randomizedQuestions[currentQuestion];
 
   if (!currentQuizData) {
     return <Box p={8} textAlign="center">Error loading question data. Please refresh.</Box>;
@@ -90,7 +136,7 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
   return (
     <Box p={8} borderWidth={1} borderColor={borderColor} borderRadius="lg" bg={bgColor} shadow="md">
       <VStack spacing={6} align="stretch">
-        <Heading size="md">Question {currentQuestion + 1} of {normalizedQuestions.length}</Heading>
+        <Heading size="md">Question {currentQuestion + 1} of {randomizedQuestions.length}</Heading>
         <Text fontSize="lg" fontWeight="bold">{currentQuizData.question}</Text>
         
         <RadioGroup onChange={(val) => setSelectedOption(parseInt(val))} value={selectedOption?.toString()}>
@@ -104,9 +150,11 @@ const Quiz = ({ courseId, quizContent, onComplete }) => {
         <Button 
           colorScheme="blue" 
           onClick={handleNext} 
-          disabled={selectedOption === null}
+          isDisabled={selectedOption === null}
+          isLoading={isSubmitting}
+          loadingText="Submitting..."
         >
-          {currentQuestion < normalizedQuestions.length - 1 ? 'Next Question' : 'Submit Quiz'}
+          {currentQuestion < randomizedQuestions.length - 1 ? 'Next Question' : 'Submit Quiz'}
         </Button>
       </VStack>
     </Box>

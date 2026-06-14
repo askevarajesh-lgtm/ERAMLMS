@@ -69,7 +69,7 @@ const Users = () => {
     setIsLoadingLna(true);
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-      const res = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/auth/lna-results/${userId}`, {
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/lna-results/${userId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       setLnaLogs(res.data);
@@ -100,7 +100,7 @@ const Users = () => {
       const fetchCompanies = async () => {
         try {
           const token = JSON.parse(localStorage.getItem("user"))?.token || "";
-          const res = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/auth/companies`, {
+          const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/companies`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           setCompanies(res.data);

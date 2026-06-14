@@ -35,7 +35,8 @@ import {
   ModalCloseButton,
   FormControl,
   FormLabel,
-  FormErrorMessage
+  FormErrorMessage,
+  IconButton
 } from "@chakra-ui/react";
 import { FaPlayCircle, FaFilePdf, FaLock, FaCheckCircle, FaBrain } from "react-icons/fa";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
@@ -239,20 +240,35 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
       onPause={handlePause}
       onEnded={handleEnded}
       onLoadedMetadata={onLoadedMetadata}
-      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: '12px', backgroundColor: '#000' }}
+      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: '12px', backgroundColor: 'transparent' }}
     />
   );
 };
 
 export default function SinglePage() {
   const textColor = useColorModeValue("gray.800", "gray.100");
-  const subTextColor = useColorModeValue("gray.500", "gray.400");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.200", "gray.700");
-  const selectedBg = useColorModeValue("purple.50", "purple.900");
-  const selectedBorder = useColorModeValue("purple.500", "purple.300");
-  const hoverBg = useColorModeValue("gray.50", "gray.700");
-  const pageBg = useColorModeValue("gray.50", "gray.900");
+  const subTextColor = useColorModeValue("gray.600", "gray.400");
+  const cardBg = useColorModeValue("transparent", "transparent");
+  const cardBorder = "transparent";
+  const selectedBg = useColorModeValue("purple.50", "whiteAlpha.100");
+  const selectedBorder = "transparent";
+  const hoverBg = useColorModeValue("gray.50", "whiteAlpha.100");
+  const pageBg = useColorModeValue("gray.50", "#0D0F14"); // Deep sleek dark background for dark mode
+  
+  // Resolving useColorModeValue inline hooks
+  const boxBorderColor = useColorModeValue("gray.100", "whiteAlpha.100");
+  const chatBgColor = useColorModeValue("white", "whiteAlpha.50");
+  const chatInputBg = useColorModeValue("gray.50", "whiteAlpha.50");
+  const lockedBgColor = useColorModeValue("gray.100", "whiteAlpha.100");
+  const defaultIconBg = useColorModeValue("purple.100", "whiteAlpha.200");
+  const defaultIconColor = useColorModeValue("purple.600", "purple.300");
+  const contentBoxShadow = useColorModeValue("xl", "2xl");
+  const chatBoxShadow = useColorModeValue("lg", "none");
+  const askAiTextColor = useColorModeValue("gray.600", "gray.400");
+  const playlistActiveBg = useColorModeValue("purple.100", "whiteAlpha.200");
+  const playlistHoverBg = useColorModeValue("gray.100", "whiteAlpha.300");
+  const playlistBg = useColorModeValue("gray.50", "whiteAlpha.50");
+
   const [res, setRes] = useState({});
   const [recommendedCourses, setRecommendedCourses] = useState([]);
   const { toast, confirm } = useModalToast();
@@ -275,29 +291,59 @@ export default function SinglePage() {
   ]);
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const [askAi, setAskAi] = useState(false);
+  const [replyingToId, setReplyingToId] = useState(null);
+  const [replyInput, setReplyInput] = useState("");
+  const [expandedReplies, setExpandedReplies] = useState({});
+
+  const handleSendReply = async (threadId) => {
+    if (!replyInput.trim()) return;
+    const textToSend = replyInput;
+    setReplyInput("");
+    setReplyingToId(null);
+    if (askAi) setIsAiLoading(true);
+
+    try {
+      const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${id}/chat/${threadId}/reply`, {
+        message: textToSend,
+        askAi: askAi
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+
+      setExpandedReplies(prev => ({ ...prev, [threadId]: true }));
+      getSinglePageData(id);
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Failed to post reply", status: "error" });
+    } finally {
+      setIsAiLoading(false);
+    }
+  };
 
   const handleSendAi = async (customPrompt) => {
     const textToSend = customPrompt || aiInput;
     if (!textToSend.trim()) return;
 
-    setMessages(prev => [...prev, { sender: "user", text: textToSend }]);
+    // Optimistically clear input
     setAiInput("");
-    setIsAiLoading(true);
+    if (askAi) setIsAiLoading(true);
 
     try {
       const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
-      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${id}/ask-ai`, {
-        question: textToSend,
-        sectionId: selectedSection?._id
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${id}/chat`, {
+        message: textToSend,
+        askAi: askAi
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
 
-      setMessages(prev => [...prev, { sender: "ai", text: response.data.answer }]);
+      // Refresh course data to get updated threads
+      getSinglePageData(id);
     } catch (err) {
       console.error(err);
-      const errMsg = err.response?.data?.message || err.response?.data || "Sorry, I ran into an issue answering your question. Please try again.";
-      setMessages(prev => [...prev, { sender: "ai", text: errMsg }]);
+      toast({ title: "Failed to post message", status: "error" });
     } finally {
       setIsAiLoading(false);
     }
@@ -532,11 +578,7 @@ export default function SinglePage() {
     }
 
     if (!selectedSection) {
-      return (
-        <Box textAlign="center" p={10} bg="gray.50" borderRadius="md">
-          <Heading size="md">Select a lesson to start learning</Heading>
-        </Box>
-      );
+      return null;
     }
 
     if (selectedSection.type === 'video') {
@@ -702,6 +744,7 @@ export default function SinglePage() {
     }
 
     if (selectedSection.type === 'quiz') {
+      const attempts = enrollment?.quizAttempts || [];
       return (
         <Box p={6} bg="white" borderRadius="2xl" border="1px solid" borderColor="purple.150" boxShadow="xl">
           <Heading size="md" color="purple.950" mb={4}>📝 {selectedSection.title}</Heading>
@@ -713,6 +756,30 @@ export default function SinglePage() {
               setSelectedSection(res?.course?.sections[0]);
             }}
           />
+          
+          {attempts.length > 0 && (
+            <Box mt={6} borderTop="1px solid" borderColor="purple.100" pt={4}>
+              <Heading size="xs" color="purple.900" mb={3}>📊 Your Quiz Attempts History</Heading>
+              <Stack spacing={2}>
+                {attempts.map((att, index) => {
+                  const dateStr = att.attemptDate ? new Date(att.attemptDate).toLocaleDateString() : 'N/A';
+                  return (
+                    <Flex key={index} justify="space-between" align="center" bg={att.passed ? "green.50" : "red.50"} p={3} borderRadius="lg" border="1px solid" borderColor={att.passed ? "green.200" : "red.200"}>
+                      <HStack>
+                        <Text fontSize="xs" fontWeight="bold" color={att.passed ? "green.700" : "red.700"}>
+                          Attempt #{index + 1}: {att.passed ? "Passed ✅" : "Failed ❌"}
+                        </Text>
+                        <Text fontSize="xs" color="gray.500">({dateStr})</Text>
+                      </HStack>
+                      <Text fontSize="xs" fontWeight="extrabold" color={att.passed ? "green.800" : "red.800"}>
+                        {att.score}%
+                      </Text>
+                    </Flex>
+                  );
+                })}
+              </Stack>
+            </Box>
+          )}
         </Box>
       );
     }
@@ -745,289 +812,365 @@ export default function SinglePage() {
   const completedNonQuizCount = nonQuizSections.filter(s => enrollment?.completedSections?.some(id => id.toString() === s._id.toString())).length;
   const isFinalQuizLocked = !isCreatorOrAdmin && !!enrollment && nonQuizSections.length > 0 && completedNonQuizCount < nonQuizSections.length;
 
+  const allSectionsCount = res?.course?.sections?.length || 0;
+  const completedSectionsCount = enrollment?.completedSections?.length || 0;
+  const actualProgress = enrollment?.progress || (allSectionsCount > 0 ? Math.round((completedSectionsCount / allSectionsCount) * 100) : 0);
+
   return (
-    <Box bg={pageBg} minH="100vh" pt={20} pb={20}>
-      <Flex maxW="1600px" mx="auto" px={{ base: 4, xl: 8 }} direction={{ base: "column", xl: "row" }} gap={6} pt={6}>
-        {/* LEFT COLUMN: Main Content Area */}
-        <Box flex={3} w="full" minW={0}>
+    <Box bg={pageBg} minH="100vh" pt={{ base: 20, md: 24 }} pb={20}>
+      
+      {/* OVERARCHING COURSE TITLE */}
+      <Box maxW="1600px" mx="auto" px={{ base: 4, md: 8, xl: 12 }} mb={6}>
+        <Heading size="2xl" color={textColor} fontWeight="900" letterSpacing="tight">
+          {res?.course?.title}
+        </Heading>
+      </Box>
+
+      <Flex maxW="1600px" mx="auto" px={{ base: 4, md: 8, xl: 12 }} direction={{ base: "column", xl: "row" }} gap={{ base: 8, xl: 12 }}>
+        
+        {/* LEFT COLUMN: Media & Course Info */}
+        <Box flex={4} w="full" minW={0} display="flex" flexDirection="column" gap={6}>
           
-          {/* Top Metadata Bar */}
-          <Flex bg="rgba(107, 70, 193, 0.05)" backdropFilter="blur(10px)" border="1px solid" borderColor="purple.100" p={4} borderRadius="2xl" mb={4} align="center" justify="space-between" boxShadow="sm" direction={{ base: "column", md: "row" }} gap={4}>
-            <Box>
-              <Heading size="md" mb={1} color="purple.950">{res?.course?.title}</Heading>
-              <HStack fontSize="xs" color="gray.600" spacing={4} wrap="wrap">
-                <Text>Instructor: <b>{res?.course?.teacher}</b></Text>
-                <Text>•</Text>
-                <Text>Category: <b>{res?.course?.category}</b></Text>
-                <Text>•</Text>
-                <Text>Created: <b>{convertDateFormat(res?.course?.createdAt)}</b></Text>
-              </HStack>
-            </Box>
-            <HStack>
-              {enrollment && (
-                <Badge colorScheme="green" p={2} borderRadius="md" fontSize="xs">
-                  Progress: {enrollment.progress || 0}%
+          {/* Dynamic Content Viewer (Video/PDF/Quiz) */}
+          <Box display={(!selectedSection && enrollment) ? "none" : "block"} borderRadius="2xl" overflow="hidden" boxShadow={contentBoxShadow}>
+            {renderContent()}
+          </Box>
+
+          {/* Instructor & Metadata (Seamless) */}
+          <Flex align="center" justify="space-between" wrap="wrap" gap={4} mt={2}>
+            <Flex align="center" gap={4}>
+              <Box w="50px" h="50px" borderRadius="full" overflow="hidden" border="2px solid" borderColor="purple.500">
+                <img src={`https://ui-avatars.com/api/?name=${res?.course?.teacher || 'Teacher'}&background=random`} alt={res?.course?.teacher} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              </Box>
+              <Box>
+                <Heading size="md" color={textColor} m={0}>{res?.course?.teacher}</Heading>
+                <Text fontSize="sm" color={subTextColor}>{res?.course?.category} Instructor</Text>
+              </Box>
+            </Flex>
+            
+            <HStack spacing={4}>
+              <Button onClick={onAiOpen} bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} borderRadius="full" size="sm" px={6}>
+                💬 Discussion & FAQs
+              </Button>
+              {enrollment ? (
+                <Badge colorScheme="green" px={3} py={1} borderRadius="full" fontSize="xs" fontWeight="bold">
+                  Progress: {actualProgress}%
                 </Badge>
-              )}
-              <SingleAbsolute props={{ ...res?.course, onOpen: handleEnroll, isEnrolled: !!enrollment }} />
+              ) : !isCreatorOrAdmin ? (
+                <Button colorScheme="purple" variant="solid" borderRadius="full" size="sm" px={6} onClick={handleEnroll} isLoading={loading}>
+                  Enroll Now
+                </Button>
+              ) : null}
             </HStack>
           </Flex>
 
-          {/* Dynamic Content Viewer (Video/PDF/Quiz) */}
-          <Box mb={6}>
-            {renderContent()}
-            {selectedSection && (
-              <Heading size="lg" mt={4} color="gray.800">{selectedSection.title}</Heading>
-            )}
-          </Box>
-
-          {/* Description & Curriculum Wrapper */}
-          <Flex direction={{ base: "column", lg: "row" }} gap={6} mb={10}>
-            <Box flex={1} bg={cardBg} p={6} borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
-              <Heading size="md" mb={4} color="gray.800">Course Description</Heading>
-              <Text fontSize="sm" color={subTextColor} lineHeight="tall" whiteSpace="pre-wrap">{res?.course?.description}</Text>
-            </Box>
-            
-            <Box flex={1} bg={cardBg} p={6} borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
-              <Heading size="md" mb={4} color="gray.800">Curriculum</Heading>
-              <Stack spacing={2} maxH="400px" overflowY="auto" pr={2} sx={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { bg: 'purple.200', borderRadius: 'full' } }}>
-                {res?.course?.sections?.map((section, index) => {
-                  const isCompleted = enrollment?.completedSections?.some(id => id.toString() === section._id.toString());
-                  const isThisSectionLocked = (!isCreatorOrAdmin && res?.course?.isLocked) || (section.type === 'quiz' && isFinalQuizLocked);
-
-                  return (
-                    <Card 
-                      key={index} 
-                      variant="outline" 
-                      cursor={((enrollment && !isThisSectionLocked) || isCreatorOrAdmin) ? "pointer" : "not-allowed"}
-                      bg={selectedSection?._id === section._id ? selectedBg : cardBg}
-                      borderColor={selectedSection?._id === section._id ? selectedBorder : cardBorder}
-                      onClick={() => {
-                        if (((enrollment && !isThisSectionLocked) || isCreatorOrAdmin)) {
-                          setSelectedSection(section);
-                        } else if (isThisSectionLocked && section.type === 'quiz') {
-                          toast({ title: "Quiz Locked", description: "You must complete all other videos and documents first.", status: "warning", duration: 3000 });
-                        }
-                      }}
-                      _hover={(enrollment && !isThisSectionLocked) ? { bg: hoverBg } : {}}
-                    >
-                      <CardBody p={3}>
-                        <Flex align="center" gap={3}>
-                          <Icon 
-                            as={isThisSectionLocked ? FaLock : (isCompleted ? FaCheckCircle : (section.type === 'video' ? FaPlayCircle : FaFilePdf))} 
-                            color={isThisSectionLocked ? "red.400" : (isCompleted ? "green.500" : "purple.500")} 
-                          />
-                          <Box flex={1}>
-                            <Text 
-                              fontWeight="bold" 
-                              fontSize="sm"
-                              textDecoration={isCompleted ? "line-through" : "none"}
-                              color={isThisSectionLocked ? subTextColor : (isCompleted ? subTextColor : textColor)}
-                            >
-                              {section.title}
-                            </Text>
-                            <Text fontSize="xs" color={subTextColor}>{capitalizeFirstLetter(section.type)}</Text>
-                          </Box>
-                          {((!enrollment && !isCreatorOrAdmin) || isThisSectionLocked) && <Icon as={FaLock} color={subTextColor} />}
-                        </Flex>
-                      </CardBody>
-                    </Card>
-                  );
-                })}
-                {res?.course?.sections?.length === 0 && (
-                  <Text color="gray.500" fontSize="sm">No content added yet.</Text>
-                )}
-              </Stack>
-
-              {/* Quiz Trigger */}
-              <Box mt={6} pt={4} borderTop="1px solid" borderColor={cardBorder}>
-                {error && (
-                  <Box bg="red.50" p={3} borderRadius="md" border="1px solid" borderColor="red.200" mb={3}>
-                    <Text color="red.700" fontSize="xs" fontWeight="semibold">{error}</Text>
-                  </Box>
-                )}
-                {enrollment?.status === 'Completed' ? (
-                  <Box bg="green.50" p={4} borderRadius="xl" textAlign="center" border="1px solid" borderColor="green.200">
-                    <Text fontWeight="bold" color="green.700" fontSize="sm">Course Completed! 🎉</Text>
-                    <Button 
-                      mt={3} 
-                      size="sm"
-                      colorScheme="green"
-                      borderRadius="full"
-                      onClick={() => {
-                        const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
-                        window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${enrollment._id}?token=${token}`, '_blank');
-                      }}
-                    >
-                      Download Certificate
-                    </Button>
-                  </Box>
-                ) : (
-                  <VStack spacing={3} w="full">
-                    {!res?.course?.sections?.find(s => s.type === 'quiz') ? (
-                      <Button 
-                        colorScheme="purple" 
-                        variant="outline"
-                        w="full"
-                        size="sm"
-                        borderRadius="full"
-                        isDisabled={!enrollment || isGeneratingQuiz}
-                        isLoading={isGeneratingQuiz}
-                        onClick={handleGenerateQuiz}
-                      >
-                        {enrollment ? "Generate Final Assessment (AI)" : "Enroll to access Quiz"}
-                      </Button>
-                    ) : (
-                      <Button 
-                        colorScheme="purple" 
-                        w="full"
-                        size="sm"
-                        borderRadius="full"
-                        isDisabled={!enrollment || isFinalQuizLocked}
-                        onClick={() => {
-                          if (isFinalQuizLocked) {
-                            toast({ title: "Quiz Locked", description: "Complete all other modules to unlock the quiz.", status: "warning", duration: 3000 });
-                          } else {
-                            setShowQuiz(true);
-                          }
-                        }}
-                      >
-                        {isFinalQuizLocked ? "Complete all modules to unlock Quiz" : "Take Final Quiz"}
-                      </Button>
-                    )}
-                  </VStack>
-                )}
-              </Box>
-            </Box>
-          </Flex>
-
-          {/* Recommended Courses Wrapper */}
-          <Box mb={10}>
-            <Heading size="md" mb={4} color="gray.800">Recommended Courses</Heading>
-            <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", lg: "repeat(4, 1fr)" }} gap={4}>
-              {recommendedCourses?.map((c, i) => (
-                <Card 
-                  key={i} 
-                  cursor="pointer" 
-                  borderRadius="2xl" 
-                  overflow="hidden" 
-                  border="1px solid" 
-                  borderColor={cardBorder}
-                  boxShadow="sm"
-                  _hover={{ boxShadow: "md", transform: "translateY(-2px)" }}
-                  transition="all 0.2s"
-                  onClick={() => navigate(`/course/${c._id}`)}
-                >
-                  <Box h="120px" bg="gray.200" position="relative" overflow="hidden">
-                    <img src={c.thumbnail || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop"} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                    {c.isInviteOnly && (
-                      <Box position="absolute" top={2} right={2} bg="blackAlpha.700" backdropFilter="blur(4px)" p={1.5} borderRadius="md" color="white" display="flex" alignItems="center" gap={1}>
-                        <Icon as={FaLock} w={3} h={3} />
-                        <Text fontSize="10px" fontWeight="bold">Invite Only</Text>
-                      </Box>
-                    )}
-                  </Box>
-                  <CardBody p={4}>
-                    <Heading size="sm" noOfLines={2} mb={2}>{c.title}</Heading>
-                    <Text fontSize="xs" color="gray.500" noOfLines={1}>{c.teacher}</Text>
-                  </CardBody>
-                </Card>
-              ))}
-              {(!recommendedCourses || recommendedCourses.length === 0) && (
-                <Text fontSize="sm" color="gray.500">No other courses available right now.</Text>
-              )}
-            </Grid>
+          {/* Description & Details */}
+          <Box mt={2}>
+            <Text fontSize="md" color={subTextColor} lineHeight="1.8" whiteSpace="pre-wrap" maxW="1000px">
+              {res?.course?.description}
+            </Text>
+            <HStack fontSize="sm" color={subTextColor} mt={4} spacing={6}>
+              <Text>📅 Published: {convertDateFormat(res?.course?.createdAt)}</Text>
+              <Text>📚 {res?.course?.sections?.length || 0} Modules</Text>
+            </HStack>
           </Box>
 
         </Box>
 
-        {/* RIGHT COLUMN: Live AI Chat */}
-        <Box flex={1} w={{ base: "100%", xl: "400px" }} minW={{ xl: "350px" }} maxW={{ xl: "450px" }}>
-          <Flex direction="column" h="100%" maxH={{ xl: "calc(100vh - 100px)" }} bg="white" borderRadius="2xl" border="1px solid" borderColor="purple.100" boxShadow="xl" overflow="hidden">
-            {/* Chat Header */}
-            <Flex bg="purple.600" color="white" p={4} align="center" justify="space-between">
-              <HStack>
-                <Icon as={FaBrain} w={5} h={5} />
-                <Heading size="sm" m={0}>Live Course Assistant</Heading>
-              </HStack>
-              <Badge colorScheme="green" variant="solid" display="flex" alignItems="center" gap={1} borderRadius="full" px={2}>
-                <Box w="6px" h="6px" bg="green.200" borderRadius="full" className="pulse-animation" />
-                Online
-              </Badge>
-            </Flex>
+        {/* RIGHT COLUMN: Interaction & Playlist */}
+        <Box flex={1} w="full" minW={{ xl: "320px" }} maxW={{ xl: "380px" }} display="flex" flexDirection="column" gap={8}>
+          
+          {/* Discussion Drawer */}
+          <Drawer isOpen={isAiOpen} placement="right" onClose={onAiClose} size="md">
+            <DrawerOverlay backdropFilter="blur(4px)" />
+            <DrawerContent bg={pageBg}>
+              <DrawerCloseButton />
+              <DrawerHeader borderBottomWidth="1px" borderColor={boxBorderColor} color={textColor}>
+                💬 Live Discussion & FAQs
+              </DrawerHeader>
+              <DrawerBody p={0} display="flex" flexDirection="column">
+                <Flex direction="column" h="100%" bg={chatBgColor} overflow="hidden">
+                  <Flex p={4} align="center" justify="space-between" borderBottom="1px solid" borderColor={boxBorderColor}>
+                    <HStack>
+                      <Box w={2} h={2} bg="green.400" borderRadius="full" />
+                      <Heading size="sm" m={0} color={textColor}>Live Discussion</Heading>
+                    </HStack>
+                    <Text fontSize="xs" color={subTextColor}>{res?.course?.qaThreads?.length || 0} messages</Text>
+                  </Flex>
 
-            {/* Chat Body */}
-            <Box flex={1} p={4} overflowY="auto" bg="gray.50" sx={{ '&::-webkit-scrollbar': { width: '4px' }, '&::-webkit-scrollbar-thumb': { bg: 'purple.200', borderRadius: 'full' } }}>
-              <VStack spacing={4} align="stretch">
-                <Flex justify="flex-start">
-                  <Box maxW="85%" bg="white" p={3} borderRadius="2xl" borderBottomLeftRadius="0" boxShadow="sm" border="1px solid" borderColor="gray.100">
-                    <Text fontSize="xs" color="purple.600" fontWeight="bold" mb={1}>AI Tutor</Text>
-                    <Text fontSize="sm" color="gray.800">Hello! I am your AI course assistant. Feel free to ask me anything about the content or concepts you're learning!</Text>
+                  <Box flex={1} p={4} overflowY="auto" sx={{ '&::-webkit-scrollbar': { width: '0px' } }}>
+                    <VStack spacing={4} align="stretch">
+                      {res?.course?.qaThreads?.length === 0 && (
+                        <Text fontSize="xs" color={subTextColor} textAlign="center">No messages yet. Start the discussion!</Text>
+                      )}
+
+                      {res?.course?.qaThreads?.map((msg, idx) => {
+                        const isExpanded = !!expandedReplies[msg._id];
+                        const replyCount = msg.replies?.length || 0;
+                        return (
+                          <VStack key={msg._id || idx} align="stretch" spacing={2} borderBottom="1px solid" borderColor={boxBorderColor} pb={3}>
+                            <Flex justify="flex-start" gap={3}>
+                              <Box w={8} h={8} borderRadius="full" overflow="hidden" flexShrink={0}>
+                                <img src={msg.isAiResponse ? "https://ui-avatars.com/api/?name=AI+Tutor&background=6B46C1&color=fff" : `https://ui-avatars.com/api/?name=${msg.userName}&background=random`} alt="Avatar" />
+                              </Box>
+                              <Box flex={1}>
+                                <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>
+                                  {msg.isAiResponse ? "🤖 AI Tutor" : msg.userName}
+                                </Text>
+                                <Box fontSize="sm" color={subTextColor} lineHeight="1.5" dangerouslySetInnerHTML={{ __html: msg.message }} />
+                                
+                                <HStack spacing={4} mt={2} fontSize="xs" color="purple.400">
+                                  {!msg.isAiResponse && (
+                                    <Text cursor="pointer" fontWeight="bold" onClick={() => setReplyingToId(msg._id)}>
+                                      ↩ Reply
+                                    </Text>
+                                  )}
+                                  {replyCount > 0 && (
+                                    <Text cursor="pointer" fontWeight="bold" onClick={() => setExpandedReplies(prev => ({ ...prev, [msg._id]: !isExpanded }))}>
+                                      {isExpanded ? `▲ Hide replies` : `▼ Show replies (${replyCount})`}
+                                    </Text>
+                                  )}
+                                </HStack>
+                              </Box>
+                            </Flex>
+
+                            {replyingToId === msg._id && (
+                              <Box ml={11} mt={1} p={2} bg={chatInputBg} borderRadius="md">
+                                <HStack>
+                                  <Input 
+                                    value={replyInput}
+                                    onChange={(e) => setReplyInput(e.target.value)}
+                                    placeholder="Write a reply..."
+                                    size="xs"
+                                    variant="unstyled"
+                                    color={textColor}
+                                    autoFocus
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter') {
+                                        e.preventDefault();
+                                        handleSendReply(msg._id);
+                                      } else if (e.key === 'Escape') {
+                                        setReplyingToId(null);
+                                      }
+                                    }}
+                                  />
+                                  <IconButton 
+                                    icon={<Icon as={FaPlayCircle} w={4} h={4} />} 
+                                    colorScheme="purple" 
+                                    variant="ghost" 
+                                    size="xs"
+                                    isRound 
+                                    onClick={() => handleSendReply(msg._id)}
+                                    isDisabled={!replyInput.trim()}
+                                    aria-label="Send reply"
+                                    isLoading={isAiLoading}
+                                  />
+                                  <Button size="xs" variant="ghost" onClick={() => setReplyingToId(null)}>Cancel</Button>
+                                </HStack>
+                              </Box>
+                            )}
+
+                            {isExpanded && replyCount > 0 && (
+                              <VStack align="stretch" spacing={3} ml={10} pl={3} borderLeft="2px solid" borderColor="purple.200" mt={2}>
+                                {msg.replies.map((reply, ridx) => (
+                                  <Flex key={reply._id || ridx} justify="flex-start" gap={2}>
+                                    <Box w={6} h={6} borderRadius="full" overflow="hidden" flexShrink={0}>
+                                      <img src={reply.isAiResponse ? "https://ui-avatars.com/api/?name=AI+Tutor&background=6B46C1&color=fff" : `https://ui-avatars.com/api/?name=${reply.userName}&background=random`} alt="Avatar" />
+                                    </Box>
+                                    <Box>
+                                      <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>
+                                        {reply.isAiResponse ? "🤖 AI Tutor" : reply.userName}
+                                      </Text>
+                                      <Box fontSize="xs" color={subTextColor} lineHeight="1.4" dangerouslySetInnerHTML={{ __html: reply.message }} />
+                                    </Box>
+                                  </Flex>
+                                ))}
+                              </VStack>
+                            )}
+                          </VStack>
+                        );
+                      })}
+
+                      {isAiLoading && (
+                        <Flex justify="flex-start" gap={3}>
+                          <Box w={8} h={8} borderRadius="full" bg="purple.500" display="flex" alignItems="center" justifyContent="center" flexShrink={0}>
+                            <Icon as={FaBrain} color="white" w={4} h={4} />
+                          </Box>
+                          <Box>
+                            <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>🤖 AI Tutor</Text>
+                            <HStack spacing={1} mt={1}>
+                              <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0s' }} />
+                              <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.2s' }} />
+                              <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.4s' }} />
+                            </HStack>
+                          </Box>
+                        </Flex>
+                      )}
+                    </VStack>
+                  </Box>
+
+                  <Box p={4} borderTop="1px solid" borderColor={boxBorderColor}>
+                    <HStack mb={2}>
+                      <label style={{ display: 'flex', alignItems: 'center', fontSize: '11px', color: askAiTextColor, cursor: 'pointer', fontWeight: '600' }}>
+                        <input type="checkbox" checked={askAi} onChange={(e) => setAskAi(e.target.checked)} style={{ marginRight: '6px' }} />
+                        Ask AI Tutor to reply
+                      </label>
+                    </HStack>
+                    <HStack bg={chatInputBg} borderRadius="full" p={1} pl={4}>
+                      <Input 
+                        value={aiInput}
+                        onChange={(e) => setAiInput(e.target.value)}
+                        placeholder="Write your message..."
+                        size="sm"
+                        variant="unstyled"
+                        color={textColor}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            handleSendAi();
+                          }
+                        }}
+                      />
+                      <IconButton 
+                        icon={<Icon as={FaPlayCircle} w={5} h={5} />} 
+                        colorScheme="purple" 
+                        variant="ghost" 
+                        isRound 
+                        isLoading={isAiLoading}
+                        onClick={() => handleSendAi()}
+                        isDisabled={!aiInput.trim()}
+                        aria-label="Send"
+                      />
+                    </HStack>
                   </Box>
                 </Flex>
+              </DrawerBody>
+            </DrawerContent>
+          </Drawer>
 
-                {res?.course?.qaThreads?.map((msg, idx) => (
-                  <Flex key={idx} justify={msg.sender === 'user' ? "flex-end" : "flex-start"}>
-                    <Box maxW="85%" bg={msg.sender === 'user' ? "purple.500" : "white"} color={msg.sender === 'user' ? "white" : "gray.800"} p={3} borderRadius="2xl" borderBottomRightRadius={msg.sender === 'user' ? "0" : "2xl"} borderBottomLeftRadius={msg.sender === 'user' ? "2xl" : "0"} boxShadow="sm" border={msg.sender === 'user' ? "none" : "1px solid"} borderColor="gray.100">
-                      {msg.sender !== 'user' && <Text fontSize="xs" color="purple.600" fontWeight="bold" mb={1}>AI Tutor</Text>}
-                      <div style={{ fontSize: '14px', lineHeight: '1.5' }} dangerouslySetInnerHTML={{ __html: msg.message }} />
+          {/* Seamless Curriculum Playlist */}
+          <Box>
+            <Heading size="md" mb={4} color={textColor}>Course Playlist</Heading>
+            <Stack spacing={2} maxH={{ base: "300px", xl: "400px" }} overflowY="auto" pr={2} sx={{ '&::-webkit-scrollbar': { width: '0px' } }}>
+              {res?.course?.sections?.map((section, index) => {
+                const isCompleted = enrollment?.completedSections?.some(id => id.toString() === section._id.toString());
+                const isThisSectionLocked = (!isCreatorOrAdmin && res?.course?.isLocked) || (section.type === 'quiz' && isFinalQuizLocked);
+
+                return (
+                  <Flex 
+                    key={index} 
+                    p={3}
+                    borderRadius="xl"
+                    cursor={((enrollment && !isThisSectionLocked) || isCreatorOrAdmin) ? "pointer" : "not-allowed"}
+                    bg={selectedSection?._id === section._id ? playlistActiveBg : playlistBg}
+                    _hover={(enrollment && !isThisSectionLocked) ? { bg: playlistHoverBg } : {}}
+                    transition="all 0.2s"
+                    align="center" 
+                    gap={4}
+                    border={selectedSection?._id === section._id ? "2px solid" : "1px solid"}
+                    borderColor={selectedSection?._id === section._id ? "purple.400" : "transparent"}
+                    onClick={() => {
+                      if (((enrollment && !isThisSectionLocked) || isCreatorOrAdmin)) {
+                        setSelectedSection(section);
+                      } else if (isThisSectionLocked && section.type === 'quiz') {
+                        toast({ title: "Quiz Locked", description: "You must complete all other videos and documents first.", status: "warning", duration: 3000 });
+                      }
+                    }}
+                  >
+                    <Box 
+                      w="40px" h="40px" 
+                      borderRadius="lg" 
+                      bg={isThisSectionLocked ? lockedBgColor : (isCompleted ? "green.500" : defaultIconBg)} 
+                      display="flex" alignItems="center" justifyContent="center" flexShrink={0}
+                    >
+                      <Icon 
+                        as={isThisSectionLocked ? FaLock : (isCompleted ? FaCheckCircle : (section.type === 'video' ? FaPlayCircle : FaFilePdf))} 
+                        color={isThisSectionLocked ? subTextColor : (isCompleted ? "white" : defaultIconColor)} 
+                      />
+                    </Box>
+                    <Box flex={1} overflow="hidden">
+                      <Text 
+                        fontWeight="bold" 
+                        fontSize="sm"
+                        isTruncated
+                        textDecoration={isCompleted ? "line-through" : "none"}
+                        color={isThisSectionLocked ? subTextColor : textColor}
+                      >
+                        {section.title}
+                      </Text>
+                      <Text fontSize="xs" color={subTextColor}>{capitalizeFirstLetter(section.type)}</Text>
                     </Box>
                   </Flex>
-                ))}
+                );
+              })}
+            </Stack>
 
-                {isAiLoading && (
-                  <Flex justify="flex-start">
-                    <Box maxW="85%" bg="white" p={3} borderRadius="2xl" borderBottomLeftRadius="0" boxShadow="sm" border="1px solid" borderColor="gray.100">
-                      <HStack spacing={1}>
-                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0s' }} />
-                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.2s' }} />
-                        <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.4s' }} />
-                      </HStack>
-                    </Box>
-                  </Flex>
-                )}
-              </VStack>
-            </Box>
-
-            {/* Chat Input */}
-            <Box p={3} bg="white" borderTop="1px solid" borderColor="gray.100">
-              <HStack>
-                <Textarea 
-                  value={aiInput}
-                  onChange={(e) => setAiInput(e.target.value)}
-                  placeholder="Ask a question..."
-                  size="sm"
-                  resize="none"
-                  rows={1}
-                  borderRadius="full"
-                  bg="gray.50"
-                  border="1px solid"
-                  borderColor="gray.200"
-                  _focus={{ borderColor: "purple.400", boxShadow: "none" }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendAi();
-                    }
-                  }}
-                />
-                <Button 
-                  colorScheme="purple" 
-                  borderRadius="full" 
-                  isLoading={isAiLoading}
-                  onClick={() => handleSendAi()}
-                  isDisabled={!aiInput.trim()}
-                >
-                  Send
+            {/* Quiz Trigger under Playlist */}
+            <Box mt={4}>
+              {enrollment?.status === 'Completed' ? (
+                <Button w="full" colorScheme="green" borderRadius="full" size="sm" onClick={() => {
+                  const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+                  window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${enrollment._id}?token=${token}`, '_blank');
+                }}>
+                  Download Certificate 🎉
                 </Button>
-              </HStack>
+              ) : (
+                <VStack spacing={2} w="full">
+                  {!res?.course?.sections?.find(s => s.type === 'quiz') ? (
+                    <Button colorScheme="purple" variant="outline" w="full" size="sm" borderRadius="full" isDisabled={!enrollment || isGeneratingQuiz} isLoading={isGeneratingQuiz} onClick={handleGenerateQuiz}>
+                      {enrollment ? "Generate Final Assessment" : "Enroll to access Quiz"}
+                    </Button>
+                  ) : (
+                    <Button bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} w="full" size="sm" borderRadius="full" isDisabled={!enrollment || isFinalQuizLocked} onClick={() => {
+                      if (isFinalQuizLocked) toast({ title: "Quiz Locked", description: "Complete all modules.", status: "warning", duration: 3000 });
+                      else setShowQuiz(true);
+                    }}>
+                      {isFinalQuizLocked ? "Complete modules to unlock Quiz" : "Take Final Quiz"}
+                    </Button>
+                  )}
+                </VStack>
+              )}
             </Box>
-          </Flex>
+          </Box>
+
         </Box>
       </Flex>
 
+      {/* Horizontal Recommended Courses */}
+      {recommendedCourses && recommendedCourses.length > 0 && (
+        <Box maxW="1600px" mx="auto" px={{ base: 4, md: 8, xl: 12 }} mt={16}>
+          <Heading size="md" mb={6} color={textColor}>Recommended Courses</Heading>
+          <Flex 
+            gap={6} 
+            overflowX="auto" 
+            pb={4} 
+            sx={{ '&::-webkit-scrollbar': { display: 'none' }, msOverflowStyle: 'none', scrollbarWidth: 'none' }}
+          >
+            {recommendedCourses.map((c, i) => (
+              <Box 
+                key={i} 
+                minW={{ base: "280px", md: "320px" }} 
+                cursor="pointer" 
+                onClick={() => navigate(`/course/${c._id}`)}
+                role="group"
+              >
+                <Box h="180px" borderRadius="2xl" overflow="hidden" position="relative" mb={3}>
+                  <img src={c.thumbnail || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop"} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} className="course-image" />
+                  <Box position="absolute" top={0} left={0} w="full" h="full" bg="blackAlpha.200" transition="all 0.3s" _groupHover={{ bg: "transparent" }} />
+                  {c.isInviteOnly && (
+                    <Badge position="absolute" top={3} right={3} colorScheme="red" borderRadius="md" px={2}>Invite Only</Badge>
+                  )}
+                </Box>
+                <Heading size="sm" noOfLines={2} color={textColor} mb={1}>{c.title}</Heading>
+                <Text fontSize="xs" color={subTextColor}>{c.teacher}</Text>
+              </Box>
+            ))}
+          </Flex>
+        </Box>
+      )}
+
       {showQuiz && (
-        <Box position="fixed" top={0} left={0} w="100vw" h="100vh" bg="white" zIndex={2000} p={10} overflowY="auto">
+        <Box position="fixed" top={0} left={0} w="100vw" h="100vh" bg={pageBg} zIndex={2000} p={10} overflowY="auto">
           <Button position="absolute" top={5} right={5} colorScheme="red" variant="outline" borderRadius="xl" onClick={() => setShowQuiz(false)}>Close</Button>
           <Quiz 
             courseId={id} 
@@ -1036,150 +1179,14 @@ export default function SinglePage() {
               setShowQuiz(false);
               getSinglePageData(id);
             }}
+            onClose={() => setShowQuiz(false)}
           />
         </Box>
       )}
 
       {/* Payment removed for Corporate LMS */}
-      <Footer />
 
-      {(enrollment || isCreatorOrAdmin) && (
-        <Button
-          position="fixed"
-          bottom={8}
-          right={8}
-          bgGradient="linear(to-r, purple.500, blue.500)"
-          _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-          transition="all 0.2s"
-          color="white"
-          borderRadius="full"
-          h="60px"
-          px={6}
-          boxShadow="2xl"
-          zIndex={1000}
-          leftIcon={<Icon as={FaBrain} />}
-          onClick={onAiOpen}
-        >
-          Ask AI Tutor
-        </Button>
-      )}
 
-      <Drawer isOpen={isAiOpen} placement="right" onClose={onAiClose} size="md">
-        <DrawerOverlay backdropFilter="blur(4px)" />
-        <DrawerContent borderLeftRadius="2xl" overflow="hidden">
-          <DrawerCloseButton color="white" zIndex={2000} />
-          
-          <Box bgGradient="linear(to-r, purple.600, blue.600)" p={6} color="white">
-            <Flex align="center" gap={3}>
-              <Icon as={FaBrain} w={6} h={6} />
-              <Box>
-                <Heading size="md" fontWeight="800">SkillUp AI Assistant</Heading>
-                <Text fontSize="xs" opacity={0.9}>Context-Aware Corporate Tutor</Text>
-              </Box>
-            </Flex>
-          </Box>
-
-          <DrawerBody bg="gray.50" p={4} display="flex" flexDir="column" gap={4} overflowY="auto">
-            <Flex direction="column" gap={3} flex={1}>
-              {messages.map((m, idx) => (
-                <Flex 
-                  key={idx} 
-                  justify={m.sender === 'user' ? 'flex-end' : 'flex-start'}
-                >
-                  <Box
-                    maxW="80%"
-                    p={3.5}
-                    borderRadius="2xl"
-                    bgGradient={m.sender === 'user' ? 'linear(to-r, purple.500, blue.500)' : undefined}
-                    bg={m.sender === 'user' ? undefined : 'white'}
-                    color={m.sender === 'user' ? 'white' : 'gray.800'}
-                    boxShadow="sm"
-                    fontSize="sm"
-                    border={m.sender === 'ai' ? '1px solid' : 'none'}
-                    borderColor="gray.150"
-                  >
-                    <Text whiteSpace="pre-line">{m.text}</Text>
-                  </Box>
-                </Flex>
-              ))}
-              {isAiLoading && (
-                <Flex justify="flex-start">
-                  <Box p={3.5} borderRadius="2xl" bg="white" boxShadow="sm" display="flex" align="center" gap={2}>
-                    <Spinner size="xs" color="purple.500" />
-                    <Text fontSize="xs" color="gray.500" fontWeight="600">AI is analyzing course content...</Text>
-                  </Box>
-                </Flex>
-              )}
-            </Flex>
-
-            {/* Quick Action Suggestions */}
-            <Flex wrap="wrap" gap={2} mt={4}>
-              <Button 
-                size="xs" 
-                variant="outline" 
-                colorScheme="purple" 
-                borderRadius="full"
-                onClick={() => handleSendAi("Explain the key concepts of this module.")}
-                isDisabled={isAiLoading}
-              >
-                💡 Explain this module
-              </Button>
-              <Button 
-                size="xs" 
-                variant="outline" 
-                colorScheme="purple" 
-                borderRadius="full"
-                onClick={() => handleSendAi("Give me 3 key takeaways.")}
-                isDisabled={isAiLoading}
-              >
-                📋 Key takeaways
-              </Button>
-              <Button 
-                size="xs" 
-                variant="outline" 
-                colorScheme="purple" 
-                borderRadius="full"
-                onClick={() => handleSendAi("Generate a custom practice question for me to solve.")}
-                isDisabled={isAiLoading}
-              >
-                🧠 Practice question
-              </Button>
-            </Flex>
-          </DrawerBody>
-
-          <DrawerFooter borderTopWidth="1px" borderColor="gray.100" bg="white" p={4}>
-            <Flex w="full" gap={2}>
-              <Input
-                placeholder="Ask your AI tutor a question..."
-                value={aiInput}
-                onChange={(e) => setAiInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleSendAi();
-                }}
-                borderRadius="xl"
-                h="48px"
-                bg="gray.50"
-                border="1px solid"
-                borderColor="gray.200"
-                _focus={{ borderColor: "purple.500", bg: "white" }}
-                isDisabled={isAiLoading}
-              />
-              <Button 
-                bgGradient="linear(to-r, purple.500, blue.500)" 
-                _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
-                color="white" 
-                h="48px" 
-                borderRadius="xl"
-                px={6}
-                onClick={() => handleSendAi()}
-                isLoading={isAiLoading}
-              >
-                Send
-              </Button>
-            </Flex>
-          </DrawerFooter>
-        </DrawerContent>
-      </Drawer>
 
       {/* PREMIUM GLASSMORPHIC OTP VERIFICATION MODAL */}
       <Modal isOpen={isOtpOpen} onClose={onOtpClose} isCentered motionPreset="slideInBottom">

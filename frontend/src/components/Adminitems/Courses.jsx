@@ -295,7 +295,7 @@ const Courses = () => {
   const fetchDepartments = async (companyId = 'All') => {
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-      const res = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/auth/departments?companyId=${companyId}`, {
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/departments?companyId=${companyId}`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       // Convert array of strings to objects to match existing UI
@@ -335,7 +335,7 @@ const Courses = () => {
       const fetchCompanies = async () => {
         try {
           const token = JSON.parse(localStorage.getItem("user"))?.token || "";
-          const res = await axios.get(`${process.env.REACT_APP_API_URL || 'http://localhost:5000'}/api/auth/companies`, {
+          const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/companies`, {
             headers: { Authorization: `Bearer ${token}` }
           });
           setCompanies(res.data);

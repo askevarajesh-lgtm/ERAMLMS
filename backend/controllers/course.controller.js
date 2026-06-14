@@ -339,10 +339,20 @@ exports.addSection = async (req, res) => {
 
     course.sections.push(newSection);
     await course.save();
+
+    const addedSection = course.sections[course.sections.length - 1];
     
     // Pre-generate quiz bank when transcript is available (runs once at section creation)
     // Employees get a random 10 from the 25-question bank — ZERO tokens per attempt
     if (transcript && transcript.trim()) {
+      // 1. Process and store transcript chunks in the Vector DB for RAG chatbot
+      try {
+        const { processAndStoreTranscript } = require('../services/vector.service');
+        await processAndStoreTranscript(course._id, addedSection._id, transcript);
+      } catch (vecErr) {
+        console.error('Failed to store transcript in Vector DB:', vecErr);
+      }
+
       console.log('Pre-generating 25-question quiz bank for course:', course.title);
       try {
         const mcqs = await aiService.generateMCQs(transcript);
@@ -606,7 +616,7 @@ exports.createCourseInvite = async (req, res) => {
     }
 
     const { sendMail } = require('../utils/mailer');
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const frontendUrl = process.env.FRONTEND_URL;
     const inviteUrl = `${frontendUrl}/course/${id}?otp=${otp}`;
     
     let dueDateSection = "";
@@ -715,12 +725,20 @@ exports.askAI = async (req, res) => {
       const section = course.sections.id(sectionId);
       if (section) {
         sectionContext = `Current Module/Section: "${section.title}" (Type: ${section.type}). `;
-        if (section.transcript && section.transcript.trim()) {
-          sectionContext += `Lecture Transcript Context: "${section.transcript}". `;
-        } else if (section.content) {
+        if (section.content) {
           sectionContext += `Content link/details: ${section.content}. `;
         }
       }
+    }
+
+    try {
+      const { searchVectorDB } = require('../services/vector.service');
+      const relevantChunks = await searchVectorDB(course._id, question, 3);
+      if (relevantChunks.length > 0) {
+        sectionContext += `\n\nRelevant Course Transcripts:\n${relevantChunks.join('\n\n')}`;
+      }
+    } catch (err) {
+      console.warn("Vector search failed in askAI:", err.message);
     }
 
     let answer = "";
@@ -1002,7 +1020,7 @@ exports.askDashboardAI = async (req, res) => {
 
 exports.postCourseChat = async (req, res) => {
   try {
-    const { message } = req.body;
+    const { message, askAi } = req.body;
     const courseId = req.params.id;
 
     if (!message) return res.status(400).json({ message: "Message is required" });
@@ -1019,40 +1037,51 @@ exports.postCourseChat = async (req, res) => {
       timestamp: new Date()
     };
     course.qaThreads.push(userMessage);
-    await course.save();
 
-    // Call OpenAI to get AI Tutor response
-    let aiAnswer = "I'm sorry, I am currently unavailable to answer that.";
-    try {
-      const response = await openaiClient.chat.completions.create({
-        model: "gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `You are the "SkillUp Course Tutor" for the course "${course.title}". 
-            Category: ${course.category}.
-            Description: ${course.description}.
-            You must politely and accurately answer the student's question regarding this course material. Keep your answer under 100 words.`
-          },
-          {
-            role: "user",
-            content: message
-          }
-        ]
-      });
-      aiAnswer = response.choices[0].message.content;
-    } catch (apiErr) {
-      console.warn("Course AI OpenAI failed:", apiErr.message);
+    // Call OpenAI if askAi flag is true
+    if (askAi) {
+      let aiAnswer = "I'm sorry, I am currently unavailable to answer that.";
+      try {
+        const { searchVectorDB } = require('../services/vector.service');
+        const relevantChunks = await searchVectorDB(course._id, message, 3);
+        const contextText = relevantChunks.length > 0 
+          ? `Relevant Course Transcripts:\n${relevantChunks.join('\n\n')}` 
+          : "No specific transcript context available.";
+
+        const response = await openaiClient.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `You are the "SkillUp Course Tutor" for the course "${course.title}". 
+              Category: ${course.category}.
+              Description: ${course.description}.
+              
+              Use the following course transcripts to answer the question accurately based on the course material. Keep your answer under 100 words.
+              
+              ${contextText}`
+            },
+            {
+              role: "user",
+              content: message
+            }
+          ]
+        });
+        aiAnswer = response.choices[0].message.content;
+      } catch (apiErr) {
+        console.warn("Course AI OpenAI failed:", apiErr.message);
+      }
+
+      // Save AI response
+      const aiMessage = {
+        userName: "AI Tutor",
+        message: aiAnswer,
+        isAiResponse: true,
+        timestamp: new Date()
+      };
+      course.qaThreads.push(aiMessage);
     }
-
-    // Save AI response
-    const aiMessage = {
-      userName: "AI Tutor",
-      message: aiAnswer,
-      isAiResponse: true,
-      timestamp: new Date()
-    };
-    course.qaThreads.push(aiMessage);
+    
     await course.save();
 
     res.status(200).json({
@@ -1062,5 +1091,78 @@ exports.postCourseChat = async (req, res) => {
   } catch (err) {
     console.error("Course Chat Error:", err);
     res.status(500).json({ message: "Failed to post chat message", error: err.message });
+  }
+};
+
+/**
+ * Reply to a specific thread in the course discussion (Instagram-style nested replies)
+ * POST /api/courses/:id/chat/:threadId/reply
+ */
+exports.replyToThread = async (req, res) => {
+  try {
+    const { message, askAi } = req.body;
+    const { id: courseId, threadId } = req.params;
+
+    if (!message) return res.status(400).json({ message: "Message is required" });
+
+    const course = await Course.findById(courseId);
+    if (!course) return res.status(404).json({ message: "Course not found" });
+
+    // Find the parent thread entry
+    const parentThread = course.qaThreads.id(threadId);
+    if (!parentThread) return res.status(404).json({ message: "Thread not found" });
+
+    // Push the user reply
+    const userReply = {
+      userId: req.user.userId,
+      userName: req.user.fullName || "Student",
+      message,
+      isAiResponse: false,
+      timestamp: new Date()
+    };
+    parentThread.replies.push(userReply);
+
+    // Optionally ask AI (same RAG logic as root chat)
+    if (askAi) {
+      let aiAnswer = "I'm sorry, I am currently unavailable to answer that.";
+      try {
+        const { searchVectorDB } = require('../services/vector.service');
+        const relevantChunks = await searchVectorDB(course._id, message, 3);
+        const contextText = relevantChunks.length > 0
+          ? `Relevant Course Transcripts:\n${relevantChunks.join('\n\n')}`
+          : "No specific transcript context available.";
+
+        const response = await openaiClient.chat.completions.create({
+          model: "gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `You are the "SkillUp Course Tutor" for the course "${course.title}". Category: ${course.category}. Description: ${course.description}.\n\nUse the following course transcripts to answer the question accurately. Keep your answer under 100 words.\n\n${contextText}`
+            },
+            { role: "user", content: message }
+          ]
+        });
+        aiAnswer = response.choices[0].message.content;
+      } catch (apiErr) {
+        console.warn("Reply AI OpenAI failed:", apiErr.message);
+      }
+
+      parentThread.replies.push({
+        userName: "AI Tutor",
+        message: aiAnswer,
+        isAiResponse: true,
+        timestamp: new Date()
+      });
+    }
+
+    await course.save();
+
+    res.status(200).json({
+      message: "Reply posted",
+      qaThreads: course.qaThreads
+    });
+  } catch (err) {
+    console.error("Reply Thread Error:", err);
+    res.status(500).json({ message: "Failed to post reply", error: err.message });
   }
 };
