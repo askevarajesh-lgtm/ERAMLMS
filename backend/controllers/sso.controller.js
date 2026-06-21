@@ -201,7 +201,8 @@ exports.verifyToken = async (req, res) => {
         companyId: user.companyId,
         companyName: user.companyName,
         department: user.department,
-        designation: user.designation
+        designation: user.designation,
+        hasCompletedLna: user.hasCompletedLna
       }
     });
 

@@ -95,10 +95,14 @@ if (process.env.CLOUDINARY_URL) {
   });
 }
 
-const allowedOrigins = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map(s => s.trim())
-  .filter(Boolean);
+const allowedOrigins = [
+  ...(process.env.FRONTEND_URL || '')
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean),
+  "https://lms.eramworkforce.com",
+  "https://lms.eramworkforce.com/"
+];
 
 app.use(cors({
   origin: (origin, callback) => {

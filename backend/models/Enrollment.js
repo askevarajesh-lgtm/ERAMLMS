@@ -69,7 +69,7 @@ const enrollmentSchema = new mongoose.Schema({
     min: 0,
     max: 100
   }
-});
+}, { timestamps: true });
 
 const Enrollment = mongoose.model('Enrollment', enrollmentSchema);
 module.exports = Enrollment;

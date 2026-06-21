@@ -69,6 +69,21 @@ exports.exportProgressReport = async (req, res) => {
       userFilter.courseId = req.params.courseId;
     }
     
+    // Add date filtering based on completionDate or lastAccessedAt
+    const { startDate, endDate } = req.query;
+    if (startDate || endDate) {
+      userFilter.$or = [];
+      const dateQuery = {};
+      if (startDate) dateQuery.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        dateQuery.$lte = end;
+      }
+      userFilter.$or.push({ completionDate: dateQuery });
+      userFilter.$or.push({ lastAccessedAt: dateQuery });
+    }
+    
     // Role based filtering logic
     if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
       if (req.user.role === 'instructor' || req.user.role === 'teacher') {
@@ -129,17 +144,32 @@ exports.exportProgressReport = async (req, res) => {
       .populate('courseId', 'title');
 
     // 2. Generate CSV Content
-    let csvContent = 'Employee Name,Email,Department,Project,Course,Status,Progress (%),Max Quiz Score,Completion Date,Due Date,Overdue\n';
+    let csvContent = 'Employee Name,Email,Department,Course,Status,Progress (%),Max Quiz Score,Quiz History,LNA Difficulties,Date Assigned,Completion Date,Due Date,Overdue\n';
 
     enrollments.filter(e => e.userId && e.courseId).forEach(e => {
       const name = e.userId.fullName || 'N/A';
       const email = e.userId.email || 'N/A';
       const dept = e.userId.department || 'N/A';
-      const sec = e.userId.project || e.userId.sector || 'N/A';
       const course = e.courseId.title || 'N/A';
       const status = e.status;
       const prog = e.progress;
       const maxScore = e.quizAttempts?.length > 0 ? Math.max(...e.quizAttempts.map(a => a.score)) : 0;
+      
+      const quizHistory = e.quizAttempts?.length > 0 
+        ? e.quizAttempts.map((a, i) => `Att ${i+1}: ${a.score}% (${new Date(a.attemptDate).toLocaleDateString()})`).join(' | ') 
+        : 'No attempts';
+
+      let lnaDifficulties = 'None identified';
+      if (e.userId.lnaCategoryScores && e.userId.lnaCategoryScores.length > 0) {
+        const diffs = e.userId.lnaCategoryScores.filter(s => s.score < 70).map(s => `${s.category} (${s.score}/100)`);
+        if (diffs.length > 0) {
+          lnaDifficulties = diffs.join(', ');
+        } else {
+          lnaDifficulties = 'Performing well across categories';
+        }
+      }
+
+      const assignedDate = e.createdAt ? new Date(e.createdAt).toLocaleDateString() : (e._id ? e._id.getTimestamp().toLocaleDateString() : 'N/A');
       const compDate = e.completionDate ? new Date(e.completionDate).toLocaleDateString() : 'N/A';
       const dueDate = e.dueDate ? new Date(e.dueDate).toLocaleDateString() : 'N/A';
       const overdue = e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? 'Yes' : 'No';
@@ -147,7 +177,7 @@ exports.exportProgressReport = async (req, res) => {
       // Clean comma characters to prevent breaking columns in CSV
       const clean = (val) => `"${String(val).replace(/"/g, '""')}"`;
 
-      csvContent += `${clean(name)},${clean(email)},${clean(dept)},${clean(sec)},${clean(course)},${clean(status)},${prog},${maxScore},${clean(compDate)},${clean(dueDate)},${overdue}\n`;
+      csvContent += `${clean(name)},${clean(email)},${clean(dept)},${clean(course)},${clean(status)},${prog},${maxScore},${clean(quizHistory)},${clean(lnaDifficulties)},${clean(assignedDate)},${clean(compDate)},${clean(dueDate)},${overdue}\n`;
     });
 
     // 3. Send as CSV file download
@@ -166,6 +196,21 @@ exports.exportProgressExcel = async (req, res) => {
     let userFilter = {};
     if (req.params.courseId && req.params.courseId !== 'undefined') {
       userFilter.courseId = req.params.courseId;
+    }
+
+    // Add date filtering based on completionDate or lastAccessedAt
+    const { startDate, endDate } = req.query;
+    if (startDate || endDate) {
+      userFilter.$or = [];
+      const dateQuery = {};
+      if (startDate) dateQuery.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        dateQuery.$lte = end;
+      }
+      userFilter.$or.push({ completionDate: dateQuery });
+      userFilter.$or.push({ lastAccessedAt: dateQuery });
     }
     
     // Role based filtering logic
@@ -225,7 +270,7 @@ exports.exportProgressExcel = async (req, res) => {
     }
 
     const enrollments = await Enrollment.find(userFilter)
-      .populate('userId', 'fullName email department sector project')
+      .populate('userId', 'fullName email department sector project lnaCategoryScores')
       .populate('courseId', 'title');
 
     const workbook = new ExcelJS.Workbook();
@@ -235,11 +280,13 @@ exports.exportProgressExcel = async (req, res) => {
       { header: 'Employee Name', key: 'name', width: 25 },
       { header: 'Email', key: 'email', width: 30 },
       { header: 'Department', key: 'department', width: 20 },
-      { header: 'Project', key: 'sector', width: 15 },
       { header: 'Course Name', key: 'course', width: 35 },
       { header: 'Status', key: 'status', width: 15 },
       { header: 'Progress', key: 'progress', width: 12 },
       { header: 'Max Quiz Score', key: 'maxScore', width: 15 },
+      { header: 'Quiz History', key: 'quizHistory', width: 35 },
+      { header: 'Identified Difficulties (LNA)', key: 'lnaDifficulties', width: 40 },
+      { header: 'Date Assigned', key: 'assignedDate', width: 18 },
       { header: 'Completion Date', key: 'completionDate', width: 18 },
       { header: 'Due Date', key: 'dueDate', width: 18 },
       { header: 'Overdue', key: 'overdue', width: 12 }
@@ -259,6 +306,23 @@ exports.exportProgressExcel = async (req, res) => {
 
     enrollments.filter(e => e.userId && e.courseId).forEach(e => {
       const maxScore = e.quizAttempts?.length > 0 ? Math.max(...e.quizAttempts.map(a => a.score)) : 0;
+      
+      const quizHistory = e.quizAttempts?.length > 0 
+        ? e.quizAttempts.map((a, i) => `Att ${i+1}: ${a.score}% (${new Date(a.attemptDate).toLocaleDateString()})`).join(' | ') 
+        : 'No attempts';
+
+      let lnaDifficulties = 'None identified';
+      if (e.userId.lnaCategoryScores && e.userId.lnaCategoryScores.length > 0) {
+        // Find categories where the score is less than 70 (high difficulty = low LNA score)
+        const diffs = e.userId.lnaCategoryScores.filter(s => s.score < 70).map(s => `${s.category} (${s.score}/100)`);
+        if (diffs.length > 0) {
+          lnaDifficulties = diffs.join(', ');
+        } else {
+          lnaDifficulties = 'Performing well across categories';
+        }
+      }
+
+      const assignedDate = e.createdAt ? new Date(e.createdAt).toLocaleDateString() : (e._id ? e._id.getTimestamp().toLocaleDateString() : 'N/A');
       const compDate = e.completionDate ? new Date(e.completionDate).toLocaleDateString() : 'N/A';
       const dueDate = e.dueDate ? new Date(e.dueDate).toLocaleDateString() : 'N/A';
       const overdue = e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? 'Yes' : 'No';
@@ -267,11 +331,13 @@ exports.exportProgressExcel = async (req, res) => {
         name: e.userId.fullName || 'N/A',
         email: e.userId.email || 'N/A',
         department: e.userId.department || 'N/A',
-        sector: e.userId.project || e.userId.sector || 'N/A',
         course: e.courseId.title || 'N/A',
         status: e.status,
         progress: e.progress / 100, // fraction for excel percent format
         maxScore: maxScore / 100,  // fraction for score percent format
+        quizHistory: quizHistory,
+        lnaDifficulties: lnaDifficulties,
+        assignedDate: assignedDate,
         completionDate: compDate,
         dueDate: dueDate,
         overdue: overdue
@@ -315,9 +381,12 @@ exports.exportProgressExcel = async (req, res) => {
       scoreCell.numFmt = '0%';
       scoreCell.alignment = { horizontal: 'right' };
 
-      row.getCell('sector').alignment = { horizontal: 'center' };
+      row.getCell('assignedDate').alignment = { horizontal: 'center' };
       row.getCell('completionDate').alignment = { horizontal: 'center' };
       row.getCell('dueDate').alignment = { horizontal: 'center' };
+      
+      row.getCell('quizHistory').alignment = { horizontal: 'left', wrapText: true };
+      row.getCell('lnaDifficulties').alignment = { horizontal: 'left', wrapText: true };
     });
 
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -519,8 +588,41 @@ exports.getTeacherInsights = async (req, res) => {
         .populate('userId', 'fullName email')
         .populate('courseId', 'title');
 
-      // 5. Calculate compliance metrics
-      const totalStudents = enrollments.length;
+      // Sort alphabetically by student name so that a single student's courses are grouped together sequentially
+      enrollments.sort((a, b) => {
+        const nameA = a.userId?.fullName || '';
+        const nameB = b.userId?.fullName || '';
+        return nameA.localeCompare(nameB);
+      });
+
+      // 5. Calculate compliance metrics — use UNIQUE students as the base
+      // enrollments.length = students × courses (inflated), so we deduplicate by userId
+      const uniqueStudentIds = [...new Set(
+        enrollments.map(e => e.userId?._id?.toString()).filter(Boolean)
+      )];
+      const uniqueStudentCount = uniqueStudentIds.length;
+
+      // Per-student compliance: a student is "compliant" only if ALL their enrollments are Completed
+      const studentComplianceMap = {};
+      for (const e of enrollments) {
+        const uid = e.userId?._id?.toString();
+        if (!uid) continue;
+        if (!studentComplianceMap[uid]) {
+          studentComplianceMap[uid] = { total: 0, completed: 0 };
+        }
+        studentComplianceMap[uid].total++;
+        if (e.status === 'Completed') studentComplianceMap[uid].completed++;
+      }
+
+      const fullyCompliant = Object.values(studentComplianceMap).filter(
+        s => s.total > 0 && s.completed === s.total
+      ).length;
+
+      const partiallyCompliant = Object.values(studentComplianceMap).filter(
+        s => s.completed > 0 && s.completed < s.total
+      ).length;
+
+      // For backward-compat stats (used by other parts of the UI), keep flat counts too
       const completed = enrollments.filter(e => e.status === 'Completed').length;
       const inProgress = enrollments.filter(e => e.status === 'In Progress').length;
       const notStarted = enrollments.filter(e => e.status === 'Not Started').length;
@@ -535,13 +637,17 @@ exports.getTeacherInsights = async (req, res) => {
         courses: courses,
         activeLiveSessions: sessions.length,
         liveSessions: sessions,
-        studentsAssigned: totalStudents,
+        // Unique students enrolled in at least one of this instructor's courses
+        studentsAssigned: uniqueStudentCount,
         compliance: {
           completed,
           inProgress,
           notStarted,
           overdue,
-          completionRate: totalStudents > 0 ? Math.round((completed / totalStudents) * 100) : 0
+          fullyCompliant,
+          partiallyCompliant,
+          // Rate = % of unique students who finished ALL their courses
+          completionRate: uniqueStudentCount > 0 ? Math.round((fullyCompliant / uniqueStudentCount) * 100) : 0
         },
         enrollmentDetails: enrollments
       });
@@ -550,5 +656,133 @@ exports.getTeacherInsights = async (req, res) => {
     res.status(200).json(insights);
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+exports.exportProgressPDF = async (req, res) => {
+  try {
+    const PDFDocument = require('pdfkit-table');
+
+    let userFilter = {};
+    if (req.params.courseId && req.params.courseId !== 'undefined') {
+      userFilter.courseId = req.params.courseId;
+    }
+
+    const { startDate, endDate } = req.query;
+    if (startDate || endDate) {
+      userFilter.$or = [];
+      const dateQuery = {};
+      if (startDate) dateQuery.$gte = new Date(startDate);
+      if (endDate) {
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+        dateQuery.$lte = end;
+      }
+      userFilter.$or.push({ completionDate: dateQuery });
+      userFilter.$or.push({ lastAccessedAt: dateQuery });
+    }
+    
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      if (req.user.role === 'instructor' || req.user.role === 'teacher') {
+        const allowedCourses = await Course.find({
+          $or: [ { createdBy: req.user.userId }, { isGlobal: true } ]
+        }).select('_id');
+        const allowedCourseIds = allowedCourses.map(c => c._id);
+        if (userFilter.courseId) {
+          const requestedIdStr = String(userFilter.courseId);
+          if (!allowedCourseIds.some(id => String(id) === requestedIdStr)) {
+             userFilter.courseId = null; 
+          }
+        } else {
+          userFilter.courseId = { $in: allowedCourseIds };
+        }
+      } else {
+        const directReports = await User.find({ managerId: req.user.userId }).select('_id');
+        const teamIds = directReports.map(m => m._id);
+        teamIds.push(req.user.userId);
+        userFilter.userId = { $in: teamIds };
+      }
+    }
+
+    const enrollments = await Enrollment.find(userFilter)
+      .populate('userId', 'fullName email department sector project lnaCategoryScores')
+      .populate('courseId', 'title');
+
+    const doc = new PDFDocument({ margin: 30, size: 'A4', layout: 'landscape' });
+    
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename=SkillUp_Employee_Progress_Report.pdf');
+    doc.pipe(res);
+
+    try {
+      const fs = require('fs');
+      const path = require('path');
+      const SVGtoPDF = require('svg-to-pdfkit');
+      const logoPath = path.resolve(__dirname, '../../frontend/public/Workforce.svg');
+      if (fs.existsSync(logoPath)) {
+        const svgContent = fs.readFileSync(logoPath, 'utf8');
+        SVGtoPDF(doc, svgContent, 30, 20, { width: 6 });
+      }
+    } catch(err) {
+      console.log('PDF Logo rendering error:', err);
+    }
+
+    doc.y = 50;
+    doc.fontSize(20).text('Eram LMS Progress Report', { align: 'center' });
+    doc.moveDown(2);
+
+    const table = {
+      title: "Enrollment Statistics",
+      headers: [
+        { label: "Name", property: 'name', width: 100 },
+        { label: "Course", property: 'course', width: 150 },
+        { label: "Status", property: 'status', width: 70 },
+        { label: "Prog %", property: 'progress', width: 40 },
+        { label: "Score %", property: 'maxScore', width: 50 },
+        { label: "Assigned", property: 'assignedDate', width: 60 },
+        { label: "Completed", property: 'completionDate', width: 60 },
+        { label: "Difficulties", property: 'lnaDifficulties', width: 200 }
+      ],
+      rows: []
+    };
+
+    enrollments.filter(e => e.userId && e.courseId).forEach(e => {
+      const maxScore = e.quizAttempts?.length > 0 ? Math.max(...e.quizAttempts.map(a => a.score)) : 0;
+      
+      let lnaDifficulties = 'None identified';
+      if (e.userId.lnaCategoryScores && e.userId.lnaCategoryScores.length > 0) {
+        const diffs = e.userId.lnaCategoryScores.filter(s => s.score < 70).map(s => `${s.category} (${s.score})`);
+        if (diffs.length > 0) lnaDifficulties = diffs.join(', ');
+        else lnaDifficulties = 'Performing well';
+      }
+
+      const assignedDate = e.createdAt ? new Date(e.createdAt).toLocaleDateString() : (e._id ? e._id.getTimestamp().toLocaleDateString() : 'N/A');
+      const compDate = e.completionDate ? new Date(e.completionDate).toLocaleDateString() : 'N/A';
+
+      table.rows.push([
+        e.userId.fullName || 'N/A',
+        e.courseId.title || 'N/A',
+        e.status,
+        `${e.progress}%`,
+        `${maxScore}%`,
+        assignedDate,
+        compDate,
+        lnaDifficulties
+      ]);
+    });
+
+    await doc.table(table, {
+      prepareHeader: () => doc.font("Helvetica-Bold").fontSize(8),
+      prepareRow: (row, indexColumn, indexRow, rectRow, rectCell) => {
+        doc.font("Helvetica").fontSize(8);
+      },
+    });
+
+    doc.end();
+  } catch (err) {
+    console.error("PDF Export Error:", err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: err.message });
+    }
   }
 };

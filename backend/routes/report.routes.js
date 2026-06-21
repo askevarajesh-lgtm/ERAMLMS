@@ -7,6 +7,8 @@ router.get('/progress/csv', auth, reportController.exportProgressReport);
 router.get('/progress/csv/:courseId', auth, reportController.exportProgressReport);
 router.get('/progress/excel', auth, reportController.exportProgressExcel);
 router.get('/progress/excel/:courseId', auth, reportController.exportProgressExcel);
+router.get('/progress/pdf', auth, reportController.exportProgressPDF);
+router.get('/progress/pdf/:courseId', auth, reportController.exportProgressPDF);
 router.get('/progress', auth, reportController.exportProgressReport);
 router.get('/progress-excel', auth, reportController.exportProgressExcel);
 router.get('/stats', auth, reportController.getStatistics);

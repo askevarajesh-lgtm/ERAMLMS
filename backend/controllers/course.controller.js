@@ -2,6 +2,7 @@ const Course = require('../models/Course');
 const path = require('path');
 const fs = require('fs');
 const exceljs = require('exceljs');
+const aiService = require('../services/ai_quiz.service');
 
 // Helper to convert YouTube URL to embed URL
 const getYoutubeEmbedUrl = (url) => {
@@ -132,18 +133,33 @@ exports.getCourseById = async (req, res) => {
         if (bundle) {
           const index = bundle.courses.indexOf(course._id);
           if (index > 0) {
-            // There is a previous course in the bundle sequence
-            const prevCourseId = bundle.courses[index - 1];
-            const prevEnrollment = await Enrollment.findOne({ 
-              userId, 
-              courseId: prevCourseId, 
-              bundleId: activeEnrollment.bundleId 
-            });
+            let lockedByPrev = null;
             
-            if (!prevEnrollment || prevEnrollment.status !== 'Completed') {
+            // Check backward for the nearest required previous course that is NOT disabled
+            for (let i = index - 1; i >= 0; i--) {
+              const prevCourseId = bundle.courses[i];
               const prevCourseObj = await Course.findById(prevCourseId);
+              
+              // If the previous course is deleted or disabled, skip it
+              if (!prevCourseObj || prevCourseObj.isDisabled) continue;
+              
+              const prevEnrollment = await Enrollment.findOne({ 
+                userId, 
+                courseId: prevCourseId, 
+                bundleId: activeEnrollment.bundleId 
+              });
+              
+              if (!prevEnrollment || prevEnrollment.status !== 'Completed') {
+                lockedByPrev = prevCourseObj;
+                break; // Found the nearest active course, and it is NOT completed -> Block!
+              } else {
+                break; // Found the nearest active course, and it IS completed -> Unlocked!
+              }
+            }
+
+            if (lockedByPrev) {
               isLocked = true;
-              prevCourseTitle = prevCourseObj ? prevCourseObj.title : 'Previous Course';
+              prevCourseTitle = lockedByPrev.title;
               lockReason = `This course is locked. You must complete the previous course "${prevCourseTitle}" in your "${bundle.title}" bundle first.`;
             }
           }
@@ -212,7 +228,6 @@ exports.updateCourse = async (req, res) => {
     
     // Auto-generate quiz bank if any new transcripts were attached in bulk save
     if (req.body.sections && Array.isArray(req.body.sections)) {
-      const aiService = require('../services/ai_quiz.service');
       for (let sec of req.body.sections) {
         if (sec.transcript && sec.transcript.trim() && (!updatedCourse.quizBank || updatedCourse.quizBank.length < 50)) {
           console.log('Pre-generating 25-question quiz bank from bulk update transcript for course:', updatedCourse.title);
@@ -255,9 +270,22 @@ exports.deleteCourse = async (req, res) => {
     }
 
     const Enrollment = require('../models/Enrollment');
+    const CourseBundle = require('../models/CourseBundle');
+    const ProjectGroup = require('../models/ProjectGroup');
+
+    // Remove referential links from Bundles and Project Groups
+    await CourseBundle.updateMany(
+      { courses: req.params.id },
+      { $pull: { courses: req.params.id } }
+    );
+    await ProjectGroup.updateMany(
+      { assignedCourses: req.params.id },
+      { $pull: { assignedCourses: req.params.id } }
+    );
+
     await Enrollment.deleteMany({ courseId: req.params.id });
     await Course.findByIdAndDelete(req.params.id);
-    res.status(200).json({ message: 'Course and associated enrollments completely deleted' });
+    res.status(200).json({ message: 'Course and associated enrollments completely deleted, and removed from all bundles/project groups.' });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -344,6 +372,15 @@ exports.addSection = async (req, res) => {
     
     // Pre-generate quiz bank when transcript is available (runs once at section creation)
     // Employees get a random 10 from the 25-question bank — ZERO tokens per attempt
+    if (type === 'documentation' && processedContent) {
+      try {
+        const { processAndStoreFile } = require('../services/vector.service');
+        await processAndStoreFile(course._id, addedSection._id, processedContent);
+      } catch (vecErr) {
+        console.error('Failed to store document in Vector DB:', vecErr);
+      }
+    }
+
     if (transcript && transcript.trim()) {
       // 1. Process and store transcript chunks in the Vector DB for RAG chatbot
       try {
@@ -431,8 +468,6 @@ exports.toggleSectionStatus = async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 };
-
-const aiService = require('../services/ai_quiz.service');
 
 exports.generateQuizForSection = async (req, res) => {
   try {
@@ -566,7 +601,7 @@ exports.createCourseInvite = async (req, res) => {
     const { email, dueDate } = req.body;
     const { role } = req.user;
 
-    if (role !== 'admin' && role !== 'teacher' && role !== 'instructor') {
+    if (role !== 'admin' && role !== 'teacher' && role !== 'instructor' && role !== 'super_admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -685,7 +720,7 @@ exports.toggleInviteOnly = async (req, res) => {
     const { id } = req.params;
     const { role } = req.user;
 
-    if (role !== 'admin' && role !== 'teacher' && role !== 'instructor') {
+    if (role !== 'admin' && role !== 'teacher' && role !== 'instructor' && role !== 'super_admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
 

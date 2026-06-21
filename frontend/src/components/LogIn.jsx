@@ -80,13 +80,18 @@ const Login = () => {
       });
       showToast({ toast, message: "Password updated successfully!", color: "green" });
 
+      sessionStorage.setItem("isSsoSession", "true");
       localStorage.setItem("user", JSON.stringify({
         token: res.data.token,
         email: res.data.user.email,
         name: res.data.user.fullName,
         role: res.data.user.role,
         isAuth: true,
-        userId: res.data.user._id
+        userId: res.data.user._id,
+        user: res.data.user,
+        companyId: res.data.user.companyId || "",
+        companyName: res.data.user.companyName || "",
+        hasCompletedLna: res.data.user.hasCompletedLna !== undefined ? res.data.user.hasCompletedLna : false
       }));
 
       dispatch({

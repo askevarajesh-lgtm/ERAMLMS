@@ -81,6 +81,7 @@ const ProjectGroups = () => {
   
   const [selectedMemberPairs, setSelectedMemberPairs] = useState([]);
   const [searchUser, setSearchUser] = useState("");
+  const [complianceSearch, setComplianceSearch] = useState("");
 
   const { toast } = useModalToast();
 
@@ -265,14 +266,31 @@ const ProjectGroups = () => {
 
   // Compute metrics for active progress group
   const getGroupMetrics = (group) => {
-    if (!group || !group.enrollments || group.enrollments.length === 0) {
+    const total = group?.members?.length || 0;
+    if (total === 0) {
       return { total: 0, completed: 0, percentage: 0 };
     }
-    const total = group.enrollments.length;
-    const completed = group.enrollments.filter(e => e.status === "Completed" || e.progress === 100).length;
+    if (!group.enrollments || group.enrollments.length === 0) {
+      return { total, completed: 0, percentage: 0 };
+    }
+    
+    // Count completed members (a member is completed if all their enrollments are 100% complete)
+    let completedCount = 0;
+    const totalCourses = group.assignedCourses?.length || 0;
+    
+    group.members.forEach(member => {
+      const memberUser = member.user || member;
+      const memberId = String(memberUser?._id || memberUser || '');
+      const userEnrolls = (group.enrollments || []).filter(e => String(e.userId) === memberId);
+      if (totalCourses > 0 && userEnrolls.length === totalCourses && userEnrolls.every(e => e.status === "Completed" || e.progress === 100)) {
+        completedCount++;
+      }
+    });
+
     const totalProgress = group.enrollments.reduce((acc, curr) => acc + (curr.progress || 0), 0);
-    const avgProgress = Math.round(totalProgress / total);
-    return { total, completed, percentage: avgProgress };
+    const avgProgress = Math.round(totalProgress / group.enrollments.length);
+    
+    return { total, completed: completedCount, percentage: avgProgress };
   };
 
   const metrics = activeGroupProgress ? getGroupMetrics(activeGroupProgress) : { total: 0, completed: 0, percentage: 0 };
@@ -484,7 +502,7 @@ const ProjectGroups = () => {
                           <VStack align="start" spacing={1}>
                             <Text fontSize="10px" fontWeight="800" color={textSub}>TOTAL GROUP ENROLLMENTS</Text>
                             <Heading size="lg" fontWeight="900" color="blue.500">{metrics.total}</Heading>
-                            <Text fontSize="11px" color={textSub}>Assigned course slots</Text>
+                            <Text fontSize="11px" color={textSub}>Enrolled employees</Text>
                           </VStack>
                         </Box>
 
@@ -518,7 +536,7 @@ const ProjectGroups = () => {
                       p={4}
                     >
                       <Flex justify="space-between" align="center" mb={4} px={2} wrap="wrap" gap={3}>
-                        <Box>
+                        <Box flex={1} minW="250px">
                           <Heading size="sm" fontWeight="850" color={textMain}>
                             👥 {activeGroupProgress.name} Training Compliance Table
                           </Heading>
@@ -527,14 +545,25 @@ const ProjectGroups = () => {
                           </Text>
                         </Box>
                         
-                        <Button
-                          leftIcon={<RepeatIcon />}
-                          size="xs"
-                          borderRadius="lg"
-                          onClick={fetchInitialData}
-                        >
-                          Refresh Progress
-                        </Button>
+                        <HStack spacing={3} minW="300px" justify="flex-end">
+                          <Input 
+                            placeholder="Search employee name or email..."
+                            value={complianceSearch}
+                            onChange={(e) => setComplianceSearch(e.target.value)}
+                            size="xs"
+                            borderRadius="lg"
+                            w="200px"
+                            bg={inputBg}
+                          />
+                          <Button
+                            leftIcon={<RepeatIcon />}
+                            size="xs"
+                            borderRadius="lg"
+                            onClick={fetchInitialData}
+                          >
+                            Refresh Progress
+                          </Button>
+                        </HStack>
                       </Flex>
 
                       <Box overflowX="auto">
@@ -560,76 +589,121 @@ const ProjectGroups = () => {
                                 </Td>
                               </Tr>
                             ) : (
-                              activeGroupProgress.members.map((member, idx) => {
-                                const userEnrolls = (activeGroupProgress.enrollments || []).filter(e => e.userId === member.user?._id);
-                                const totalCourses = activeGroupProgress.assignedCourses?.length || 0;
-                                const avgProgress = totalCourses > 0 
-                                  ? Math.round(userEnrolls.reduce((sum, e) => sum + (e.progress || 0), 0) / totalCourses)
-                                  : 0;
-                                const isCompleted = avgProgress === 100 && userEnrolls.length === totalCourses && totalCourses > 0;
-                                
-                                return (
-                                <Tr
-                                  key={idx}
-                                  transition="all 0.2s"
-                                  _hover={{ bg: cardBorder }}
-                                >
-                                  <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                    <VStack align="start" spacing={0}>
-                                      <Text fontWeight="850" color={textMain} fontSize="xs">{member.user?.fullName}</Text>
-                                      <Text fontSize="9px" fontWeight="700" color={textSub}>{member.user?.email}</Text>
-                                    </VStack>
-                                  </Td>
-                                  <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                    <Badge colorScheme="blue" variant="subtle" borderRadius="full" px={2.5} fontSize="9px" fontWeight="800">
-                                      {member.user?.department || 'Operations'}
-                                    </Badge>
-                                  </Td>
-                                  <Td borderBottom="1px solid" borderColor={cardBorder} maxW="150px">
-                                    <Flex wrap="wrap" gap={1}>
-                                      {userEnrolls.map(e => (
-                                        <Badge key={e._id} fontSize="8px" colorScheme={e.progress === 100 ? "green" : "purple"} variant="outline">
-                                          {e.courseTitle}
-                                        </Badge>
-                                      ))}
-                                      {userEnrolls.length === 0 && <Text fontSize="xs" color={textSub}>No Courses</Text>}
-                                    </Flex>
-                                  </Td>
-                                  <Td minW="150px" borderBottom="1px solid" borderColor={cardBorder}>
-                                    <Box w="full">
-                                      <Flex justify="space-between" mb={1} fontSize="10px" fontWeight="750" color={textSub}>
-                                        <Text>Avg Progress</Text>
-                                        <Text>{avgProgress}%</Text>
-                                      </Flex>
-                                      <Progress
-                                        value={avgProgress}
-                                        size="xs"
-                                        colorScheme={isCompleted ? "green" : "blue"}
+                              (() => {
+                                const filteredMembers = activeGroupProgress.members.filter(member => {
+                                  const memberUser = member.user || member;
+                                  if (!memberUser) return false;
+                                  const name = memberUser.fullName || '';
+                                  const email = memberUser.email || '';
+                                  const q = complianceSearch.toLowerCase();
+                                  return name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+                                });
+
+                                if (filteredMembers.length === 0) {
+                                  return (
+                                    <Tr>
+                                      <Td colSpan={6} textAlign="center" py={10}>
+                                        <Text fontSize="xs" color={textSub} fontStyle="italic">
+                                          No employees found matching "{complianceSearch}"
+                                        </Text>
+                                      </Td>
+                                    </Tr>
+                                  );
+                                }
+
+                                return filteredMembers.map((member, idx) => {
+                                  const memberUser = member.user || member;
+                                  const memberId = String(memberUser?._id || memberUser || '');
+                                  const userEnrolls = (activeGroupProgress.enrollments || []).filter(e => String(e.userId) === memberId);
+                                  const totalCourses = activeGroupProgress.assignedCourses?.length || 0;
+                                  const avgProgress = totalCourses > 0 
+                                    ? Math.round(userEnrolls.reduce((sum, e) => sum + (e.progress || 0), 0) / totalCourses)
+                                    : 0;
+                                  const isCompleted = avgProgress === 100 && userEnrolls.length === totalCourses && totalCourses > 0;
+                                  const mentorObj = member.mentor;
+                                  
+                                  return (
+                                  <Tr
+                                    key={idx}
+                                    transition="all 0.2s"
+                                    _hover={{ bg: cardBorder }}
+                                  >
+                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
+                                      <VStack align="start" spacing={0}>
+                                        <Text fontWeight="850" color={textMain} fontSize="xs">{memberUser?.fullName}</Text>
+                                        <Text fontSize="9px" fontWeight="700" color={textSub}>{memberUser?.email}</Text>
+                                      </VStack>
+                                    </Td>
+                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
+                                      <Badge colorScheme="blue" variant="subtle" borderRadius="full" px={2.5} fontSize="9px" fontWeight="800">
+                                        {memberUser?.department || 'Operations'}
+                                      </Badge>
+                                    </Td>
+                                    <Td borderBottom="1px solid" borderColor={cardBorder} minW="250px">
+                                      <VStack align="stretch" spacing={3}>
+                                        {activeGroupProgress.assignedCourses.map(assigned => {
+                                          const course = assigned.courseId;
+                                          if (!course) return null;
+                                          const enroll = userEnrolls.find(e => String(e.courseId) === String(course._id));
+                                          const progress = enroll ? (enroll.progress || 0) : 0;
+                                          const isComplete = progress === 100;
+                                          return (
+                                            <Box key={course._id} w="full">
+                                              <Flex justify="space-between" mb={1} fontSize="10px" fontWeight="750" color={textSub}>
+                                                <Text>{course.title}</Text>
+                                                <Text>{progress}%</Text>
+                                              </Flex>
+                                              <Progress
+                                                value={progress}
+                                                size="xs"
+                                                colorScheme={isComplete ? "green" : (progress > 0 ? "orange" : "blue")}
+                                                borderRadius="full"
+                                                bg={cardBorder}
+                                              />
+                                            </Box>
+                                          );
+                                        })}
+                                        {(!activeGroupProgress.assignedCourses || activeGroupProgress.assignedCourses.length === 0) && (
+                                          <Text fontSize="xs" color={textSub}>No courses assigned</Text>
+                                        )}
+                                      </VStack>
+                                    </Td>
+                                    <Td minW="150px" borderBottom="1px solid" borderColor={cardBorder}>
+                                      <Box w="full">
+                                        <Flex justify="space-between" mb={1} fontSize="10px" fontWeight="750" color={textSub}>
+                                          <Text>Overall Avg</Text>
+                                          <Text>{avgProgress}%</Text>
+                                        </Flex>
+                                        <Progress
+                                          value={avgProgress}
+                                          size="xs"
+                                          colorScheme={isCompleted ? "green" : "blue"}
+                                          borderRadius="full"
+                                          bg={cardBorder}
+                                        />
+                                      </Box>
+                                    </Td>
+                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
+                                      <Badge variant="outline" colorScheme="purple" fontSize="9px" px={2} borderRadius="md" fontWeight="bold">
+                                        👨‍🏫 {mentorObj ? (mentorObj.fullName || mentorObj) : 'Not Assigned'}
+                                      </Badge>
+                                    </Td>
+                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
+                                      <Badge
+                                        colorScheme={isCompleted ? "green" : (avgProgress > 0 ? "orange" : "gray")}
+                                        variant="solid"
                                         borderRadius="full"
-                                        bg={cardBorder}
-                                      />
-                                    </Box>
-                                  </Td>
-                                  <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                    <Badge variant="outline" colorScheme="purple" fontSize="9px" px={2} borderRadius="md" fontWeight="bold">
-                                      👨‍🏫 {member.mentor ? member.mentor.fullName : 'Unassigned'}
-                                    </Badge>
-                                  </Td>
-                                  <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                    <Badge
-                                      colorScheme={isCompleted ? "green" : (avgProgress > 0 ? "orange" : "gray")}
-                                      variant="solid"
-                                      borderRadius="full"
-                                      px={2.5}
-                                      py={0.5}
-                                      fontSize="8px"
-                                      fontWeight="850"
-                                    >
-                                      {isCompleted ? "Completed" : (avgProgress > 0 ? "In Progress" : "Not Started")}
-                                    </Badge>
-                                  </Td>
-                                </Tr>
-                              )})
+                                        px={2.5}
+                                        py={0.5}
+                                        fontSize="8px"
+                                        fontWeight="850"
+                                      >
+                                        {isCompleted ? "Completed" : (avgProgress > 0 ? "In Progress" : "Not Started")}
+                                      </Badge>
+                                    </Td>
+                                  </Tr>
+                                )});
+                              })()
                             )}
                           </Tbody>
                         </Table>
@@ -817,12 +891,12 @@ const ProjectGroups = () => {
                               w="180px" 
                               borderRadius="md" 
                               bg={cardBg}
-                              placeholder="Select Mentor..."
                               value={pair.mentorId}
                               onChange={(e) => {
                                 setSelectedMemberPairs(prev => prev.map(p => p.userId === u._id ? { ...p, mentorId: e.target.value } : p));
                               }}
                             >
+                              <option value="">Unassigned</option>
                               {mentorsList.map(m => (
                                 <option key={m._id} value={m._id}>{m.fullName}</option>
                               ))}

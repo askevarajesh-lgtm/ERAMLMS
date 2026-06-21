@@ -47,8 +47,39 @@ const getPdfText = async (pathOrUrl) => {
  */
 const transcribeVideo = async (filePath) => {
   try {
-    console.log('Starting OpenAI Whisper transcription for:', filePath);
+    console.log('Starting local Whisper transcription for:', filePath);
 
+    // Read the local file into a buffer
+    const fileBuffer = fs.readFileSync(filePath);
+    const fileName = require('path').basename(filePath);
+
+    // Construct FormData using native Blob
+    const formData = new FormData();
+    const fileBlob = new Blob([fileBuffer]);
+    formData.append('file', fileBlob, fileName);
+
+    console.log(`Sending upload payload to local FastAPI whisper service at http://127.0.0.1:8001/transcribe`);
+
+    const response = await fetch('http://127.0.0.1:8001/transcribe', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      console.log('Local Whisper transcription successful!');
+      return data.text || '';
+    }
+
+    const errText = await response.text();
+    console.warn(`Local Whisper failed (status ${response.status}): ${errText}. Falling back to OpenAI Whisper API...`);
+
+  } catch (localError) {
+    console.warn('Local Whisper service error:', localError.message || localError, '. Falling back to OpenAI Whisper API...');
+  }
+
+  // Fallback to OpenAI Whisper API
+  try {
     if (!process.env.OPENAI_API_KEY) {
       throw new Error('OPENAI_API_KEY is not defined in environment variables');
     }
@@ -57,11 +88,11 @@ const transcribeVideo = async (filePath) => {
     const stats = fs.statSync(filePath);
     const fileSizeInMB = stats.size / (1024 * 1024);
     if (fileSizeInMB > 25) {
-      console.warn(`File size (${fileSizeInMB.toFixed(2)}MB) exceeds OpenAI Whisper 25MB limit. Skipping transcription.`);
+      console.warn(`File size (${fileSizeInMB.toFixed(2)}MB) exceeds OpenAI Whisper 25MB limit. Skipping OpenAI fallback.`);
       return "";
     }
 
-    console.log('Using OpenAI Whisper API for:', filePath);
+    console.log('Using OpenAI Whisper API fallback for:', filePath);
     const response = await openai.audio.transcriptions.create({
       file: fs.createReadStream(filePath),
       model: 'whisper-1',
@@ -69,7 +100,7 @@ const transcribeVideo = async (filePath) => {
     console.log('OpenAI Whisper transcription successful!');
     return response.text;
   } catch (error) {
-    console.error('OpenAI Whisper transcription failed:', error.message || error);
+    console.error('All transcription methods failed:', error.message || error);
     return null;
   }
 };

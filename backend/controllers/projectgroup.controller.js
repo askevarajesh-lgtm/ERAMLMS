@@ -26,7 +26,8 @@ exports.createGroup = async (req, res) => {
 exports.getGroups = async (req, res) => {
   try {
     const groups = await ProjectGroup.find()
-      .populate('members', 'fullName email department sector role')
+      .populate('members.user', 'fullName email department sector role')
+      .populate('members.mentor', 'fullName email department sector role')
       .populate('mentors', 'fullName email department sector role')
       .populate('assignedCourses.courseId', 'title category teacher')
       .populate('createdBy', 'fullName email')
@@ -40,7 +41,7 @@ exports.getGroups = async (req, res) => {
       groupObj.assignedCourses = groupObj.assignedCourses.filter(c => c.courseId);
 
       // Load all enrollment logs for the group members in the assigned courses
-      const memberIds = group.members.map(m => m._id || m);
+      const memberIds = group.members.map(m => m.user?._id || m.user || m);
       const assignedCourseIds = groupObj.assignedCourses.map(c => typeof c.courseId === 'object' ? c.courseId._id : c.courseId);
       
       const enrollments = await Enrollment.find({ 
@@ -75,19 +76,41 @@ exports.getGroups = async (req, res) => {
 exports.addMembers = async (req, res) => {
   try {
     const { groupId } = req.params;
-    const { userIds, mentorIds } = req.body; 
+    const { userIds, mentorIds, memberPairs } = req.body; 
     
     const group = await ProjectGroup.findById(groupId);
     if (!group) return res.status(404).json({ message: 'Project Group not found' });
 
-    if (Array.isArray(userIds)) {
-      // Find new members to enroll
-      const currentMemberStrings = group.members.map(m => m.toString());
-      const newMembers = userIds.filter(id => !currentMemberStrings.includes(id.toString()));
-      group.members = userIds;
+    let finalMembers = [];
+    let newMemberIds = [];
+
+    if (memberPairs && Array.isArray(memberPairs)) {
+      const currentMemberStrings = group.members.map(m => (m.user ? m.user.toString() : m.toString()));
+      
+      finalMembers = memberPairs.map(p => ({
+        user: p.userId,
+        mentor: p.mentorId && p.mentorId !== "" ? p.mentorId : null
+      }));
+
+      newMemberIds = memberPairs
+        .map(p => p.userId)
+        .filter(id => id && !currentMemberStrings.includes(id.toString()));
+    } else if (Array.isArray(userIds)) {
+      const currentMemberStrings = group.members.map(m => (m.user ? m.user.toString() : m.toString()));
+      
+      finalMembers = userIds.map((id, index) => ({
+        user: id,
+        mentor: (mentorIds && mentorIds[index] && mentorIds[index] !== "") ? mentorIds[index] : null
+      }));
+
+      newMemberIds = userIds.filter(id => !currentMemberStrings.includes(id.toString()));
+    }
+
+    if (finalMembers.length > 0 || Array.isArray(userIds) || Array.isArray(memberPairs)) {
+      group.members = finalMembers;
 
       // Auto-enroll new members into all already assigned courses
-      for (const memberId of newMembers) {
+      for (const memberId of newMemberIds) {
         for (const assignment of group.assignedCourses) {
           const existingEnrollment = await Enrollment.findOne({ userId: memberId, courseId: assignment.courseId });
           if (!existingEnrollment) {
@@ -143,7 +166,10 @@ exports.assignCourse = async (req, res) => {
       });
 
       // Bulk enroll all current members
-      for (const memberId of group.members) {
+      for (const member of group.members) {
+        const memberId = member.user || member;
+        if (!memberId) continue;
+        
         const existingEnrollment = await Enrollment.findOne({ userId: memberId, courseId: id });
         if (!existingEnrollment) {
           const enrollment = new Enrollment({

@@ -12,9 +12,15 @@ const settingsService = require('../services/settings.service');
 const aiRateLimiter = rateLimit({
   windowMs: 24 * 60 * 60 * 1000, 
   skip: (req, res) => {
-    // Only rate limit if askAi is true or if it's the dashboard ask-ai route
-    if (req.body && req.body.askAi === false) return true;
-    return false;
+    // Check if the route is a quiz generation or dashboard ask-ai route (which are strictly AI)
+    if (req.path.includes('/generate-quiz') || req.path.includes('/generate-full-quiz') || req.path.includes('/dashboard/ask-ai')) {
+      return false; // Do not skip rate limiting!
+    }
+    // For chat message and thread reply routes, only rate limit if askAi is explicitly true
+    if (req.body && req.body.askAi === true) {
+      return false; // Do not skip rate limiting!
+    }
+    return true; // Skip rate limiting for standard/non-AI requests
   },
   max: (req, res) => {
     if (!req.user) return 0;
@@ -27,7 +33,12 @@ const aiRateLimiter = rateLimit({
     }
     return settingsService.getSetting('ai_limit_employee', 5); // Standard employees
   },
-  keyGenerator: (req) => req.user ? req.user.userId : req.ip,
+  keyGenerator: (req) => {
+    if (req.user) {
+      return req.user.userId || req.user._id || req.ip;
+    }
+    return req.ip;
+  },
   message: 'No more tokens left for today. Come back tomorrow for them. The tokens usage is refreshed every day.',
   validate: false
 });

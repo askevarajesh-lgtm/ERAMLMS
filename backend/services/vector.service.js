@@ -92,8 +92,46 @@ const searchVectorDB = async (courseId, queryText, k = 3) => {
   return scoredChunks.slice(0, k).map(c => c.text);
 };
 
+const File = require('../models/File');
+const pdfParse = require('pdf-parse');
+const mammoth = require('mammoth');
+
+/**
+ * Process a file (PDF or DOCX): extract text, chunk it, embed it, and store in MongoDB.
+ */
+const processAndStoreFile = async (courseId, sectionId, contentUrl) => {
+  if (!contentUrl || !contentUrl.includes('/api/uploads/')) return;
+  
+  try {
+    const fileId = contentUrl.split('/api/uploads/')[1].split('?')[0];
+    const file = await File.findById(fileId);
+    if (!file || !file.data) return;
+
+    let extractedText = "";
+
+    if (file.filename.toLowerCase().endsWith('.pdf') || file.contentType === 'application/pdf') {
+      const pdfData = await pdfParse(file.data);
+      extractedText = pdfData.text;
+    } else if (file.filename.toLowerCase().endsWith('.docx') || file.contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      const result = await mammoth.extractRawText({ buffer: file.data });
+      extractedText = result.value;
+    } else {
+      console.log(`Unsupported file type for vectorization: ${file.filename}`);
+      return;
+    }
+
+    if (extractedText && extractedText.trim().length > 0) {
+      console.log(`Extracted text from ${file.filename}, proceeding to vectorize...`);
+      await processAndStoreTranscript(courseId, sectionId, extractedText);
+    }
+  } catch (err) {
+    console.error("Error processing file for vector DB:", err);
+  }
+};
+
 module.exports = {
   processAndStoreTranscript,
+  processAndStoreFile,
   searchVectorDB,
   getEmbedding
 };

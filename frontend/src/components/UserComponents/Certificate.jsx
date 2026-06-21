@@ -37,8 +37,8 @@ const Certificate = ({
           <div style={styles.watermark}>ERAM</div>
           
           <img
-            src="/logo-2.png"
-            alt="ERAM Engineering Logo"
+            src="/Workforce.svg"
+            alt="Workforce Logo"
             style={styles.logo}
           />
           

@@ -363,7 +363,7 @@ export default function SinglePage() {
         const allRes = await axios.get(`${process.env.REACT_APP_API_URL}/api/courses`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const others = allRes.data.filter(c => c._id !== id);
+        const others = (allRes.data.course || []).filter(c => c._id !== id);
         setRecommendedCourses(others.slice(0, 4));
       } catch (e) {
         console.log("Failed to fetch recommendations", e);
@@ -688,6 +688,9 @@ export default function SinglePage() {
         );
       }
 
+      const baseUrl = selectedSection.content.startsWith('/') ? `${process.env.REACT_APP_API_URL}${selectedSection.content}` : selectedSection.content;
+      const embedUrl = `${baseUrl}#toolbar=0`;
+
       return (
         <VStack spacing={6} align="stretch" w="full">
           {/* Action Header Card */}
@@ -706,6 +709,18 @@ export default function SinglePage() {
                 <Text fontSize="xs" color="gray.600">Company Compliance Training & Resource Materials</Text>
               </Box>
               <HStack spacing={3}>
+                <Button 
+                  as="a" 
+                  href={baseUrl} 
+                  target="_blank" 
+                  colorScheme="purple" 
+                  size="sm"
+                  borderRadius="full"
+                  fontWeight="800"
+                  leftIcon={<span>🔗</span>}
+                >
+                  Open in New Tab
+                </Button>
                 <Badge colorScheme="purple" p={2} borderRadius="md">
                   View Only
                 </Badge>
@@ -713,32 +728,22 @@ export default function SinglePage() {
             </Flex>
           </Box>
 
-          {(() => {
-            const isExternalUrl = selectedSection.content.startsWith('http') && !selectedSection.content.includes('localhost') && !selectedSection.content.includes('127.0.0.1');
-            const baseUrl = selectedSection.content.startsWith('/') ? `${process.env.REACT_APP_API_URL}${selectedSection.content}` : selectedSection.content;
-            const embedUrl = isExternalUrl 
-              ? `https://docs.google.com/gview?url=${encodeURIComponent(baseUrl)}&embedded=true`
-              : `${baseUrl}#toolbar=0`;
-
-            return (
-              <Box h="70vh" borderRadius="2xl" overflow="hidden" border="1px solid" borderColor="gray.200" boxShadow="xl" bg="gray.50">
-                <iframe
-                  src={embedUrl}
-                  width="100%"
-                  height="100%"
-                  title={selectedSection.title}
-                  style={{ border: 'none' }}
-                >
-                  <Box p={10} textAlign="center" mt={20}>
-                    <Text fontSize="lg" fontWeight="bold" mb={4}>Unable to display PDF inline.</Text>
-                    <Button as="a" href={baseUrl} target="_blank" colorScheme="purple" size="md">
-                      Open Document in New Tab
-                    </Button>
-                  </Box>
-                </iframe>
+          <Box h="70vh" borderRadius="2xl" overflow="hidden" border="1px solid" borderColor="gray.200" boxShadow="xl" bg="gray.50">
+            <iframe
+              src={embedUrl}
+              width="100%"
+              height="100%"
+              title={selectedSection.title}
+              style={{ border: 'none' }}
+            >
+              <Box p={10} textAlign="center" mt={20}>
+                <Text fontSize="lg" fontWeight="bold" mb={4}>Unable to display PDF inline.</Text>
+                <Button as="a" href={baseUrl} target="_blank" colorScheme="purple" size="md">
+                  Open Document in New Tab
+                </Button>
               </Box>
-            );
-          })()}
+            </iframe>
+          </Box>
         </VStack>
       );
     }
@@ -849,9 +854,11 @@ export default function SinglePage() {
             </Flex>
             
             <HStack spacing={4}>
-              <Button onClick={onAiOpen} bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} borderRadius="full" size="sm" px={6}>
-                💬 Discussion & FAQs
-              </Button>
+              {res?.course?.allowComments !== false && (
+                <Button onClick={onAiOpen} bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} borderRadius="full" size="sm" px={6}>
+                  💬 Discussion & FAQs
+                </Button>
+              )}
               {enrollment ? (
                 <Badge colorScheme="green" px={3} py={1} borderRadius="full" fontSize="xs" fontWeight="bold">
                   Progress: {actualProgress}%

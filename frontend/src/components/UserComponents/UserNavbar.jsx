@@ -22,7 +22,8 @@ import {
   Switch,
   FormLabel,
   useColorMode,
-  useColorModeValue
+  useColorModeValue,
+  Select
 } from "@chakra-ui/react";
 import { FaSearch, FaBars, FaEnvelope, FaBrain } from "react-icons/fa";
 import Dropdown from "./Dropdown";
@@ -32,6 +33,7 @@ import { NavBarDrawer } from "../NavBarDrawer";
 import { showToast } from "../SignUp";
 import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
+import { useLanguage } from "../../context/LanguageContext";
 
 const Navbar = () => {
   const { colorMode, toggleColorMode } = useColorMode();
@@ -62,6 +64,7 @@ const Navbar = () => {
   const aiMessageBorder = useColorModeValue("gray.150", "gray.600");
   const inputBg = useColorModeValue("white", "gray.900");
   const inputBorder = useColorModeValue("gray.100", "gray.700");
+  const { language, toggleLanguage, t } = useLanguage();
 
   const handleSendAi = async () => {
     if (!aiInput.trim()) return;
@@ -119,7 +122,7 @@ const Navbar = () => {
         borderColor="rgba(124,111,247,0.13)"
       >
         <Flex align="center" onClick={home} _hover={{ cursor: "pointer" }}>
-          <img src="/logo-2.png" alt="ERAM Logo" style={{ height: "44px", objectFit: "contain" }} />
+          <img src="/Workforce.svg" alt="Workforce Logo" style={{ height: "100px", objectFit: "contain" }} />
         </Flex>
 
         {!isMobile ? (
@@ -130,7 +133,7 @@ const Navbar = () => {
               bg="var(--bg-raised)"
               border="1px solid var(--border-soft)"
               fontSize="sm"
-              placeholder="What do you want to learn?"
+              placeholder={t("What do you want to learn?")}
               borderRadius="full"
               _focus={{ bg: "var(--bg-surface)", borderColor: "var(--primary)", boxShadow: "var(--shadow-glow)" }}
               _placeholder={{ color: "var(--text-placeholder)" }}

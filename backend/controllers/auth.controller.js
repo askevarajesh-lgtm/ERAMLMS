@@ -44,6 +44,27 @@ exports.register = async (req, res) => {
     const existingUser = await User.findOne({ email: new RegExp('^' + email + '$', 'i') });
     if (existingUser) return res.status(400).json({ message: 'Email already exists' });
 
+    let creatorCompanyId = null;
+    let creatorCompanyName = null;
+
+    // Soft/optional decode of creator's branch/company details from JWT token in request headers
+    const authHeader = req.headers.authorization || req.query.token;
+    if (authHeader) {
+      try {
+        const token = authHeader.startsWith('Bearer ') ? authHeader.split(' ')[1] : authHeader;
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded.userId) {
+          const creator = await User.findById(decoded.userId);
+          if (creator) {
+            creatorCompanyId = creator.companyId;
+            creatorCompanyName = creator.companyName;
+          }
+        }
+      } catch (err) {
+        console.error('Soft authentication token verification failed in register:', err.message);
+      }
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const user = new User({ 
       fullName: fullName || name, 
@@ -51,7 +72,9 @@ exports.register = async (req, res) => {
       password: hashedPassword, 
       role: role || 'employee',
       nationality: nationality || 'Global',
-      department: department || undefined
+      department: department || undefined,
+      companyId: req.body.companyId || creatorCompanyId || null,
+      companyName: req.body.companyName || creatorCompanyName || null
     });
     await user.save();
     await autoEnrollPendingInvites(user);
@@ -201,7 +224,7 @@ exports.login = async (req, res) => {
     // In PRODUCTION: local login is only for SuperAdmin accounts.
     // In DEVELOPMENT: set DEV_ALLOW_PASSWORD_LOGIN=true in .env to let all users log in.
     const devMode = process.env.DEV_ALLOW_PASSWORD_LOGIN === 'true';
-    if (!devMode && !user.isSuperAdminBypass) {
+    if (!devMode && !user.isSuperAdminBypass && user.role !== 'super_admin') {
       return res.status(403).json({
         message: 'Direct login is not available for your account. Please log in through your company HCM portal.',
         loginMethod: 'sso_required'

@@ -37,8 +37,10 @@ const AddCourse = () => {
     img:"",
     teacher: "",
     teacherId: "",
+    teacherId: "",
     isGlobal: true,
-    targetSectors: []
+    targetSectors: [],
+    allowComments: true
   };
 
   const [detail, setDetail] = useState(obj);
@@ -190,6 +192,14 @@ const AddCourse = () => {
                 <option key={t._id} value={t._id}>{t.fullName} ({t.email})</option>
               ))}
             </Select>
+          </FormControl>
+          <FormControl mt={4} display="flex" alignItems="center">
+            <FormLabel mb="0">Enable Discussion & Comments?</FormLabel>
+            <Switch
+              isChecked={detail.allowComments}
+              onChange={(e) => setDetail(prev => ({ ...prev, allowComments: e.target.checked }))}
+              colorScheme="purple"
+            />
           </FormControl>
           <FormControl mt={4} display="flex" alignItems="center">
             <FormLabel mb="0">Global Training Module (Available to all departments)?</FormLabel>

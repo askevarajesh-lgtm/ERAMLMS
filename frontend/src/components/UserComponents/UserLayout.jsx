@@ -14,6 +14,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import axios from "axios";
 import EmailOutboxDrawer from "./EmailOutboxDrawer";
+import { useLanguage } from "../../context/LanguageContext";
+import { Select } from "@chakra-ui/react";
 
 const UserLayout = ({ children }) => {
   const navigate = useNavigate();
@@ -21,6 +23,7 @@ const UserLayout = ({ children }) => {
   const location = useLocation();
   const { colorMode, toggleColorMode } = useColorMode();
   const isDark = colorMode === "dark";
+  const { language, toggleLanguage, t } = useLanguage();
 
   // AI Mentor State
   const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
@@ -129,7 +132,7 @@ const UserLayout = ({ children }) => {
       {/* ── SIDEBAR ── */}
       <Box w="250px" bg={sidebarBg} borderRight="1px solid" borderColor={sidebarBorder} p={6} display={{ base: "none", lg: "block" }}>
         <Flex align="center" mb={10} onClick={() => navigate("/home")} cursor="pointer">
-          <img src="/logo-2.png" alt="Logo" style={{ height: "36px", marginRight: "12px", filter: colorMode === 'dark' ? 'brightness(0) invert(1)' : 'none' }} />
+          <img src="/Workforce.svg" alt="Workforce Logo" style={{ height: "100px", marginRight: "12px", filter: colorMode === 'dark' ? 'brightness(0) invert(1)' : 'none' }} />
           <Heading size="md" color={textDark} fontWeight="900" letterSpacing="-0.5px">SkillUp</Heading>
         </Flex>
 
@@ -202,6 +205,22 @@ const UserLayout = ({ children }) => {
           </InputGroup>
 
           <HStack spacing={5} ml="auto">
+            {/* Language Toggle */}
+            <Select 
+              value={language} 
+              onChange={toggleLanguage} 
+              size="sm" 
+              width="80px" 
+              borderRadius="md"
+              bg="purple.50"
+              borderColor="purple.300"
+              color="purple.800"
+              fontWeight="bold"
+            >
+              <option value="en">EN</option>
+              <option value="ar">AR</option>
+            </Select>
+
             {/* Dark Mode Toggle */}
             <Flex align="center">
               <FormLabel htmlFor="dark-mode-toggle" mb="0" mr={2} fontSize="sm" fontWeight="800" cursor="pointer">
@@ -221,7 +240,7 @@ const UserLayout = ({ children }) => {
                 </Flex>
               </MenuButton>
               <MenuList>
-                <MenuItem icon={<FaCog />} onClick={() => navigate(userRole === 'user' ? "/profile" : "/admin/setting")}>Settings</MenuItem>
+                <MenuItem icon={<FaCog />} onClick={() => navigate((userRole === 'user' || userRole === 'employee') ? "/profile" : "/admin/setting")}>Settings</MenuItem>
                 <MenuItem icon={<FaSignOutAlt />} color="red.500" onClick={handleLogout}>Logout</MenuItem>
               </MenuList>
             </Menu>

@@ -100,7 +100,7 @@ const Navbar = () => {
         zIndex={1000}
       >
         <Flex align="center" onClick={() => navigate("/")} _hover={{ cursor: "pointer" }}>
-          <img src="/logo-2.png" alt="ERAM Logo" style={{ height: "30px", objectFit: "contain", filter: "brightness(0)" }} />
+          <img src="/Workforce.svg" alt="Workforce Logo" style={{ height: "100px", objectFit: "contain", filter: "brightness(0)" }} />
         </Flex>
 
         {!isMobile && (

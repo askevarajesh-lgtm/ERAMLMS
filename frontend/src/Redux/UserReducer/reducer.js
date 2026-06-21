@@ -24,6 +24,10 @@ let init = JSON.parse(localStorage.getItem("user")) || {
   place: "",
   age: "",
   message: "",
+  user: null,
+  companyId: "",
+  companyName: "",
+  hasCompletedLna: false
 };
 
 const reducer = (state = init, action) => {
@@ -42,6 +46,7 @@ const reducer = (state = init, action) => {
       return newState;
 
     case LOGIN_SUCCESS:
+      sessionStorage.setItem("isSsoSession", "true");
       newState = {
         ...state,
         loading: false,
@@ -58,6 +63,10 @@ const reducer = (state = init, action) => {
         job: payload.user.job || "",
         message: payload?.msg || "Login Successful",
         isError: "",
+        user: payload.user,
+        companyId: payload.user.companyId || "",
+        companyName: payload.user.companyName || "",
+        hasCompletedLna: payload.user.hasCompletedLna !== undefined ? payload.user.hasCompletedLna : false
       };
       writeLocalStorage("user", newState);
       return newState;
@@ -110,7 +119,11 @@ const reducer = (state = init, action) => {
         message:'',
         age:"",
         job:"",
-        place:""
+        place:"",
+        user: null,
+        companyId: "",
+        companyName: "",
+        hasCompletedLna: false
       };
       writeLocalStorage("user", newState);
       return newState;

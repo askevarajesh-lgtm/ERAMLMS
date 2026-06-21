@@ -62,7 +62,9 @@ const EditPage = () => {
     category: existedUser[0]?.category || "",
     teacher: existedUser[0]?.teacher || "",
     isDisabled: existedUser[0]?.isDisabled || false,
-    img: existedUser[0]?.img || existedUser[0]?.thumbnail || ""};
+    img: existedUser[0]?.img || existedUser[0]?.thumbnail || "",
+    allowComments: existedUser[0]?.allowComments !== undefined ? existedUser[0]?.allowComments : true
+  };
 
   const [detail, setDetail] = useState(obj);
   const [sections, setSections] = useState([]);
@@ -96,7 +98,9 @@ const EditPage = () => {
           category: res.data.category || "",
           teacher: res.data.teacher || "",
           isDisabled: res.data.isDisabled || false,
-          img: res.data.img || res.data.thumbnail || ""});
+          img: res.data.img || res.data.thumbnail || "",
+          allowComments: res.data.allowComments !== undefined ? res.data.allowComments : true
+        });
         setSections(res.data.sections || []);
       } catch (err) {
         console.error(err);
@@ -384,6 +388,17 @@ const EditPage = () => {
                     colorScheme="red"
                     isChecked={detail.isDisabled}
                     onChange={(e) => setDetail(prev => ({ ...prev, isDisabled: e.target.checked }))}
+                  />
+                </FormControl>
+
+                <FormControl display="flex" alignItems="center">
+                  <FormLabel mb="0" fontSize="sm" fontWeight="bold" flex="1">
+                    Enable Discussion & Comments?
+                  </FormLabel>
+                  <Switch
+                    colorScheme="purple"
+                    isChecked={detail.allowComments}
+                    onChange={(e) => setDetail(prev => ({ ...prev, allowComments: e.target.checked }))}
                   />
                 </FormControl>
               </VStack>

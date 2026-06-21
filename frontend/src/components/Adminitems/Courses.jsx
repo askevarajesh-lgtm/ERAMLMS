@@ -89,6 +89,8 @@ const Courses = () => {
   const [isAssigning, setIsAssigning] = useState(false);
   const [enrollmentReport, setEnrollmentReport] = useState([]);
   const [isReportLoading, setIsReportLoading] = useState(false);
+  const [reportStartDate, setReportStartDate] = useState("");
+  const [reportEndDate, setReportEndDate] = useState("");
   const [categories, setCategories] = useState([]);
 
   // Course Bundles features
@@ -249,9 +251,15 @@ const Courses = () => {
   const handleDownloadCSV = async () => {
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-      const endpoint = activeCourseId
+      let endpoint = activeCourseId
         ? `${process.env.REACT_APP_API_URL}/api/reports/progress/csv/${activeCourseId}`
         : `${process.env.REACT_APP_API_URL}/api/reports/progress/csv`;
+      
+      const queryParams = new URLSearchParams();
+      if (reportStartDate) queryParams.append('startDate', reportStartDate);
+      if (reportEndDate) queryParams.append('endDate', reportEndDate);
+      const queryString = queryParams.toString();
+      if (queryString) endpoint += `?${queryString}`;
       const res = await axios.get(endpoint, {
         headers: { Authorization: `Bearer ${token}` },
         responseType: 'blob'
@@ -272,9 +280,15 @@ const Courses = () => {
   const handleDownloadExcel = async () => {
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-      const endpoint = activeCourseId
+      let endpoint = activeCourseId
         ? `${process.env.REACT_APP_API_URL}/api/reports/progress/excel/${activeCourseId}`
         : `${process.env.REACT_APP_API_URL}/api/reports/progress/excel`;
+      
+      const queryParams = new URLSearchParams();
+      if (reportStartDate) queryParams.append('startDate', reportStartDate);
+      if (reportEndDate) queryParams.append('endDate', reportEndDate);
+      const queryString = queryParams.toString();
+      if (queryString) endpoint += `?${queryString}`;
       const res = await axios.get(endpoint, {
         headers: { Authorization: `Bearer ${token}` },
         responseType: 'blob'
@@ -1002,6 +1016,32 @@ const Courses = () => {
                 <Heading size="md" fontWeight="800">📊 Compliance & Progress Dashboard</Heading>
                 <Text fontSize="sm" opacity={0.9} fontWeight="semibold">Real-time status for course: {activeCourseTitle}</Text>
               </VStack>
+              <HStack spacing={4} wrap="wrap">
+                <FormControl w="150px">
+                  <FormLabel fontSize="10px" m={0} opacity={0.8}>Start Date (From)</FormLabel>
+                  <Input 
+                    type="date" 
+                    size="sm" 
+                    bg="whiteAlpha.200" 
+                    border="none"
+                    color="white"
+                    value={reportStartDate}
+                    onChange={(e) => setReportStartDate(e.target.value)}
+                  />
+                </FormControl>
+                <FormControl w="150px">
+                  <FormLabel fontSize="10px" m={0} opacity={0.8}>End Date (To)</FormLabel>
+                  <Input 
+                    type="date" 
+                    size="sm" 
+                    bg="whiteAlpha.200" 
+                    border="none"
+                    color="white"
+                    value={reportEndDate}
+                    onChange={(e) => setReportEndDate(e.target.value)}
+                  />
+                </FormControl>
+              </HStack>
               
               <HStack spacing={3}>
                 <Button 

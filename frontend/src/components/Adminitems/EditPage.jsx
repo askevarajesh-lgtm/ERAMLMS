@@ -68,7 +68,9 @@ const EditPage = () => {
     teacherId: existedUser[0]?.teacherId || "",
     isGlobal: existedUser[0]?.isGlobal !== undefined ? existedUser[0]?.isGlobal : true,
     targetSectors: existedUser[0]?.targetSectors || [],
-    img: existedUser[0]?.img || existedUser[0]?.thumbnail || ""};
+    img: existedUser[0]?.img || existedUser[0]?.thumbnail || "",
+    allowComments: existedUser[0]?.allowComments !== undefined ? existedUser[0]?.allowComments : true
+  };
 
   const [detail, setDetail] = useState(obj);
   const [sections, setSections] = useState([]);
@@ -107,7 +109,9 @@ const EditPage = () => {
           teacherId: res.data.teacherId || "",
           isGlobal: res.data.isGlobal !== undefined ? res.data.isGlobal : true,
           targetSectors: res.data.targetSectors || [],
-          img: res.data.img || res.data.thumbnail || ""});
+          img: res.data.img || res.data.thumbnail || "",
+          allowComments: res.data.allowComments !== undefined ? res.data.allowComments : true
+        });
         setSections(res.data.sections || []);
       } catch (err) {
         console.error(err);
@@ -442,6 +446,15 @@ const EditPage = () => {
                       <option key={t._id} value={t._id}>{t.fullName} ({t.email})</option>
                     ))}
                   </Select>
+                </FormControl>
+
+                <FormControl display="flex" alignItems="center">
+                  <FormLabel mb="0" fontSize="sm" fontWeight="bold">Enable Discussion & Comments?</FormLabel>
+                  <Switch
+                    isChecked={detail.allowComments}
+                    onChange={(e) => setDetail(prev => ({ ...prev, allowComments: e.target.checked }))}
+                    colorScheme="purple"
+                  />
                 </FormControl>
 
                 <FormControl display="flex" alignItems="center">

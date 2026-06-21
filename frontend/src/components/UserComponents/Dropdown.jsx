@@ -90,7 +90,7 @@ const Dropdown = () => {
                         {capitalizeFirstLetter(userStore?.name)}
                       </Heading>
                     </Flex>
-                  ) : userStore?.role === "user" ? (
+                  ) : (userStore?.role === "user" || userStore?.role === "employee") ? (
                     <Flex alignItems={"center"}>
                       <BiUserCircle size="2rem" color="#0056d2" />
                       <Heading size="sm" ml="1rem">
@@ -111,7 +111,7 @@ const Dropdown = () => {
               </Flex>
             </Box>
             {/* users options  */}
-            {userStore?.role === "user" && (
+            {(userStore?.role === "user" || userStore?.role === "employee") && (
               <Box>
                 <MenuItem
                   p="0.7rem 0"

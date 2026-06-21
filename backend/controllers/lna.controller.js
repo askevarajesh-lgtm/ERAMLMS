@@ -199,11 +199,11 @@ exports.getMyLnaAnalysis = async (req, res) => {
     
     if (req.user.companyId) {
       query.$or = [
-        { isPublic: true },
+        { isGlobal: true },
         { companyId: req.user.companyId }
       ];
     } else {
-      query.isPublic = true;
+      query.isGlobal = true;
     }
 
     // Sort by level (Beginner first if struggling heavily)

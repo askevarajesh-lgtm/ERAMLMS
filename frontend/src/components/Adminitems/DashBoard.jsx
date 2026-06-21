@@ -16,8 +16,10 @@ const DashBoard = () => {
   
   const [engagementData, setEngagementData] = useState(null);
   const [engagementPeriod, setEngagementPeriod] = useState("month"); // day, week, month, year
-  
   const [lnaTelemetry, setLnaTelemetry] = useState(null);
+  
+  const [reportStartDate, setReportStartDate] = useState("");
+  const [reportEndDate, setReportEndDate] = useState("");
   
   const dispatch = useDispatch();
 
@@ -89,11 +91,24 @@ const DashBoard = () => {
 
   const handleDownloadExcel = () => {
     const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-    window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/excel?token=${token}`, '_blank');
+    let url = `${process.env.REACT_APP_API_URL}/api/reports/progress/excel?token=${token}`;
+    if (reportStartDate) url += `&startDate=${reportStartDate}`;
+    if (reportEndDate) url += `&endDate=${reportEndDate}`;
+    window.open(url, '_blank');
   };
   const handleDownloadCSV = () => {
     const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-    window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/csv?token=${token}`, '_blank');
+    let url = `${process.env.REACT_APP_API_URL}/api/reports/progress/csv?token=${token}`;
+    if (reportStartDate) url += `&startDate=${reportStartDate}`;
+    if (reportEndDate) url += `&endDate=${reportEndDate}`;
+    window.open(url, '_blank');
+  };
+  const handleDownloadPDF = () => {
+    const token = JSON.parse(localStorage.getItem('user'))?.token || "";
+    let url = `${process.env.REACT_APP_API_URL}/api/reports/progress/pdf?token=${token}`;
+    if (reportStartDate) url += `&startDate=${reportStartDate}`;
+    if (reportEndDate) url += `&endDate=${reportEndDate}`;
+    window.open(url, '_blank');
   };
 
   const bgMain = useColorModeValue("var(--background)", "gray.900");
@@ -127,39 +142,66 @@ const DashBoard = () => {
                 </Text>
               </Box>
               <HStack spacing={3}>
+                <Box display="flex" gap={2} alignItems="center">
+                  <Text fontSize="10px" color="whiteAlpha.800" fontWeight="bold">FROM:</Text>
+                  <input 
+                    type="date" 
+                    value={reportStartDate} 
+                    onChange={(e) => setReportStartDate(e.target.value)} 
+                    style={{ fontSize: '12px', padding: '4px', borderRadius: '6px', border: 'none', outline: 'none', width: '110px' }}
+                  />
+                  <Text fontSize="10px" color="whiteAlpha.800" fontWeight="bold">TO:</Text>
+                  <input 
+                    type="date" 
+                    value={reportEndDate} 
+                    onChange={(e) => setReportEndDate(e.target.value)} 
+                    style={{ fontSize: '12px', padding: '4px', borderRadius: '6px', border: 'none', outline: 'none', width: '110px' }}
+                  />
+                </Box>
                 <Button 
-                  leftIcon={<FiDownload />} 
-                  variant="outline"
-                  borderColor="rgba(255,255,255,0.4)"
-                  bg="rgba(255,255,255,0.1)"
+                  bg="whiteAlpha.200"
                   color="white"
                   borderRadius="full"
                   fontSize="xs"
-                  fontWeight="800"
-                  className="hover-lift"
+                  fontWeight="700"
                   h="46px"
-                  px={6}
-                  backdropFilter="blur(10px)"
-                  _hover={{ bg: "rgba(255,255,255,0.2)" }}
+                  px={5}
+                  border="1px solid rgba(255,255,255,0.2)"
+                  _hover={{ bg: "whiteAlpha.300" }}
                   onClick={handleDownloadCSV}
                 >
                   Export CSV
                 </Button>
                 <Button 
-                  leftIcon={<FiDownload />} 
                   bg="white"
                   color="#942F67"
                   borderRadius="full"
                   fontSize="xs"
                   fontWeight="800"
-                  className="hover-lift"
                   h="46px"
                   px={6}
-                  boxShadow="0 10px 20px -5px rgba(0,0,0,0.2)"
-                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 15px 25px -5px rgba(0,0,0,0.3)" }}
+                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
+                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}
+                  transition="all 0.2s"
                   onClick={handleDownloadExcel}
                 >
-                  Export Excel (.xlsx)
+                  Export Excel
+                </Button>
+                <Button 
+                  leftIcon={<FiDownload />} 
+                  bg="#D08F6B"
+                  color="white"
+                  borderRadius="full"
+                  fontSize="xs"
+                  fontWeight="800"
+                  h="46px"
+                  px={6}
+                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
+                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)", bg: "#b57855" }}
+                  transition="all 0.2s"
+                  onClick={handleDownloadPDF}
+                >
+                  Export PDF
                 </Button>
               </HStack>
             </Flex>

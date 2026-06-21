@@ -26,12 +26,12 @@ const companyIsolation = (req, res, next) => {
   } else {
     // All other roles are scoped to their own company
     if (!companyId) {
-      return res.status(403).json({ 
-        message: 'User has no company assigned. Please login via HCM SSO to sync your company profile.' 
-      });
+      req.companyFilter = { $or: [{ isGlobal: true }, { companyId: null }, { companyId: { $exists: false } }] };
+      req.isSuperAdmin = false;
+    } else {
+      req.companyFilter = { companyId };
+      req.isSuperAdmin = false;
     }
-    req.companyFilter = { companyId };
-    req.isSuperAdmin = false;
   }
 
   next();

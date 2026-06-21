@@ -12,6 +12,7 @@ import {
   VStack, 
   HStack,
   Button,
+  Input,
   Accordion,
   AccordionItem,
   AccordionButton,
@@ -36,6 +37,7 @@ const TeacherInsights = () => {
   const [insights, setInsights] = useState([]);
   const { toast, confirm } = useModalToast();
   const [loading, setLoading] = useState(true);
+  const [complianceSearch, setComplianceSearch] = useState("");
 
   useEffect(() => {
     const fetchInsights = async () => {
@@ -68,6 +70,7 @@ const TeacherInsights = () => {
   const itemText1 = useColorModeValue("purple.900", "purple.100");
   const itemBorder = useColorModeValue("blue.100", "blue.800");
   const itemBg2 = useColorModeValue("white", "gray.700");
+  const inputBg = useColorModeValue("white", "gray.700");
 
   return (
     <Box mx="auto" w="full" bg={bgMain} minH="100vh" pb={10} color={textMain}>
@@ -156,7 +159,18 @@ const TeacherInsights = () => {
 
                         {/* Student Compliance Data Table */}
                         <Box flex={2}>
-                           <Text fontWeight="800" fontSize="xs" color={textSub} mb={3} textTransform="uppercase">Enrolled Employee Compliance ({teacher.enrollmentDetails.length})</Text>
+                           <Flex justify="space-between" align="center" mb={3} wrap="wrap" gap={2}>
+                             <Text fontWeight="800" fontSize="xs" color={textSub} textTransform="uppercase">Enrolled Employee Compliance ({teacher.studentsAssigned} employees · {teacher.enrollmentDetails.length} records)</Text>
+                             <Input 
+                               placeholder="Search name or course..."
+                               value={complianceSearch}
+                               onChange={(e) => setComplianceSearch(e.target.value)}
+                               size="xs"
+                               borderRadius="lg"
+                               w="180px"
+                               bg={inputBg}
+                             />
+                           </Flex>
                            <Box overflowX="auto" border="1px solid" borderColor={cardBorder} borderRadius="xl">
                              <Table size="sm" variant="simple">
                                <Thead bg={tableHeaderBg}>
@@ -168,27 +182,38 @@ const TeacherInsights = () => {
                                  </Tr>
                                </Thead>
                                <Tbody>
-                                 {teacher.enrollmentDetails.length > 0 ? teacher.enrollmentDetails.map(e => (
-                                   <Tr key={e._id}>
-                                     <Td fontWeight="700" fontSize="xs">{e.userId?.fullName || "Unknown"}</Td>
-                                     <Td fontSize="xs" color={textSub}>{e.courseId?.title}</Td>
-                                     <Td>
-                                       <Badge 
-                                          colorScheme={
-                                            e.status === 'Completed' ? 'green' : 
-                                            e.status === 'In Progress' ? 'orange' : 'gray'
-                                          }
-                                       >
-                                         {e.status}
-                                       </Badge>
-                                     </Td>
-                                     <Td fontSize="xs" color={e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? "red.500" : textSub} fontWeight={e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? "bold" : "normal"}>
-                                       {e.dueDate ? new Date(e.dueDate).toLocaleDateString() : "None"}
-                                     </Td>
-                                   </Tr>
-                                 )) : (
-                                   <Tr><Td colSpan={4} textAlign="center" fontSize="xs" color={textSub} py={4}>No student enrollments found.</Td></Tr>
-                                 )}
+                                 {(() => {
+                                   const filtered = (teacher.enrollmentDetails || []).filter(e => {
+                                     const studentName = e.userId?.fullName || '';
+                                     const courseTitle = e.courseId?.title || '';
+                                     const q = complianceSearch.toLowerCase();
+                                     return studentName.toLowerCase().includes(q) || courseTitle.toLowerCase().includes(q);
+                                   });
+
+                                   if (filtered.length === 0) {
+                                     return <Tr><Td colSpan={4} textAlign="center" fontSize="xs" color={textSub} py={4}>No student enrollments found.</Td></Tr>;
+                                   }
+
+                                   return filtered.map(e => (
+                                     <Tr key={e._id}>
+                                       <Td fontWeight="700" fontSize="xs">{e.userId?.fullName || "Unknown"}</Td>
+                                       <Td fontSize="xs" color={textSub}>{e.courseId?.title}</Td>
+                                       <Td>
+                                         <Badge 
+                                            colorScheme={
+                                              e.status === 'Completed' ? 'green' : 
+                                              e.status === 'In Progress' ? 'orange' : 'gray'
+                                            }
+                                         >
+                                           {e.status}
+                                         </Badge>
+                                       </Td>
+                                       <Td fontSize="xs" color={e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? "red.500" : textSub} fontWeight={e.dueDate && new Date() > new Date(e.dueDate) && e.status !== 'Completed' ? "bold" : "normal"}>
+                                         {e.dueDate ? new Date(e.dueDate).toLocaleDateString() : "None"}
+                                       </Td>
+                                     </Tr>
+                                   ));
+                                 })()}
                                </Tbody>
                              </Table>
                            </Box>

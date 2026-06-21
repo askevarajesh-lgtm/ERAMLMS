@@ -106,6 +106,10 @@ const courseSchema = new mongoose.Schema({
       ]
     }
   ],
+  allowComments: {
+    type: Boolean,
+    default: true
+  },
   createdAt: {
     type: Date,
     default: Date.now

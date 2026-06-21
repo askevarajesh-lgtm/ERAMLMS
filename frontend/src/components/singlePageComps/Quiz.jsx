@@ -64,9 +64,15 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
     setIsSubmitting(true);
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
+      
+      const structuredAnswers = randomizedQuestions.map((q, idx) => ({
+        questionText: q.question,
+        answerIndex: finalAnswers[idx]
+      }));
+
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/submit-quiz`, {
         courseId,
-        answers: finalAnswers
+        answers: structuredAnswers
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });

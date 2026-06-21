@@ -1,63 +1,32 @@
-import { Box, Flex, Input, Button, useColorMode, useDisclosure, Switch, FormLabel, IconButton } from "@chakra-ui/react";
+import { Box, Flex, Input, useColorModeValue } from "@chakra-ui/react";
 import React from "react";
 import { Link } from "react-router-dom";
 import { IoSearchCircleOutline } from "react-icons/io5";
-import { AiOutlineQuestionCircle } from "react-icons/ai";
-import { AiOutlineBell } from "react-icons/ai";
-import Dropdown from "../UserComponents/Dropdown";
-import { FaEnvelope } from "react-icons/fa";
-import EmailOutboxDrawer from "../UserComponents/EmailOutboxDrawer";
+import { useLanguage } from "../../context/LanguageContext";
+
 const TeacherNavTop = ({ handleSearch }) => {
-  const { colorMode, toggleColorMode } = useColorMode();
-  const { isOpen: isOutboxOpen, onOpen: onOutboxOpen, onClose: onOutboxClose } = useDisclosure();
+  const { t } = useLanguage();
+
   return (
-    <Flex h="10vh" justifyContent={"space-between"} mt="15px">
-      <Flex w={"60%"}>
+    <Flex h="8vh" justifyContent={"space-between"} mt="5px" mb="15px">
+      <Flex w={{ base: "100%", md: "60%" }} align="center">
         <Link>
           <IoSearchCircleOutline
-            style={{ fontSize: "7vh", color: "gray", marginTop: "3px" }}
+            style={{ fontSize: "5vh", color: "gray", marginTop: "3px", marginRight: "10px" }}
           />
         </Link>
-        <Box w={"50%"}>
+        <Box w="100%">
           <Input
-            placeholder="Search Anything"
-            border={"none"}
-            h={"8vh"}
+            placeholder={t("Search Anything")}
+            border={"1px solid var(--border-soft)"}
+            borderRadius="full"
+            h={"6vh"}
             w="100%"
             onChange={handleSearch}
+            bg={useColorModeValue("white", "gray.800")}
           />
         </Box>
       </Flex>
-
-      <Flex align="center">
-        <Flex align="center" mr={4}>
-          <FormLabel htmlFor="teacher-mode-switch" mb="0" mr={2} fontSize="sm" fontWeight="bold" cursor="pointer">
-            {colorMode === "light" ? "🌙" : "☀️"}
-          </FormLabel>
-          <Switch
-            id="teacher-mode-switch"
-            colorScheme="purple"
-            isChecked={colorMode === "dark"}
-            onChange={toggleColorMode}
-          />
-        </Flex>
-        <IconButton
-          aria-label="Simulated Outbox"
-          icon={<FaEnvelope />}
-          colorScheme="purple"
-          variant="ghost"
-          mr={3}
-          fontSize="xl"
-          onClick={onOutboxOpen}
-          position="relative"
-          _hover={{ transform: "scale(1.08)" }}
-          transition="all 0.2s"
-        />
-        <Box>
-          <Dropdown />
-        </Box>
-      </Flex>
-      <EmailOutboxDrawer isOpen={isOutboxOpen} onClose={onOutboxClose} />
     </Flex>
   );
 };

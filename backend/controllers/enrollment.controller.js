@@ -129,41 +129,60 @@ exports.submitQuiz = async (req, res) => {
     const enrollment = await Enrollment.findOne({ userId, courseId });
     const course = await Course.findById(courseId);
     
-    // Determine the question set used:
-    // 1. If course has a quizBank (new system), use quizSeed to reconstruct the same 10 random questions
-    // 2. Fallback: use the quiz section content (legacy)
-    let questions;
-    if (course.quizBank && course.quizBank.length > 0 && quizSeed !== undefined) {
-      // Reconstruct the seeded random 10 from the bank using the same seed
-      const bank = course.quizBank;
-      const seededRandom = (seed) => {
-        let s = seed;
-        return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
-      };
-      const rng = seededRandom(quizSeed);
-      const shuffled = [...bank].sort(() => rng() - 0.5);
-      questions = shuffled.slice(0, 10);
+    let bank = [];
+    if (course.quizBank && course.quizBank.length > 0) {
+      bank = course.quizBank;
     } else {
-      // Legacy fallback: use quiz section
       const quizSection = course.sections.find(s => s.type === 'quiz');
-      if (!quizSection) return res.status(400).json({ message: 'No quiz found for this course' });
-      questions = quizSection.content;
+      if (quizSection) bank = quizSection.content;
     }
-    
-    let correctCount = 0;
-    questions.forEach((q, idx) => {
-      const userAns = answers[idx];
-      // Support for both AI-generated (string answer) and legacy (index-based) quizzes
-      if (typeof q.correctIndex === 'number') {
-        if (userAns === q.correctIndex) correctCount++;
-      } else if (q.answer) {
-        // If userAns is index, convert to string, or if it's already string
-        const selectedOption = typeof userAns === 'number' ? q.options[userAns] : userAns;
-        if (selectedOption === q.answer) correctCount++;
-      }
-    });
 
-    const score = Math.round((correctCount / questions.length) * 100);
+    if (!bank || bank.length === 0) {
+      return res.status(400).json({ message: 'No quiz found for this course' });
+    }
+
+    let correctCount = 0;
+    let totalQuestions = 0;
+
+    if (answers && answers.length > 0 && typeof answers[0] === 'object' && answers[0].questionText) {
+      // Robust matching: frontend sends { questionText, answerIndex }
+      totalQuestions = answers.length;
+      answers.forEach(userAnsObj => {
+        const q = bank.find(item => item.question === userAnsObj.questionText);
+        if (q) {
+          if (typeof q.correctIndex === 'number') {
+            if (userAnsObj.answerIndex === q.correctIndex) correctCount++;
+          } else if (q.answer) {
+            const selectedOption = typeof userAnsObj.answerIndex === 'number' ? q.options[userAnsObj.answerIndex] : userAnsObj.answerIndex;
+            if (selectedOption === q.answer) correctCount++;
+          }
+        }
+      });
+    } else {
+      // Legacy index-based array fallback
+      let questions = bank;
+      if (course.quizBank && course.quizBank.length > 0 && quizSeed !== undefined) {
+        const seededRandom = (seed) => {
+          let s = seed;
+          return () => { s = (s * 1664525 + 1013904223) & 0xffffffff; return (s >>> 0) / 0xffffffff; };
+        };
+        const rng = seededRandom(quizSeed);
+        const shuffled = [...bank].sort(() => rng() - 0.5);
+        questions = shuffled.slice(0, 10);
+      }
+      totalQuestions = questions.length;
+      questions.forEach((q, idx) => {
+        const userAns = answers[idx];
+        if (typeof q.correctIndex === 'number') {
+          if (userAns === q.correctIndex) correctCount++;
+        } else if (q.answer) {
+          const selectedOption = typeof userAns === 'number' ? q.options[userAns] : userAns;
+          if (selectedOption === q.answer) correctCount++;
+        }
+      });
+    }
+
+    const score = Math.round((correctCount / totalQuestions) * 100);
     const passed = score >= (course.passingScore || 80);
 
     enrollment.quizAttempts.push({ score, passed });
@@ -355,7 +374,7 @@ exports.bulkAssign = async (req, res) => {
 
 exports.getCourseEnrollments = async (req, res) => {
   try {
-    if (req.user.role !== 'admin' && req.user.role !== 'teacher' && req.user.role !== 'instructor') {
+    if (req.user.role !== 'admin' && req.user.role !== 'teacher' && req.user.role !== 'instructor' && req.user.role !== 'super_admin') {
       return res.status(403).json({ message: 'Access denied' });
     }
 

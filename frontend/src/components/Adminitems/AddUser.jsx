@@ -31,10 +31,16 @@ const AddUser = () => {
     role: "employee",
     department: "Global",
     nationality: "Global",
+    companyId: "",
+    companyName: ""
   });
 
   const [departments, setDepartments] = useState([]);
   const [nationalities, setNationalities] = useState([]);
+  const [companies, setCompanies] = useState([]);
+
+  const currentUser = JSON.parse(localStorage.getItem('user')) || {};
+  const isSuperAdmin = currentUser.role === 'super_admin';
 
   useEffect(() => {
     // Fetch department list from backend (expects an endpoint returning array of { _id, name })
@@ -55,8 +61,23 @@ const AddUser = () => {
         console.error("Failed to load nationalities", err);
       }
     };
+    // Fetch companies list from backend if Superadmin
+    const fetchCompanies = async () => {
+      try {
+        const token = currentUser.token || "";
+        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/companies`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        setCompanies(res.data);
+      } catch (err) {
+        console.error("Failed to load companies", err);
+      }
+    };
     fetchDepartments();
     fetchNationalities();
+    if (isSuperAdmin) {
+      fetchCompanies();
+    }
   }, []);
 
   const handleChange = (e) => {
@@ -189,6 +210,34 @@ const AddUser = () => {
                 ))}
               </Select>
             </FormControl>
+
+            {isSuperAdmin && (
+              <FormControl isRequired>
+                <FormLabel fontWeight="600" color={textSub} fontSize="sm">Company / Branch</FormLabel>
+                <Select
+                  name="companyId"
+                  value={detail.companyId}
+                  onChange={(e) => {
+                    const selectedId = e.target.value;
+                    const selectedComp = companies.find(c => c.companyId === selectedId);
+                    setDetail(prev => ({
+                      ...prev,
+                      companyId: selectedId,
+                      companyName: selectedComp ? selectedComp.companyName : ""
+                    }));
+                  }}
+                  borderRadius="xl"
+                  bg={inputBg}
+                  placeholder="Select Corporate Branch"
+                >
+                  {companies.map((comp) => (
+                    <option key={comp.companyId} value={comp.companyId}>
+                      {comp.companyName} ({comp.companyId})
+                    </option>
+                  ))}
+                </Select>
+              </FormControl>
+            )}
 
             <Button
               mt={4}

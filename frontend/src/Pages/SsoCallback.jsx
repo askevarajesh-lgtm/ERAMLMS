@@ -47,12 +47,26 @@ const SsoCallback = () => {
           
           const sessionPayload = {
             token: localToken,
-            userId: user.userId,
-            name: user.name,
+            userId: user._id,
+            name: user.fullName,
             email: user.email,
             role: user.role,
             department: user.department,
-            project: user.project
+            project: user.project,
+            companyId: user.companyId,
+            companyName: user.companyName,
+            user: {
+              _id: user._id,
+              fullName: user.fullName,
+              email: user.email,
+              role: user.role,
+              companyId: user.companyId,
+              companyName: user.companyName,
+              department: user.department,
+              designation: user.designation,
+              hasCompletedLna: user.hasCompletedLna
+            },
+            msg: "SSO Login Successful"
           };
 
           // --- Session Storage Isolation (Instant Logout on Tab Close) ---
@@ -70,7 +84,7 @@ const SsoCallback = () => {
 
           toast({
             title: "Access Granted",
-            description: `Logged in as ${user.name} (${user.department})`,
+            description: `Logged in as ${user.fullName} (${user.department || "Global"})`,
             status: "success",
             duration: 3000,
             isClosable: true,
