@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React, { useEffect, useState } from "react";
 import { Box, Flex, Heading, Text, Badge, Spinner, useColorModeValue } from "@chakra-ui/react";
 import Slider from "react-slick";

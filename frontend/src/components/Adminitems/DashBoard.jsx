@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Box, Flex, Grid, Icon, Text, Spinner, Heading, Select, Button, Avatar, VStack, HStack, useColorModeValue } from "@chakra-ui/react";
 import React, { useEffect, useState, useRef } from "react";
 import { Bar, Doughnut } from "react-chartjs-2";

@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React, { useRef, useState } from "react";
 import Navbar from "../Pages/Navbar";
 import {

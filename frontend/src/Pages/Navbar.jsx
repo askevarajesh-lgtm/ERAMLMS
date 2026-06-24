@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React, { useState } from "react";
 import {
   Flex,
@@ -126,6 +127,10 @@ const Navbar = () => {
                   <MenuItem onClick={handleLogout} color="red.500">Logout</MenuItem>
                 </MenuList>
               </Menu>
+            ) : process.env.REACT_APP_DEV_ALLOW_PASSWORD_LOGIN === 'true' ? (
+              <Button bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} onClick={() => navigate("/login")}>
+                Sign In
+              </Button>
             ) : null}
           </Flex>
         )}

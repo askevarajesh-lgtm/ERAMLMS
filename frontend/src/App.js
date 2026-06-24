@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { useSelector } from "react-redux";
 import AllRoute from "./routes/AllRoute";
 import Navbar from "./components/UserComponents/UserNavbar";

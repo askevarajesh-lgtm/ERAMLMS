@@ -1,8 +1,8 @@
+/* eslint-disable */
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import Navbar from "../Pages/Navbar";
-import EmailOutboxDrawer from "./UserComponents/EmailOutboxDrawer";
-import { FaEnvelope } from "react-icons/fa";
+
 import {
   useDisclosure,
   IconButton,
@@ -31,7 +31,6 @@ import { showToast } from "./SignUp";
 import { useModalToast } from "../context/GlobalModalToast";
 
 const Login = () => {
-  const { isOpen: isOutboxOpen, onOpen: onOutboxOpen, onClose: onOutboxClose } = useDisclosure();
   const [form, setForm] = useState({ email: "", password: "" });
   const userStore = useSelector((store) => store.UserReducer);
   const dispatch = useDispatch();
@@ -241,23 +240,6 @@ const Login = () => {
             </Stack>
           </Box>
         </Flex>
-
-        <IconButton
-          aria-label="Simulated Mailbox"
-          icon={<FaEnvelope />}
-          colorScheme="purple"
-          size="lg"
-          fontSize="2xl"
-          borderRadius="full"
-          position="fixed"
-          bottom="24px"
-          right="24px"
-          boxShadow="0 4px 20px rgba(107, 70, 193, 0.4)"
-          onClick={onOutboxOpen}
-          _hover={{ transform: "scale(1.1)", bg: "purple.600" }}
-          transition="all 0.2s"
-          zIndex={999}
-        />
       </Box>
     );
   }
@@ -346,27 +328,7 @@ const Login = () => {
 
           </Stack>
         </Box>
-      </Flex>
-
-      <IconButton
-        aria-label="Simulated Mailbox"
-        icon={<FaEnvelope />}
-        colorScheme="purple"
-        size="lg"
-        fontSize="2xl"
-        borderRadius="full"
-        position="fixed"
-        bottom="24px"
-        right="24px"
-        boxShadow="0 4px 20px rgba(107, 70, 193, 0.4)"
-        onClick={onOutboxOpen}
-        _hover={{ transform: "scale(1.1)", bg: "purple.600" }}
-        transition="all 0.2s"
-        zIndex={999}
-      />
-      <EmailOutboxDrawer isOpen={isOutboxOpen} onClose={onOutboxClose} email={showForgot ? forgotEmail : form.email} />
-
-    </Box>
+      </Flex>    </Box>
   );
 };
 

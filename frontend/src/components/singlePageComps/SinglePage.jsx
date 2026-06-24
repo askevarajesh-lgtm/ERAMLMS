@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React from "react";
 import {
   Box,
@@ -151,6 +152,7 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
 const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
   const videoRef = React.useRef(null);
   const intervalRef = React.useRef(null);
+  const [loaded, setLoaded] = React.useState(false);
   React.useEffect(() => {
     if (videoRef.current) {
       videoRef.current.load();

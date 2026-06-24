@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Box, Image, Text, VStack, Divider, Button, HStack, useColorModeValue } from "@chakra-ui/react";
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";

@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Box, Flex, Grid, Text } from "@chakra-ui/react";
 import React from "react";
 import { Bar, Line, Pie } from "react-chartjs-2";

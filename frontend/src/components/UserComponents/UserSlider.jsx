@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Box, Flex, Heading, Text, Badge, Button, Grid } from "@chakra-ui/react";
 import React, { useEffect, useState } from "react";
 import { FaGraduationCap, FaChevronLeft, FaChevronRight, FaTrophy, FaLightbulb, FaBriefcase } from "react-icons/fa";

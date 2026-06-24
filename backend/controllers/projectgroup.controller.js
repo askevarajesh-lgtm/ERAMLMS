@@ -166,6 +166,13 @@ exports.assignCourse = async (req, res) => {
       });
 
       // Bulk enroll all current members
+      const User = require('../models/User');
+      const Course = require('../models/Course');
+      const { sendMail } = require('../utils/mailer');
+      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3010';
+
+      const targetCourse = await Course.findById(id);
+
       for (const member of group.members) {
         const memberId = member.user || member;
         if (!memberId) continue;
@@ -181,6 +188,38 @@ exports.assignCourse = async (req, res) => {
             progress: 0
           });
           await enrollment.save();
+
+          // Send Email to the newly assigned member
+          if (targetCourse) {
+            const u = await User.findById(memberId);
+            if (u && u.email) {
+              const courseUrl = `${frontendUrl}/course/${targetCourse._id}`;
+              const mailBody = `
+                <div style="font-family: 'Inter', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #1A202C;">
+                  <div style="text-align: center; margin-bottom: 30px;">
+                    <h1 style="color: #6B46C1; font-weight: 800; font-size: 32px; letter-spacing: -1px; margin: 0;">SkillUp</h1>
+                    <p style="color: #718096; font-size: 14px; margin: 5px 0 0 0;">Internal Corporate Learning Platform</p>
+                  </div>
+                  <div style="background-color: #F7FAFC; border-radius: 16px; padding: 30px; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
+                    <h2 style="font-size: 20px; font-weight: 700; color: #2D3748; margin-top: 0; margin-bottom: 15px;">New Course Assigned</h2>
+                    <p style="font-size: 16px; line-height: 1.6; color: #4A5568; margin-bottom: 20px;">
+                      Hello ${u.fullName || 'Employee'}, you have been assigned to the mandatory corporate training course via your group: <strong style="color: #6B46C1;">${targetCourse.title}</strong>.
+                    </p>
+                    ${dueDate ? `<p style="font-size: 14px; color: #E53E3E; font-weight: 700; margin-bottom: 20px;">⏰ Deadline: ${new Date(dueDate).toLocaleDateString()}</p>` : ''}
+                    <div style="text-align: center;">
+                      <a href="${courseUrl}" style="display: inline-block; background: linear-gradient(135deg, #6B46C1 0%, #4D2DB7 100%); color: #FFFFFF; font-weight: 700; font-size: 16px; padding: 16px 32px; text-decoration: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(107, 70, 193, 0.25);">Start Training Now</a>
+                    </div>
+                  </div>
+                </div>
+              `;
+              await sendMail({
+                to: u.email,
+                subject: `[SkillUp] Course Assigned: ${targetCourse.title}`,
+                body: mailBody,
+                type: 'course-invite'
+              });
+            }
+          }
         } else if (!existingEnrollment.projectGroupId) {
            existingEnrollment.projectGroupId = group._id;
            await existingEnrollment.save();

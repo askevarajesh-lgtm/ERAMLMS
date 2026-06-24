@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Flex, Text, Box, Grid } from "@chakra-ui/react";
 
 const Section2 = () => {

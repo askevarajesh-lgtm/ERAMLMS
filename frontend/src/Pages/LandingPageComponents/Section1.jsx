@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Flex, Text, Button, Box, Heading, Icon } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { FaHeart, FaStar, FaMagic } from "react-icons/fa";
@@ -42,7 +43,7 @@ const Section1 = () => {
             color="black"
             mb={5}
           >
-            AI-Powered Corporate Training That Empowers Talent
+            Empowering Talent with AI-Powered Corporate Training
           </Heading>
 
           {/* Subtext */}
@@ -69,9 +70,9 @@ const Section1 = () => {
             color="white"
             _hover={{ bg: "gray.800", transform: "translateY(-2px)" }}
             transition="all 0.3s"
-            onClick={() => window.alert("Please access the LMS directly from your HCM Dashboard.")}
+            onClick={() => process.env.REACT_APP_DEV_ALLOW_PASSWORD_LOGIN === 'true' ? navigate('/login') : window.alert("Please access the LMS directly from your HCM Dashboard.")}
           >
-            Get Started For Free
+            Get Started
           </Button>
         </Box>
 

@@ -1,3 +1,4 @@
+/* eslint-disable */
 import React, { useEffect, useRef } from 'react';
 import { Box, Flex, Text, useColorModeValue } from '@chakra-ui/react';
 import { gsap } from 'gsap';

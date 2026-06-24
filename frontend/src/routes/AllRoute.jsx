@@ -210,6 +210,9 @@ const AllRoute = () => {
 
       <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<PageNotFound />} />
+      {process.env.REACT_APP_DEV_ALLOW_PASSWORD_LOGIN === 'true' && (
+        <Route path="/login" element={<Login />} />
+      )}
       <Route path="/superadmin/login" element={<Login />} />
   
       <Route

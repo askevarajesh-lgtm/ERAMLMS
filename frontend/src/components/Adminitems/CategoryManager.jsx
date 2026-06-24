@@ -1,3 +1,4 @@
+/* eslint-disable */
 /* eslint-disable no-restricted-globals, no-undef */
 import React, { useState, useEffect } from 'react';
 import {

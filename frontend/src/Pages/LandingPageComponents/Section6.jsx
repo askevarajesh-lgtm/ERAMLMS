@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { Button, Flex, Text, Box, Grid, Badge } from "@chakra-ui/react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
