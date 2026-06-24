@@ -44,7 +44,7 @@ const courseSchema = new mongoose.Schema({
   },
   thumbnail: {
     type: String,
-    required: true
+    required: false
   },
   category: String,
   sections: [sectionSchema], // Sequential modules (Videos, PDFs, Quizzes)

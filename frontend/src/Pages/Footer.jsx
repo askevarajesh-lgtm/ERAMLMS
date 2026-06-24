@@ -74,9 +74,7 @@ const Footer = () => {
               <Link href="/profile" fontSize="xs" color="gray.500" fontWeight="600" _hover={{ color: "var(--primary)" }}>
                 Personal Profile
               </Link>
-              <Link href="/login" fontSize="xs" color="gray.500" fontWeight="600" _hover={{ color: "var(--primary)" }}>
-                System Access Roster
-              </Link>
+
 
             </Flex>
           </Flex>

@@ -2,15 +2,11 @@ import React from "react";
 import {
   Box,
   Button,
-  Card,
-  CardBody,
   Flex,
   Heading,
-  Grid,
   Stack,
   Text,
   useDisclosure,
-  Divider,
   Icon,
   Spinner,
   VStack,
@@ -21,10 +17,8 @@ import {
   DrawerHeader,
   Badge,
   DrawerBody,
-  DrawerFooter,
   DrawerCloseButton,
   Input,
-  Textarea,
   useColorModeValue,
   Modal,
   ModalOverlay,
@@ -34,8 +28,6 @@ import {
   ModalBody,
   ModalCloseButton,
   FormControl,
-  FormLabel,
-  FormErrorMessage,
   IconButton
 } from "@chakra-ui/react";
 import { FaPlayCircle, FaFilePdf, FaLock, FaCheckCircle, FaBrain } from "react-icons/fa";
@@ -45,15 +37,12 @@ import { useState, useEffect, useCallback } from "react";
 import convertDateFormat from "../../Redux/AdminReducer/action";
 import { capitalizeFirstLetter } from "../../Redux/UserReducer/action";
 import Navbar from "../UserComponents/UserNavbar";
-import Footer from "../../Pages/Footer";
 import { useSelector } from "react-redux";
 import Quiz from "./Quiz";
 import axios from "axios";
-import SingleAbsolute from "./SingleAbsolute";
 import { useModalToast } from "../../context/GlobalModalToast";
 
 const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
-  const playerRef = React.useRef(null);
   const intervalRef = React.useRef(null);
   
   let videoId = '';
@@ -144,7 +133,7 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
       clearInterval(intervalRef.current);
       if (player && player.destroy) player.destroy();
     };
-  }, [videoId, sectionId, courseId, initialTime, iframeId]);
+  }, [videoId, sectionId, courseId, initialTime, iframeId, onComplete, token]);
 
   return (
     <iframe
@@ -162,12 +151,9 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
 const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
   const videoRef = React.useRef(null);
   const intervalRef = React.useRef(null);
-  const [loaded, setLoaded] = React.useState(false);
-
   React.useEffect(() => {
     if (videoRef.current) {
       videoRef.current.load();
-      setLoaded(false);
     }
   }, [videoUrl]);
 
@@ -248,11 +234,7 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
 export default function SinglePage() {
   const textColor = useColorModeValue("gray.800", "gray.100");
   const subTextColor = useColorModeValue("gray.600", "gray.400");
-  const cardBg = useColorModeValue("transparent", "transparent");
-  const cardBorder = "transparent";
-  const selectedBg = useColorModeValue("purple.50", "whiteAlpha.100");
-  const selectedBorder = "transparent";
-  const hoverBg = useColorModeValue("gray.50", "whiteAlpha.100");
+
   const pageBg = useColorModeValue("gray.50", "#0D0F14"); // Deep sleek dark background for dark mode
   
   // Resolving useColorModeValue inline hooks
@@ -263,7 +245,7 @@ export default function SinglePage() {
   const defaultIconBg = useColorModeValue("purple.100", "whiteAlpha.200");
   const defaultIconColor = useColorModeValue("purple.600", "purple.300");
   const contentBoxShadow = useColorModeValue("xl", "2xl");
-  const chatBoxShadow = useColorModeValue("lg", "none");
+
   const askAiTextColor = useColorModeValue("gray.600", "gray.400");
   const playlistActiveBg = useColorModeValue("purple.100", "whiteAlpha.200");
   const playlistHoverBg = useColorModeValue("gray.100", "whiteAlpha.300");
@@ -271,7 +253,7 @@ export default function SinglePage() {
 
   const [res, setRes] = useState({});
   const [recommendedCourses, setRecommendedCourses] = useState([]);
-  const { toast, confirm } = useModalToast();
+  const { toast } = useModalToast();
   const [enrollment, setEnrollment] = useState(null);
   const [showQuiz, setShowQuiz] = useState(false);
   const [selectedSection, setSelectedSection] = useState(null);
@@ -283,12 +265,7 @@ export default function SinglePage() {
   const navigate = useNavigate();
   const userStore = useSelector((store) => store.UserReducer);
 
-  const { isOpen, onOpen, onClose } = useDisclosure();
   const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
-  
-  const [messages, setMessages] = useState([
-    { sender: "ai", text: "Hello! I am your SkillUp AI tutor. How can I help you understand this course today?" }
-  ]);
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [askAi, setAskAi] = useState(false);
@@ -545,7 +522,7 @@ export default function SinglePage() {
         markDocumentationCompleted();
       }
     }
-  }, [selectedSection, enrollment?.completedSections, id, res?.course?.sections?.length, userStore?.token]);
+  }, [selectedSection, enrollment?.completedSections, id, res?.course?.sections?.length, userStore?.token, enrollment]);
 
   const renderContent = () => {
     if (res?.course?.isLocked && !isCreatorOrAdmin) {
@@ -1162,7 +1139,18 @@ export default function SinglePage() {
                 role="group"
               >
                 <Box h="180px" borderRadius="2xl" overflow="hidden" position="relative" mb={3}>
-                  <img src={c.thumbnail || "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600&auto=format&fit=crop"} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} className="course-image" />
+                  {c.thumbnail || c.img ? (
+                    <img src={c.thumbnail || c.img} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} className="course-image" />
+                  ) : (
+                    <Flex 
+                      w="full" h="full" 
+                      background="linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%)" 
+                      position="relative" align="center" justify="center" p={4} textAlign="center"
+                    >
+                      <Box position="absolute" top={0} left={0} right={0} bottom={0} bgImage="url('/logo-2.png')" bgSize="50%" bgRepeat="no-repeat" bgPos="center" opacity={0.15} zIndex={0} style={{ mixBlendMode: 'overlay' }} />
+                      <Text fontFamily="Outfit" fontSize="sm" fontWeight="800" color="white" lineHeight="1.2" position="relative" zIndex={1}>{c.title}</Text>
+                    </Flex>
+                  )}
                   <Box position="absolute" top={0} left={0} w="full" h="full" bg="blackAlpha.200" transition="all 0.3s" _groupHover={{ bg: "transparent" }} />
                   {c.isInviteOnly && (
                     <Badge position="absolute" top={3} right={3} colorScheme="red" borderRadius="md" px={2}>Invite Only</Badge>

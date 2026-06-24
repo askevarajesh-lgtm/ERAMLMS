@@ -75,6 +75,7 @@ const TeacherDashboard = () => {
   
   const [lnaTelemetry, setLnaTelemetry] = useState(null);
 
+  const bgMain = useColorModeValue("gray.50", "gray.900");
   const cardBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
   const cardBorder = useColorModeValue("gray.100", "rgba(255, 255, 255, 0.08)");
   const headerWidgetBg = useColorModeValue("rgba(255, 255, 255, 0.45)", "rgba(15, 23, 42, 0.7)");

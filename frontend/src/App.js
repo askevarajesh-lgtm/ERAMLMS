@@ -4,12 +4,15 @@ import Navbar from "./components/UserComponents/UserNavbar";
 import { Box, Text } from "@chakra-ui/react";
 import { LanguageProvider } from "./context/LanguageContext";
 
+import { SessionTimeout } from "./components/SessionTimeout";
 
 function App() {
   return (
     <LanguageProvider>
       <div className="App">
-        <AllRoute />
+        <SessionTimeout>
+          <AllRoute />
+        </SessionTimeout>
       </div>
     </LanguageProvider>
   );

@@ -65,22 +65,8 @@ export function NavBarDrawer({ isOpen, onClose }) {
         { headers }
       )
       .then((res) => {
-        localStorage.setItem(
-          "user",
-          JSON.stringify({
-            email: "",
-            name: "",
-            role: "",
-            token: "",
-            isAuth: false,
-            isError: "",
-            loading: false,
-            success: false,
-            isUser: false,
-            userId: "",
-            place: "",
-            age: ""})
-        );
+        localStorage.removeItem("user");
+        sessionStorage.clear();
         dispatch(actionUserLogout());
         showToast({
           toast,
@@ -196,26 +182,7 @@ export function NavBarDrawer({ isOpen, onClose }) {
                   Logout
                 </Button>
               </Flex>
-            ) : (
-              <Box
-                borderTop="1px solid"
-                borderColor={borderColor}
-                pt="25px"
-                display="flex"
-                justifyContent="center"
-              >
-                <Link to="/login">
-                  <Button
-                    bg="#0056d2"
-                    color="white"
-                    borderRadius="5px"
-                    _hover={{ bg: "#003e9c" }}
-                  >
-                    LogIn
-                  </Button>
-                </Link>
-              </Box>
-            )}
+            ) : null}
             <Box py={2}>
               {(userStore?.role === "admin" || userStore?.role === "super_admin") && (
                 <>

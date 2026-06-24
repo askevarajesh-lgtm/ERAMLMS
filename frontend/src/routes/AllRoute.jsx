@@ -7,6 +7,7 @@ import AddCourse from "../components/Adminitems/AddCourse";
 import Add from "../components/Adminitems/Add";
 import LandingPage from "../Pages/LandingPage";
 import PageNotFound from "../Pages/PageNotFound";
+import NotAllowed from "../Pages/NotAllowed";
 import UserDashboard from "../Pages/UserDashboard";
 import UserLayout from "../components/UserComponents/UserLayout";
 import React from "react";
@@ -41,6 +42,10 @@ const AllRoute = () => {
       <Route
         path="/verify-certificate/:id"
         element={<VerifyCertificate />}
+      />
+      <Route
+        path="/not-allowed"
+        element={<NotAllowed />}
       />
       <Route
         path="/admin/groups"
@@ -205,7 +210,7 @@ const AllRoute = () => {
 
       <Route path="/" element={<LandingPage />} />
       <Route path="*" element={<PageNotFound />} />
-      <Route path="/login" element={<Login />} />
+      <Route path="/superadmin/login" element={<Login />} />
   
       <Route
         path="/Teachme"

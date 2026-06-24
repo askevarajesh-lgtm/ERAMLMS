@@ -18,6 +18,7 @@
 
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const Branch = require('../models/Branch');
 
 // ── Replay Attack Protection ──────────────────────────────────────────────────
 // In-memory Set of consumed token signatures. Prevents the same token being
@@ -78,16 +79,25 @@ exports.verifyToken = async (req, res) => {
     consumedTokens.add(token);
 
     // ── Step 4: Validate required payload fields ─────────────────────────────
-    const { hcmId, name, fullName, email, branchId, branchName, department, designation, status } = decoded;
+    const { hcmId, name, fullName, email, branchCode, companyCode, department, status } = decoded;
     
     const resolvedName = fullName || name;
     const resolvedEmail = email?.toLowerCase()?.trim();
+    const resolvedBranchCode = branchCode?.trim() || companyCode?.trim();
 
-    if (!resolvedEmail || !resolvedName) {
+    if (!hcmId || !resolvedEmail || !resolvedName || !resolvedBranchCode) {
       return res.status(400).json({ 
-        message: 'SSO token is missing required fields: `email` and `name` must be present.' 
+        message: 'Invalid SSO Token Payload. Missing required fields: hcmId, email, fullName, or companyCode/branchCode.' 
       });
     }
+
+    // ── Step 4.5: Ensure Branch exists in LMS ─────────────────────────────────
+    // We map branchCode to the Branch 'name' field in the LMS to preserve compatibility
+    await Branch.findOneAndUpdate(
+      { name: resolvedBranchCode },
+      { $set: { name: resolvedBranchCode } },
+      { upsert: true, new: true }
+    );
 
     // ── Step 5: Handle terminated/suspended/inactive employees ────────────────
     // If HCM explicitly marks this user as terminated/inactive, set them as 'inactive'
@@ -104,43 +114,42 @@ exports.verifyToken = async (req, res) => {
     }
 
     // ── Step 6: JIT Provisioning — Create or Update the user ─────────────────
-    // We look up by `hcmId` first (most reliable), then fall back to `email`.
-    // This handles the "re-hire with same email" edge case correctly IF the
-    // HCM team reactivates the original hcmId (which we ask them to confirm).
+    // We look up by `hcmId` first or `email`.
+    // This allows us to "link" the HCM account to an existing LMS account that has the same email.
     const syncFields = {
       fullName: resolvedName,
       email: resolvedEmail,
       // Only update these HCM-owned fields. LMS role is NOT overwritten here.
       ...(hcmId && { hcmId }),
-      ...(branchId && { companyId: branchId }),
-      ...(branchName && { companyName: branchName }),
+      companyId: resolvedBranchCode,        // The HCM branchCode is now the absolute truth for companyId and companyName
+      companyName: resolvedBranchCode,
       ...(department && { department }),
-      ...(designation && { designation }),
       lmsStatus: 'active',
       lastLoginAt: new Date()
     };
 
-    const filter = hcmId
-      ? { hcmId }
-      : { email: resolvedEmail };
+    const filterQuery = {
+      $or: [
+        { email: resolvedEmail },
+        ...(hcmId ? [{ hcmId }] : [])
+      ]
+    };
 
-    const user = await User.findOneAndUpdate(
-      filter,
-      {
-        $set: syncFields,
-        // `$setOnInsert` fields are ONLY applied when a NEW user is created.
-        // This is how we ensure LMS role is never overwritten for existing users.
-        $setOnInsert: {
-          role: 'employee',
-          isSuperAdminBypass: false
-        }
-      },
-      { 
-        upsert: true,   // Create if not found
-        new: true,      // Return the updated document
-        setDefaultsOnInsert: true 
-      }
-    );
+    let user = await User.findOne(filterQuery);
+
+    if (user) {
+      // Update the existing user with the fresh HCM data
+      Object.assign(user, syncFields);
+      await user.save();
+    } else {
+      // Create a brand new user
+      user = new User({
+        ...syncFields,
+        role: 'employee',
+        isSuperAdminBypass: false
+      });
+      await user.save();
+    }
 
     // ── Step 7: Auto-enroll any pending course invites for new users ──────────
     try {
@@ -201,13 +210,16 @@ exports.verifyToken = async (req, res) => {
         companyId: user.companyId,
         companyName: user.companyName,
         department: user.department,
-        designation: user.designation,
         hasCompletedLna: user.hasCompletedLna
       }
     });
 
   } catch (err) {
-    console.error('SSO controller critical error:', err);
-    return res.status(500).json({ message: 'Internal authentication server error' });
+    console.error('SSO Controller Error:', err);
+    return res.status(500).json({ 
+      message: 'Internal authentication server error',
+      error: err.message,
+      stack: err.stack
+    });
   }
 };

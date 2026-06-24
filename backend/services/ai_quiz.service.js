@@ -58,9 +58,11 @@ const transcribeVideo = async (filePath) => {
     const fileBlob = new Blob([fileBuffer]);
     formData.append('file', fileBlob, fileName);
 
-    console.log(`Sending upload payload to local FastAPI whisper service at http://127.0.0.1:8001/transcribe`);
+    const whisperPort = process.env.WHISPER_PORT || 8001;
+    const whisperUrl = `http://127.0.0.1:${whisperPort}/transcribe`;
+    console.log(`Sending upload payload to local FastAPI whisper service at ${whisperUrl}`);
 
-    const response = await fetch('http://127.0.0.1:8001/transcribe', {
+    const response = await fetch(whisperUrl, {
       method: 'POST',
       body: formData
     });

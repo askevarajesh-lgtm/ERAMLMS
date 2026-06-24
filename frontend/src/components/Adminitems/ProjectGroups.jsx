@@ -11,7 +11,6 @@ import {
   VStack,
   HStack,
   Select,
-  useToast,
   Badge,
   Table,
   Thead,
@@ -42,15 +41,11 @@ import {
   Stack,
   Spinner,
   Icon,
-  Stat,
-  StatLabel,
-  StatNumber,
   SimpleGrid,
-  Tooltip,
   useColorModeValue
 } from "@chakra-ui/react";
-import { RepeatIcon, AddIcon, DeleteIcon, CheckIcon } from "@chakra-ui/icons";
-import { FaGraduationCap, FaAward, FaBook, FaUsers, FaArrowRight, FaClock } from "react-icons/fa";
+import { RepeatIcon, AddIcon, DeleteIcon } from "@chakra-ui/icons";
+import { FaBook, FaClock, FaUsers } from "react-icons/fa";
 
 import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
@@ -59,7 +54,7 @@ const ProjectGroups = () => {
   const [groups, setGroups] = useState([]);
   const [courses, setCourses] = useState([]);
   const [bundles, setBundles] = useState([]);
-  const [users, setUsers] = useState([]);
+
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
@@ -87,6 +82,7 @@ const ProjectGroups = () => {
 
   useEffect(() => {
     fetchInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const fetchInitialData = async () => {
@@ -107,10 +103,6 @@ const ProjectGroups = () => {
       setBundles(Array.isArray(bundlesRes.data) ? bundlesRes.data : (bundlesRes.data?.bundles || []));
       // Filter to only display employees/students/users
       const allFetchedUsers = usersRes.data.users || usersRes.data || [];
-      const eligibleUsers = allFetchedUsers.filter(u => 
-        u.role === "employee" || u.role === "student" || u.role === "user" || u.role === "candidate"
-      );
-      setUsers(eligibleUsers);
       setAllUsers(allFetchedUsers);
       
       // If groups are present, set active progress view to first group
@@ -260,8 +252,7 @@ const ProjectGroups = () => {
   );
 
   const mentorsList = allUsers.filter(u => 
-    (u.role === "instructor" || u.role === "teacher" || u.role === "admin" || u.role === "super_admin") &&
-    (u.fullName?.toLowerCase().includes(searchUser.toLowerCase()) || u.email?.toLowerCase().includes(searchUser.toLowerCase()))
+    (u.role === "instructor" || u.role === "teacher" || u.role === "admin" || u.role === "super_admin")
   );
 
   // Compute metrics for active progress group

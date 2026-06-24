@@ -92,7 +92,7 @@ exports.getAllUsers = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
     
-    let query = {};
+    let query = { lmsStatus: { $ne: 'inactive' } };
     if (userRole === 'admin') {
       query.companyId = req.user.companyId; // Admins only see their own branch
     } else if (userRole === 'super_admin') {
@@ -681,10 +681,8 @@ exports.deleteUser = async (req, res) => {
     // The frontend can still fetch them to see if they are active or inactive.
 
     await User.findByIdAndUpdate(userIdToDelete, { 
-      lmsStatus: 'inactive',
-      // Also clear their HCM sync key so a re-hire with the same email
-      // gets a fresh account rather than reactivating this frozen one.
-      hcmId: null
+      $set: { lmsStatus: 'inactive' },
+      $unset: { hcmId: 1 }
     });
 
     res.status(200).json({ 

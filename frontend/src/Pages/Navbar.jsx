@@ -126,21 +126,7 @@ const Navbar = () => {
                   <MenuItem onClick={handleLogout} color="red.500">Logout</MenuItem>
                 </MenuList>
               </Menu>
-            ) : (
-              <Button
-                onClick={() => navigate("/login")}
-                bg="gray.100"
-                color="black"
-                fontSize="sm"
-                fontWeight="600"
-                px={6}
-                py={4}
-                borderRadius="full"
-                _hover={{ bg: "gray.200" }}
-              >
-                Sign in
-              </Button>
-            )}
+            ) : null}
           </Flex>
         )}
       </Flex>

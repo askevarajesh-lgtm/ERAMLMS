@@ -48,6 +48,7 @@ const AddCourse = () => {
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customCategory, setCustomCategory] = useState("");
   const [teachers, setTeachers] = useState([]);
+  const [uploadType, setUploadType] = useState("link"); // 'link' or 'file'
 
   useEffect(() => {
     fetchCategories();
@@ -97,6 +98,21 @@ const AddCourse = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setDetail((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        toast({ title: "File too large. Max 2MB allowed.", status: "warning" });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setDetail((prev) => ({ ...prev, img: reader.result }));
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSubmit = async () => {
@@ -225,15 +241,33 @@ const AddCourse = () => {
               </CheckboxGroup>
             </FormControl>
           )}
-          <FormControl mt={4} isRequired>
-            <FormLabel>Thumbnail Link</FormLabel>
-            <Input
-              type="text"
-              placeholder="Enter Course thumbnail Link"
-              name="img"
-              value={detail?.img}
-              onChange={handleChange}
-            />
+          <FormControl mt={4}>
+            <FormLabel>Course Thumbnail (Optional)</FormLabel>
+            <Flex gap={4} mb={2}>
+              <Button size="sm" variant={uploadType === "link" ? "solid" : "outline"} colorScheme="purple" onClick={() => setUploadType("link")}>Paste Link</Button>
+              <Button size="sm" variant={uploadType === "file" ? "solid" : "outline"} colorScheme="purple" onClick={() => setUploadType("file")}>Upload File</Button>
+            </Flex>
+            {uploadType === "link" ? (
+              <Input
+                type="text"
+                placeholder="Enter Course thumbnail Link (e.g. https://...)"
+                name="img"
+                value={detail?.img}
+                onChange={handleChange}
+              />
+            ) : (
+              <Box border="1px dashed" borderColor="gray.300" p={4} borderRadius="md" textAlign="center">
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  p={1}
+                />
+                {detail.img && detail.img.startsWith("data:image") && (
+                  <Text mt={2} fontSize="xs" color="green.500">Image selected and ready.</Text>
+                )}
+              </Box>
+            )}
           </FormControl>
           <Button
             mt={8}

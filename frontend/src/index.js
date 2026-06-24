@@ -14,28 +14,13 @@ import { ModalToastProvider } from './context/GlobalModalToast';
 
 import theme from './theme';
 
-// --- Secure SSO Tab-Close Session Storage Isolation Guard ---
-// Only enforce SSO session isolation for regular employees (SSO users).
-// Super admins and admins use password-based login — their sessions must
-// persist across browser restarts. Do NOT wipe their localStorage.
+// --- Secure Session Isolation Guard ---
+// Enforce session isolation for ALL users. If the browser is closed
+// and sessionStorage dies, force a complete logout to prevent stolen sessions.
 if (localStorage.getItem("user") && !sessionStorage.getItem("isSsoSession")) {
-  try {
-    const storedUser = JSON.parse(localStorage.getItem("user"));
-    const role = storedUser?.role;
-    const isBypassAccount = role === "super_admin" || role === "admin";
-    if (!isBypassAccount) {
-      // Regular employee with no active SSO session token — force re-login via HCM
-      localStorage.removeItem("user");
-      sessionStorage.clear();
-    } else {
-      // Admin/SuperAdmin: restore their session flag so the guard won't fire again this tab
-      sessionStorage.setItem("isSsoSession", "true");
-    }
-  } catch (e) {
-    // Malformed localStorage — wipe it to be safe
-    localStorage.removeItem("user");
-    sessionStorage.clear();
-  }
+  // No active session flag found — force logout
+  localStorage.removeItem("user");
+  sessionStorage.clear();
 }
 
 const root = ReactDOM.createRoot(document.getElementById('root'));

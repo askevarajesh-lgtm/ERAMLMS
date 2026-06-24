@@ -170,8 +170,11 @@ export const deleteProduct=(id)=>(dispatch)=>{
       headers:{
         Authorization:`Bearer ${token}`
       }
-    }).then((res)=>{console.log(res,"deleted");
-    dispatch(getProduct(4,3))}).catch(e=>dispatch({type:PRODUCT_FAILURE}))
+    }).then((res)=>{
+      console.log(res,"deleted");
+      // UI already optimistically updates, no need to force fetch page 4
+      dispatch({type:PRODUCT_REQUEST, payload: null}); // Just to stop loading state if needed
+    }).catch(e=>dispatch({type:PRODUCT_FAILURE}))
 }
 export const deleteUsers=(id, keepCourses = false)=>(dispatch)=>{
     const token = JSON.parse(localStorage.getItem('user'))?.token || "";

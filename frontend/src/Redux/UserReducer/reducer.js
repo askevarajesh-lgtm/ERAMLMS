@@ -107,7 +107,9 @@ const reducer = (state = init, action) => {
       return newState;
 
     case "USER_LOGOUT":
-      newState =  {
+      localStorage.removeItem("user");
+      sessionStorage.clear();
+      return {
         ...state,
         loading: false,
         isAuth: false,
@@ -125,8 +127,6 @@ const reducer = (state = init, action) => {
         companyName: "",
         hasCompletedLna: false
       };
-      writeLocalStorage("user", newState);
-      return newState;
 
     default:
       newState =  { ...state };

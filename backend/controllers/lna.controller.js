@@ -226,7 +226,7 @@ exports.getGlobalLnaTelemetry = async (req, res) => {
   try {
     // Admin check is done in middleware
     const query = {};
-    if (req.user.role === 'admin' && req.user.companyId) {
+    if ((req.user.role === 'admin' || req.user.role === 'super_admin') && req.user.companyId) {
        query.companyId = req.user.companyId;
     }
 

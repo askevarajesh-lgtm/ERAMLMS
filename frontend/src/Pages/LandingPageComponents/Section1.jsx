@@ -69,7 +69,7 @@ const Section1 = () => {
             color="white"
             _hover={{ bg: "gray.800", transform: "translateY(-2px)" }}
             transition="all 0.3s"
-            onClick={() => navigate("/login")}
+            onClick={() => window.alert("Please access the LMS directly from your HCM Dashboard.")}
           >
             Get Started For Free
           </Button>

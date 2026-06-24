@@ -6,11 +6,10 @@ const Card = ({ course, title, category, description, _id, img, thumbnail }) => 
   const displayImg = thumbnail || img;
   
   const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorderColor = useColorModeValue("gray.200", "gray.700");
+
   const cardHeadingColor = useColorModeValue("gray.800", "white");
   const cardTextColor = useColorModeValue("gray.600", "gray.400");
-  const cardBorderTop = useColorModeValue("1px solid", "1px solid");
-  const exploreColor = useColorModeValue("blue.600", "blue.400");
+
 
   // Custom gradient styles representing modern enterprise visual badges
   const fallbackGradients = [
@@ -90,11 +89,24 @@ const Card = ({ course, title, category, description, _id, img, thumbnail }) => 
               w="full" 
               h="full" 
               background={selectedGradient} 
+              position="relative"
               align="center" 
               justify="center"
               p={6}
               textAlign="center"
             >
+              {/* Translucent Logo Background Overlay */}
+              <Box 
+                position="absolute" 
+                top={0} left={0} right={0} bottom={0} 
+                bgImage="url('/logo-2.png')" 
+                bgSize="50%" 
+                bgRepeat="no-repeat" 
+                bgPos="center" 
+                opacity={0.15} 
+                zIndex={0}
+                style={{ mixBlendMode: 'overlay' }}
+              />
               <Text 
                 fontFamily="Outfit" 
                 fontSize="md" 
@@ -103,6 +115,8 @@ const Card = ({ course, title, category, description, _id, img, thumbnail }) => 
                 letterSpacing="-0.5px"
                 lineHeight="1.2"
                 textShadow="0 4px 10px rgba(0,0,0,0.15)"
+                position="relative"
+                zIndex={1}
               >
                 {title}
               </Text>

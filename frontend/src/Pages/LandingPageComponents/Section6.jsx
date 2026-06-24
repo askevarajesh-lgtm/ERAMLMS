@@ -130,7 +130,7 @@ const Section6 = () => {
             borderRadius="full"
             fontWeight="700"
             fontSize="sm"
-            onClick={() => navigate("/login")}
+            onClick={() => window.alert("Please access the LMS directly from your HCM Dashboard.")}
             _hover={{ transform: "translateY(-2px)", boxShadow: "0 10px 25px rgba(37,99,235,0.25)" }}
           >
             Access Roster Catalog

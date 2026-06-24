@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const exceljs = require('exceljs');
 const aiService = require('../services/ai_quiz.service');
+const cloudinary = require('cloudinary').v2;
 
 // Helper to convert YouTube URL to embed URL
 const getYoutubeEmbedUrl = (url) => {
@@ -17,12 +18,27 @@ const getYoutubeEmbedUrl = (url) => {
 exports.createCourse = async (req, res) => {
   try {
     const { role } = req.user;
-    if (role !== 'admin' && role !== 'teacher' && role !== 'instructor') {
+    if (role !== 'admin' && role !== 'super_admin' && role !== 'teacher' && role !== 'instructor') {
       return res.status(403).json({ message: 'Access denied' });
     }
     
     const { title, description, category, img } = req.body;
     
+    // Process Thumbnail Image
+    let finalThumbnail = '';
+    if (img && typeof img === 'string') {
+      const trimmedImg = img.trim();
+      if (trimmedImg.startsWith('data:image')) {
+        // Upload base64 to Cloudinary
+        const uploadRes = await cloudinary.uploader.upload(trimmedImg, {
+          folder: 'skillup_course_thumbnails',
+        });
+        finalThumbnail = uploadRes.secure_url;
+      } else {
+        finalThumbnail = trimmedImg; // It's already a URL
+      }
+    }
+
     // Check if course title already exists
     const existingCourse = await Course.findOne({ title: { $regex: new RegExp(`^${title.trim()}$`, 'i') } });
     if (existingCourse) {
@@ -33,7 +49,7 @@ exports.createCourse = async (req, res) => {
       title: title.trim(),
       description,
       category,
-      thumbnail: img || 'https://via.placeholder.com/300',
+      thumbnail: finalThumbnail,
       teacher: req.body.teacher || req.user.fullName,
       teacherId: req.body.teacherId || req.user.userId,
       createdBy: req.user.userId,
@@ -65,7 +81,7 @@ exports.getAllCourses = async (req, res) => {
     if (category) query.category = category;
 
     // Filter out disabled courses for normal employees
-    if (!user || (user.role !== 'admin' && user.role !== 'teacher')) {
+    if (!user || (user.role !== 'admin' && user.role !== 'super_admin' && user.role !== 'teacher' && user.role !== 'instructor')) {
       query.isDisabled = { $ne: true };
     }
 
@@ -168,7 +184,7 @@ exports.getCourseById = async (req, res) => {
     }
 
     let courseObj = course.toObject();
-    if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'teacher')) {
+    if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'super_admin' && req.user.role !== 'teacher' && req.user.role !== 'instructor')) {
       courseObj.sections = courseObj.sections.filter(s => !s.isDisabled);
     }
 
@@ -190,7 +206,7 @@ exports.updateCourse = async (req, res) => {
     
     if (!course) return res.status(404).json({ message: 'Course not found' });
     
-    if (role !== 'admin' && course.createdBy.toString() !== userId) {
+    if (role !== 'admin' && role !== 'super_admin' && course.createdBy.toString() !== userId) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -207,6 +223,23 @@ exports.updateCourse = async (req, res) => {
     // strip price from update body
     if ('price' in req.body) {
       delete req.body.price;
+    }
+
+    // Handle thumbnail update if it's a new base64 string
+    if (req.body.img && typeof req.body.img === 'string') {
+      const trimmedImg = req.body.img.trim();
+      if (trimmedImg.startsWith('data:image')) {
+        const uploadRes = await cloudinary.uploader.upload(trimmedImg, {
+          folder: 'skillup_course_thumbnails',
+        });
+        req.body.thumbnail = uploadRes.secure_url;
+      } else {
+        req.body.thumbnail = trimmedImg;
+      }
+      delete req.body.img;
+    } else if (req.body.img === "") {
+      req.body.thumbnail = "";
+      delete req.body.img;
     }
 
     // Format sections
@@ -265,7 +298,7 @@ exports.deleteCourse = async (req, res) => {
     
     if (!course) return res.status(404).json({ message: 'Course not found' });
     
-    if (role !== 'admin' && course.createdBy.toString() !== userId) {
+    if (role !== 'admin' && role !== 'super_admin' && course.createdBy.toString() !== userId) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -279,8 +312,8 @@ exports.deleteCourse = async (req, res) => {
       { $pull: { courses: req.params.id } }
     );
     await ProjectGroup.updateMany(
-      { assignedCourses: req.params.id },
-      { $pull: { assignedCourses: req.params.id } }
+      { "assignedCourses.courseId": req.params.id },
+      { $pull: { assignedCourses: { courseId: req.params.id } } }
     );
 
     await Enrollment.deleteMany({ courseId: req.params.id });
@@ -298,7 +331,7 @@ exports.toggleCourseStatus = async (req, res) => {
     
     if (!course) return res.status(404).json({ message: 'Course not found' });
     
-    if (role !== 'admin' && course.createdBy.toString() !== userId) {
+    if (role !== 'admin' && role !== 'super_admin' && course.createdBy.toString() !== userId) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -453,7 +486,7 @@ exports.toggleSectionStatus = async (req, res) => {
     const course = await Course.findById(id);
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
-    if (role !== 'admin' && course.createdBy.toString() !== userId) {
+    if (role !== 'admin' && role !== 'super_admin' && course.createdBy.toString() !== userId) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
