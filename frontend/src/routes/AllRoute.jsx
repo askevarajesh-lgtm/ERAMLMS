@@ -28,12 +28,16 @@ import TeacherCourses from "../components/TeacherComponents/TeacherCourses";
 import AddTeacherCourse from "../components/TeacherComponents/AddCourse";
 import ManagerDashboard from "../components/ManagerDashboard";
 import ProjectGroups from "../components/Adminitems/ProjectGroups";
+import CertificatePage from "../Pages/CertificatePage";
 import SsoCallback from "../Pages/SsoCallback";
 import CategoryManager from "../components/Adminitems/CategoryManager";
 import VerifyCertificate from "../Pages/VerifyCertificate";
+import UploadLnaQuiz from "../components/AdminComponents/UploadLnaQuiz";
+import LnaQuizzes from "../Pages/LnaQuizzes";
+import TakeLnaQuiz from "../Pages/TakeLnaQuiz";
 
 const AllRoute = () => {
-  return (
+    return (
     <Routes>
       <Route
         path="/sso"
@@ -84,6 +88,16 @@ const AllRoute = () => {
           <PrivateRoutes>
             <AdminRoute>
               <UserLayout><CategoryManager /></UserLayout>
+            </AdminRoute>
+          </PrivateRoutes>
+        }
+      />
+      <Route
+        path="/admin/upload-lna-quiz"
+        element={
+          <PrivateRoutes>
+            <AdminRoute>
+              <UserLayout><UploadLnaQuiz /></UserLayout>
             </AdminRoute>
           </PrivateRoutes>
         }
@@ -144,6 +158,26 @@ const AllRoute = () => {
         }
       />
       <Route
+        path="/lna-quizzes"
+        element={
+          <PrivateRoutes>
+            <UserLayout>
+              <LnaQuizzes />
+            </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+      <Route
+        path="/lna-quiz/:id"
+        element={
+          <PrivateRoutes>
+            <UserLayout>
+              <TakeLnaQuiz />
+            </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+      <Route
         path="/admin/teacher-insights"
         element={
           <PrivateRoutes>
@@ -196,15 +230,27 @@ const AllRoute = () => {
       />
 
       <Route
-        path="/Teacher/edit/:id"
+        path="/admin/certificates"
         element={
           <PrivateRoutes>
-          <TeacherRoute>
-          <UserLayout><TeacherEditPage /></UserLayout>
-          </TeacherRoute>
+            <AdminRoute>
+              <UserLayout>
+                <CertificatePage />
+              </UserLayout>
+            </AdminRoute>
           </PrivateRoutes>
         }
       />
+       <Route
+              path="/Teacher/edit/:id"
+              element={
+                <PrivateRoutes>
+                <TeacherRoute>
+                <UserLayout><TeacherEditPage /></UserLayout>
+                </TeacherRoute>
+                </PrivateRoutes>
+              }
+            />
 
 
 

@@ -25,7 +25,12 @@ const Setting = () => {
   const store = useSelector((store) => store.AdminReducer.data);
   const userStore = useSelector((store) => store.UserReducer);
   const name = capitalizeFirstLetter(userStore.name);
-  const password = "Hello_Password";
+  const [passwordState, setPasswordState] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: ""
+  });
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const [aiLimits, setAiLimits] = useState({ admin: 100, instructor: 20, employee: 5 });
   const [loadingLimits, setLoadingLimits] = useState(true);
@@ -84,6 +89,32 @@ const Setting = () => {
       });
     } finally {
       setSavingLimits(false);
+    }
+  };
+
+  const handlePasswordChange = async () => {
+    const { currentPassword, newPassword, confirmPassword } = passwordState;
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return toast({ title: "Please fill all fields", status: "warning", duration: 3000, position: "top-right" });
+    }
+    if (newPassword !== confirmPassword) {
+      return toast({ title: "New passwords do not match", status: "error", duration: 3000, position: "top-right" });
+    }
+    setIsChangingPassword(true);
+    try {
+      const token = JSON.parse(localStorage.getItem('user'))?.token || "";
+      await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/change-password`, {
+        currentPassword,
+        newPassword
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast({ title: "Password successfully updated!", status: "success", duration: 3000, position: "top-right" });
+      setPasswordState({ currentPassword: "", newPassword: "", confirmPassword: "" });
+    } catch (err) {
+      toast({ title: err.response?.data?.message || "Failed to update password", status: "error", duration: 4000, position: "top-right" });
+    } finally {
+      setIsChangingPassword(false);
     }
   };
   const boxBg = useColorModeValue("white", "gray.800");
@@ -148,12 +179,26 @@ const Setting = () => {
               <Input
                 placeholder="Enter Current Password"
                 type="password"
-                defaultValue={password}
+                value={passwordState.currentPassword}
+                onChange={(e) => setPasswordState(prev => ({ ...prev, currentPassword: e.target.value }))}
+                bg={inputBg}
               />
               <FormLabel mt={4}>New Password</FormLabel>
-              <Input placeholder="Enter New Password" />
+              <Input 
+                placeholder="Enter New Password" 
+                type="password"
+                value={passwordState.newPassword}
+                onChange={(e) => setPasswordState(prev => ({ ...prev, newPassword: e.target.value }))}
+                bg={inputBg}
+              />
               <FormLabel mt={4}>Confirm Password</FormLabel>
-              <Input placeholder="Enter Confirm Password" />
+              <Input 
+                placeholder="Enter Confirm Password" 
+                type="password"
+                value={passwordState.confirmPassword}
+                onChange={(e) => setPasswordState(prev => ({ ...prev, confirmPassword: e.target.value }))}
+                bg={inputBg}
+              />
               <Button 
                 mt={5} 
                 colorScheme="purple"
@@ -161,8 +206,10 @@ const Setting = () => {
                 bgGradient="linear(to-r, purple.500, blue.500)"
                 color="white"
                 _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                onClick={handlePasswordChange}
+                isLoading={isChangingPassword}
               >
-                Save
+                Update Password
               </Button>
             </Box>
           </Flex>

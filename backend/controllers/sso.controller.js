@@ -143,10 +143,13 @@ exports.verifyToken = async (req, res) => {
       await user.save();
     } else {
       // Create a brand new user
+      const bcrypt = require('bcryptjs');
+      const defaultPassword = await bcrypt.hash('123456', 10);
       user = new User({
         ...syncFields,
         role: 'employee',
-        isSuperAdminBypass: false
+        isSuperAdminBypass: false,
+        password: defaultPassword
       });
       await user.save();
     }

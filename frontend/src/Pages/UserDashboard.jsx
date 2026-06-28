@@ -42,11 +42,12 @@ const UserDashboard = () => {
   const { colorMode } = useColorMode();
   const isDark = colorMode === "dark";
 
-  const textDark = useColorModeValue("#0a2628", "#ccd6f6");
-  const textMuted = useColorModeValue("#7a9c9f", "#8892b0");
-  const cardBg = useColorModeValue("white", "#112240");
+  const textDark = useColorModeValue("#0a2628", "var(--text-main, #EDE9FF)");
+  const textMuted = useColorModeValue("#7a9c9f", "var(--text-muted, #9B98BC)");
+  const cardBg = useColorModeValue("white", "var(--bg-surface, #161428)");
+  const borderColor = useColorModeValue("#eef2f0", "var(--border-soft, rgba(255, 255, 255, 0.08))");
   const iconBg = useColorModeValue("rgba(0,0,0,0.05)", "rgba(255,255,255,0.05)");
-  const btnColor = useColorModeValue("white", "#0a192f");
+  const btnColor = useColorModeValue("white", "var(--bg-page, #0D0B1A)");
 
   const PALETTE = [
     { bg: useColorModeValue("#c3f0c8", "#2a3d1b"), text: useColorModeValue("#0a2628", "#c3f0c8") }, // Mint
@@ -477,7 +478,7 @@ const UserDashboard = () => {
           <CheckboxGroup colorScheme="teal" onChange={setLnaStruggles} value={lnaStruggles}>
             <VStack align="stretch" spacing={3} mb={6}>
               {["Conversational & Soft Skills", "Technical Implementation", "Leadership & Management", "Compliance & Ethics"].map((label, idx) => (
-                <Box key={idx} bg={isDark ? "#233554" : "#f4fbf9"} p={4} borderRadius="2xl">
+                <Box key={idx} bg={isDark ? "var(--bg-raised, #1E1B35)" : "#f4fbf9"} p={4} borderRadius="2xl">
                   <Checkbox value={label} fontWeight="700" color={textDark}>{label}</Checkbox>
                 </Box>
               ))}

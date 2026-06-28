@@ -160,6 +160,22 @@ const DashBoard = () => {
                   />
                 </Box>
                 <Button 
+                  as={require('react-router-dom').Link}
+                  to="/admin/upload-lna-quiz"
+                  bg="#D08F6B"
+                  color="white"
+                  borderRadius="full"
+                  fontSize="xs"
+                  fontWeight="800"
+                  h="46px"
+                  px={6}
+                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
+                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}
+                  transition="all 0.2s"
+                >
+                  Upload LNA Quiz
+                </Button>
+                <Button 
                   bg="whiteAlpha.200"
                   color="white"
                   borderRadius="full"

@@ -5,7 +5,8 @@ import "./adminRoute.css";
 
 export const TeacherRoute = ({ children }) => {
   const userStore = useSelector((store) => store.UserReducer);
-  if (userStore?.role==='teacher' || userStore?.role==='instructor') {
+  const allowedRoles = ['teacher', 'instructor', 'admin', 'super_admin'];
+  if (allowedRoles.includes(userStore?.role)) {
     return (
       <>
         <Box>

@@ -1,0 +1,266 @@
+const StandaloneQuiz = require('../models/StandaloneQuiz');
+const StandaloneQuizResult = require('../models/StandaloneQuizResult');
+const LnaLog = require('../models/LnaLog');
+const User = require('../models/User');
+
+exports.uploadQuiz = async (req, res) => {
+  try {
+    const { title, department, questions } = req.body;
+    const companyId = req.user.companyId;
+
+    if (!title || !department || !questions || !Array.isArray(questions)) {
+      return res.status(400).json({ message: 'Missing required fields or questions is not an array' });
+    }
+
+    // Basic validation on questions
+    const formattedQuestions = questions.map(q => {
+      // In case Excel has slightly different formatting, try to map it
+      let correctAns = String(q['Correct Answer'] || q.correctAnswer || '').trim();
+      
+      // If the user typed the literal answer text, or just "A" / "B", convert it to the enum format "Option A"
+      if (correctAns && !['Option A', 'Option B', 'Option C', 'Option D'].includes(correctAns)) {
+        const upperAns = correctAns.toUpperCase();
+        
+        // Check for literal "A", "B", "C", "D"
+        if (upperAns === 'A') correctAns = 'Option A';
+        else if (upperAns === 'B') correctAns = 'Option B';
+        else if (upperAns === 'C') correctAns = 'Option C';
+        else if (upperAns === 'D') correctAns = 'Option D';
+        
+        // Check for exact matching text of the option
+        else if (correctAns === String(q['Option A'] || q.options?.A || '').trim()) correctAns = 'Option A';
+        else if (correctAns === String(q['Option B'] || q.options?.B || '').trim()) correctAns = 'Option B';
+        else if (correctAns === String(q['Option C'] || q.options?.C || '').trim()) correctAns = 'Option C';
+        else if (correctAns === String(q['Option D'] || q.options?.D || '').trim()) correctAns = 'Option D';
+      }
+
+      return {
+        department: q.Department || q.department,
+        topic: q.Topic || q.topic,
+        questionText: q.Question || q.questionText,
+        options: {
+          A: q['Option A'] || q.options?.A,
+          B: q['Option B'] || q.options?.B,
+          C: q['Option C'] || q.options?.C,
+          D: q['Option D'] || q.options?.D
+        },
+        correctAnswer: correctAns,
+        explanation: q.Explanation || q.explanation
+      };
+    });
+
+    const newQuiz = new StandaloneQuiz({
+      title,
+      department,
+      companyId,
+      questions: formattedQuestions,
+      createdBy: req.user.userId || req.user._id
+    });
+
+    await newQuiz.save();
+    res.status(201).json({ message: 'Quiz uploaded successfully', quiz: newQuiz });
+  } catch (error) {
+    console.error('Error uploading quiz:', error);
+    res.status(500).json({ message: error.message, error: error });
+  }
+};
+
+exports.getAvailableQuizzes = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId || req.user._id);
+    if (!user) return res.status(404).json({ message: 'User not found' });
+
+    const query = { ...req.companyFilter }; // Use companyIsolation middleware filter
+    
+    // For employees, also filter by department
+    if (user.role === 'employee') {
+      const userDept = user.department || 'General';
+      if (userDept !== 'General') {
+        query.$or = [{ department: userDept }, { department: 'All' }, { department: 'General' }];
+      }
+    }
+
+    const quizzes = await StandaloneQuiz.find(query).sort({ createdAt: -1 });
+    
+    // Check which ones the user has completed
+    const results = await StandaloneQuizResult.find({ userId: user._id });
+    const completedQuizIds = results.map(r => r.quizId.toString());
+
+    const quizzesWithStatus = quizzes.map(q => ({
+      ...q.toObject(),
+      isCompleted: completedQuizIds.includes(q._id.toString()),
+      // Don't send correct answers in the list! Only title and meta info
+      questionsCount: q.questions.length
+    }));
+
+    // Remove the actual questions from the list view to save bandwidth and prevent cheating
+    quizzesWithStatus.forEach(q => delete q.questions);
+
+    res.json(quizzesWithStatus);
+  } catch (error) {
+    console.error('Error getting quizzes:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.getQuizById = async (req, res) => {
+  try {
+    const quiz = await StandaloneQuiz.findById(req.params.id);
+    if (!quiz) return res.status(404).json({ message: 'Quiz not found' });
+
+    // Ensure they don't cheat by stripping correct answers!
+    const sanitizedQuiz = quiz.toObject();
+    sanitizedQuiz.questions.forEach(q => {
+      delete q.correctAnswer;
+      delete q.explanation;
+    });
+
+    res.json(sanitizedQuiz);
+  } catch (error) {
+    console.error('Error getting quiz:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.submitQuizResult = async (req, res) => {
+  try {
+    const { quizId, answers } = req.body;
+    const userId = req.user.userId || req.user._id;
+
+    const quiz = await StandaloneQuiz.findById(quizId);
+    if (!quiz) return res.status(404).json({ message: 'Quiz not found' });
+
+    let score = 0;
+    const processedAnswers = [];
+    const lnaLogs = [];
+
+    // Calculate score
+    quiz.questions.forEach(question => {
+      const userAnswer = answers.find(a => a.questionId === question._id.toString());
+      const isCorrect = userAnswer && userAnswer.selectedOption === question.correctAnswer;
+      
+      if (isCorrect) score++;
+
+      processedAnswers.push({
+        questionId: question._id,
+        selectedOption: userAnswer ? userAnswer.selectedOption : null,
+        isCorrect
+      });
+
+      // Generate LNA Log for this topic
+      // We log points for correct answers, and 0 for incorrect answers to map their knowledge.
+      lnaLogs.push({
+        userId,
+        companyId: req.user.companyId,
+        source: 'StandaloneQuiz',
+        topic: question.topic,
+        score: isCorrect ? 100 : 0
+      });
+    });
+
+    // Save result
+    const result = new StandaloneQuizResult({
+      userId,
+      quizId,
+      companyId: req.user.companyId,
+      score,
+      maxScore: quiz.questions.length,
+      answers: processedAnswers
+    });
+    await result.save();
+
+    // Insert all LNA logs
+    if (lnaLogs.length > 0) {
+      await LnaLog.insertMany(lnaLogs);
+    }
+
+    // Now update the User's lnaCategoryScores based on these new topics
+    const user = await User.findById(userId);
+    // Simple logic: we just update hasCompletedLna to true if they haven't done any LNA before.
+    user.hasCompletedLna = true;
+
+    // A more advanced LNA update would involve finding the category and adjusting the score.
+    // For now, we will add points directly to their profile to represent leaderboard progress.
+    user.points = (user.points || 0) + (score * 10);
+    await user.save();
+
+    res.json({ message: 'Quiz submitted successfully', score, result });
+  } catch (error) {
+    console.error('Error submitting quiz result:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.getLeaderboard = async (req, res) => {
+  try {
+    // Leaderboard across all standalone quizzes
+    const results = await StandaloneQuizResult.aggregate([
+      { $match: { companyId: req.user.companyId } },
+      { $group: {
+          _id: "$userId",
+          totalScore: { $sum: "$score" },
+          quizzesTaken: { $sum: 1 }
+      }},
+      { $sort: { totalScore: -1 } },
+      { $limit: 10 }
+    ]);
+
+    await User.populate(results, { path: '_id', select: 'fullName email department' });
+
+    const formattedLeaderboard = results.map(r => ({
+      userId: r._id._id,
+      name: r._id.fullName,
+      department: r._id.department,
+      totalScore: r.totalScore,
+      quizzesTaken: r.quizzesTaken
+    }));
+
+    res.json(formattedLeaderboard);
+  } catch (error) {
+    console.error('Error getting leaderboard:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.deleteQuiz = async (req, res) => {
+  try {
+    const { id } = req.params;
+    
+    // Check if the user is an admin or super_admin
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    // Apply company filter to prevent cross-company deletion
+    const query = { _id: id, ...req.companyFilter };
+    
+    const deletedQuiz = await StandaloneQuiz.findOneAndDelete(query);
+    
+    if (!deletedQuiz) {
+      return res.status(404).json({ message: 'Quiz not found or you do not have permission to delete it' });
+    }
+
+    // Optionally delete related results
+    const StandaloneQuizResult = require('../models/StandaloneQuizResult');
+    await StandaloneQuizResult.deleteMany({ quizId: id });
+
+    res.json({ message: 'Quiz deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting quiz:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.getAllQuizzesForAdmin = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    const query = { ...req.companyFilter };
+    const quizzes = await StandaloneQuiz.find(query).sort({ createdAt: -1 }).populate('createdBy', 'fullName email');
+    res.json(quizzes);
+  } catch (error) {
+    console.error('Error getting admin quizzes:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};

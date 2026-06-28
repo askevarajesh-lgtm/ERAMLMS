@@ -21,7 +21,7 @@ import { BiUserCircle } from "react-icons/bi";
 import { capitalizeFirstLetter } from "../Redux/UserReducer/action";
 import { 
   FaUserShield, FaHome, FaChartLine, FaChalkboardTeacher, 
-  FaBookOpen, FaUsers, FaUserFriends, FaTags, FaVideo, FaCog 
+  FaBookOpen, FaUsers, FaUserFriends, FaTags, FaVideo, FaCog, FaBrain 
 } from "react-icons/fa";
 import { IoIosArrowForward } from "react-icons/io";
 import axios from "axios";
@@ -195,7 +195,9 @@ export function NavBarDrawer({ isOpen, onClose }) {
                   <NavItem to="/admin/users" icon={FaUsers} label="Users" />
                   <NavItem to="/admin/groups" icon={FaUserFriends} label="Project Groups" color="purple.500" />
                   <NavItem to="/admin/categories" icon={FaTags} label="Categories" color="purple.500" />
+                  <NavItem to="/admin/upload-lna-quiz" icon={FaBrain} label="LNA Quiz Admin" color="purple.500" />
                   <NavItem to="/admin/videos" icon={FaVideo} label="All Videos" />
+                  <NavItem to="/teacher-dashboard" icon={FaVideo} label="Live Sessions" color="blue.500" />
                   <NavItem to="/admin/setting" icon={FaCog} label="Settings" />
                 </>
               )}
@@ -215,6 +217,7 @@ export function NavBarDrawer({ isOpen, onClose }) {
                 <>
                   <NavItem to="/profile" icon={BiUserCircle} label="Your Account" />
                   <NavItem to="/home" icon={FaHome} label="Dashboard" />
+                  <NavItem to="/lna-quizzes" icon={FaBrain} label="LNA Quizzes" color="purple.500" />
                 </>
               )}
             </Box>

@@ -12,7 +12,7 @@ const lnaLogSchema = new mongoose.Schema({
   },
   source: {
     type: String,
-    enum: ['OnboardingSurvey', 'QuizFailure', 'AITutor', 'MonthlySurvey', 'PostCourseSurvey', 'EmpiricalTime'],
+    enum: ['OnboardingSurvey', 'QuizFailure', 'AITutor', 'MonthlySurvey', 'PostCourseSurvey', 'EmpiricalTime', 'StandaloneQuiz'],
     required: true
   },
   topic: {

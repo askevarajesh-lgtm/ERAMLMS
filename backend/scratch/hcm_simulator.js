@@ -1,13 +1,14 @@
-require('dotenv').config({ path: '../.env' });
+const path = require('path');
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const jwt = require('jsonwebtoken');
 
 // 1. Define the dummy user data exactly as it would come from the HCM database
 const dummyHcmUser = {
-  hcmId: "EMP-JACOB-555", // The HCM assigns him a brand new unique ID
-  email: "jacob@com",
-  fullName: "jacob",
-  branchCode: "BR-001",
-  department: "Global",
+  hcmId: "EMP-HEBA-001",
+  email: "heba@eramgroup.com",
+  fullName: "HEBA ANDUL RAUF QURESHI",
+  branchCode: "BR-003",
+  department: "Marketing",
   status: "active"
 };
 

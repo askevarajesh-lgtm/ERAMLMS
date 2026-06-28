@@ -17,6 +17,7 @@ const projectGroupRoutes = require("./routes/projectgroup.routes");
 const departmentRoutes = require('./routes/department.routes');
 const nationalityRoutes = require('./routes/nationality.routes');
 const lnaRoutes = require('./routes/lna.route');
+const standaloneQuizRoutes = require('./routes/standaloneQuiz.routes');
 const categoryController = require("./controllers/category.controller");
 const syncService = require("./services/sync.service");
 const systemSettingRoutes = require("./routes/systemsetting.routes");
@@ -309,6 +310,7 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/nationalities', nationalityRoutes);
 app.use('/api/settings', systemSettingRoutes);
 app.use('/api/lna', lnaRoutes);
+app.use('/api/standalone-quiz', standaloneQuizRoutes);
 
 app.post("/api/admin/sync-hcm", async (req, res) => {
   const result = await syncService.syncWithHCM();

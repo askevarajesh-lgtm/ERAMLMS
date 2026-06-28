@@ -23,6 +23,7 @@ router.post('/sso/verify', authLimiter, ssoController.verifyToken); // Programma
 router.get('/sso', authLimiter, ssoController.verifyToken);         // Browser redirect from HCM: GET /api/auth/sso?token=<JWT>
 router.post('/forgot-password', authLimiter, authController.forgotPassword);
 router.post('/reset-password', authLimiter, authController.resetPassword);
+router.post('/change-password', auth, authLimiter, authController.changePassword);
 router.get('/userCourse/:userId', auth, authController.getUserCourses);
 router.get('/Teachme/:userId', auth, authController.teachMe);
 router.get('/teachers', authController.getTeachers);

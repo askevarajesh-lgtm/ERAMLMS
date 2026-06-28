@@ -684,7 +684,7 @@ const Courses = () => {
                                 )}
 
                                 {el?.targetSectors?.length > 0 && (
-                                  <Badge colorScheme="blue" variant="subtle" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
+                                  <Badge colorScheme="purple" variant="subtle" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
                                     👥 ASSIGNED: {el.targetSectors.join(', ')}
                                   </Badge>
                                 )}
@@ -694,7 +694,7 @@ const Courses = () => {
                           <Td>{convertDateFormat(el?.createdAt)}</Td>
                           <Td>{el?.category || "N/A"}</Td>
                           <Td maxW="200px" isTruncated>{el?.description}</Td>
-                          <Td>{el?.createdBy?.fullName || el?.teacher || "Admin"}</Td>
+                          <Td>{el?.teacher || el?.createdBy?.fullName || "Admin"}</Td>
                           <Td>
                             <VStack align="stretch" spacing={2}>
                               <HStack spacing={2}>
@@ -707,7 +707,7 @@ const Courses = () => {
                                   Delete
                                 </Button>
                                 <Link to={`/admin/edit/${el?._id}`}>
-                                  <Button size="sm" colorScheme="blue" variant="outline">
+                                  <Button size="sm" colorScheme="purple" variant="outline">
                                     Edit Course
                                   </Button>
                                 </Link>
@@ -737,7 +737,7 @@ const Courses = () => {
                                 </Button>
                                 <Button
                                   size="xs"
-                                  colorScheme="blue"
+                                  colorScheme="purple"
                                   onClick={() => handleOpenProgressReport(el._id, el.title)}
                                 >
                                   📊 Compliance
@@ -786,12 +786,12 @@ const Courses = () => {
                 <Text fontSize="xs" color={textColor} fontWeight="600">Combine multiple courses together as unified compliance-tracked bundles.</Text>
               </VStack>
               <Button 
-                bgGradient="linear(to-r, purple.500, blue.500)"
+                bgGradient="linear(to-r, purple.500, purple.600)"
                 color="white" 
                 borderRadius="xl" 
                 onClick={handleOpenCreateBundle}
-                _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-                _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                _hover={{ bgGradient: "linear(to-r, purple.600, purple.700)", transform: "translateY(-2px)" }}
+                _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
                 transition="all 0.2s"
               >
                 + Create Course Bundle
@@ -877,7 +877,7 @@ const Courses = () => {
                           </Button>
                           <Button 
                             size="sm" 
-                            bgGradient="linear(to-r, purple.500, blue.500)"
+                            bgGradient="linear(to-r, purple.500, purple.600)"
                             color="white" 
                             borderRadius="xl"
                             onClick={() => {
@@ -885,8 +885,8 @@ const Courses = () => {
                               setActiveBundleTitle(bundle.title);
                               onBundleInviteOpen();
                             }}
-                            _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-1px)" }}
-                            _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                            _hover={{ bgGradient: "linear(to-r, purple.600, purple.700)", transform: "translateY(-1px)" }}
+                            _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
                             transition="all 0.2s"
                           >
                             🚀 Invite Employee
@@ -991,14 +991,14 @@ const Courses = () => {
               Cancel
             </Button>
             <Button 
-              bgGradient="linear(to-r, purple.500, blue.500)"
+              bgGradient="linear(to-r, purple.500, purple.600)"
               color="white" 
               borderRadius="xl" 
               onClick={handleAssignSubmit}
               isLoading={isAssigning}
               loadingText="Assigning..."
-              _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-              _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+              _hover={{ bgGradient: "linear(to-r, purple.600, purple.700)", transform: "translateY(-2px)" }}
+              _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
               transition="all 0.2s"
             >
               Confirm Assignment
@@ -1246,14 +1246,14 @@ const Courses = () => {
               Cancel
             </Button>
             <Button 
-              bgGradient="linear(to-r, purple.500, blue.500)"
+              bgGradient="linear(to-r, purple.500, purple.600)"
               color="white" 
               borderRadius="xl" 
               onClick={handleCreateBundleSubmit}
               isLoading={isBundleCreating}
               loadingText={isBundleEditMode ? "Saving..." : "Creating..."}
-              _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-              _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+              _hover={{ bgGradient: "linear(to-r, purple.600, purple.700)", transform: "translateY(-2px)" }}
+              _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
               transition="all 0.2s"
             >
               {isBundleEditMode ? "Save Changes" : "Create Bundle"}
@@ -1308,14 +1308,14 @@ const Courses = () => {
               Cancel
             </Button>
             <Button 
-              bgGradient="linear(to-r, purple.500, blue.500)"
+              bgGradient="linear(to-r, purple.500, purple.600)"
               color="white" 
               borderRadius="xl" 
               onClick={handleBundleInviteSubmit}
               isLoading={isInviteSubmitting}
               loadingText="Sending Invite..."
-              _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-              _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+              _hover={{ bgGradient: "linear(to-r, purple.600, purple.700)", transform: "translateY(-2px)" }}
+              _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
               transition="all 0.2s"
             >
               Verify & Send Invite

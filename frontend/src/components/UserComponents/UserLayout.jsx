@@ -36,11 +36,11 @@ const UserLayout = ({ children }) => {
   const [isAiLoading, setIsAiLoading] = useState(false);
 
   // Theme Colors
-  const bgMain = isDark ? "#0a192f" : "#ffffff";
-  const sidebarBg = isDark ? "#112240" : "white";
-  const sidebarBorder = isDark ? "#233554" : "#eef2f0";
-  const textDark = isDark ? "#ccd6f6" : "#0a2628";
-  const textMuted = isDark ? "#8892b0" : "#7a9c9f";
+  const bgMain = isDark ? "var(--bg-page, #0D0B1A)" : "#ffffff";
+  const sidebarBg = isDark ? "var(--bg-surface, #161428)" : "white";
+  const sidebarBorder = isDark ? "var(--border-soft, rgba(255, 255, 255, 0.08))" : "#eef2f0";
+  const textDark = isDark ? "var(--text-main, #EDE9FF)" : "#0a2628";
+  const textMuted = isDark ? "var(--text-muted, #9B98BC)" : "#7a9c9f";
 
   const drawerBg = isDark ? "gray.900" : "white";
   const drawerBodyBg = isDark ? "gray.800" : "gray.50";
@@ -88,9 +88,9 @@ const UserLayout = ({ children }) => {
 
   const SidebarItem = ({ icon, label, path, targetId, onClick, exact = false }) => {
     const active = location.pathname === path && (path !== "/home" || label === "Dashboard" || label === "User Dashboard");
-    const activeBg = isDark ? "#ccd6f6" : textDark;
-    const activeColor = isDark ? "#0a192f" : "white";
-    const hoverBg = isDark ? "#233554" : "gray.50";
+    const activeBg = isDark ? "var(--primary, #9D94F8)" : textDark;
+    const activeColor = isDark ? "white" : "white";
+    const hoverBg = isDark ? "var(--bg-raised, #1E1B35)" : "gray.50";
 
     const handleClick = () => {
       if (onClick) {
@@ -131,7 +131,20 @@ const UserLayout = ({ children }) => {
   return (
     <Flex h="100vh" bg={bgMain} overflow="hidden" fontFamily="Outfit, Poppins, sans-serif">
       {/* ── SIDEBAR ── */}
-      <Box w="250px" bg={sidebarBg} borderRight="1px solid" borderColor={sidebarBorder} p={6} display={{ base: "none", lg: "block" }}>
+      <Box 
+        w="250px" 
+        bg={sidebarBg} 
+        borderRight="1px solid" 
+        borderColor={sidebarBorder} 
+        p={6} 
+        display={{ base: "none", lg: "block" }}
+        overflowY="auto"
+        css={{
+          "&::-webkit-scrollbar": { display: "none" },
+          msOverflowStyle: "none",
+          scrollbarWidth: "none"
+        }}
+      >
         <Flex align="center" mb={10} onClick={() => navigate("/home")} cursor="pointer">
           <img src="/Workforce.svg" alt="Workforce Logo" style={{ height: "100px", marginRight: "12px", filter: colorMode === 'dark' ? 'brightness(0) invert(1)' : 'none' }} />
           <Heading size="md" color={textDark} fontWeight="900" letterSpacing="-0.5px">SkillUp</Heading>
@@ -143,6 +156,7 @@ const UserLayout = ({ children }) => {
             <SidebarItem icon={FaThLarge} label="Employee Dashboard" path="/home" targetId="dashboard-top" />
             <SidebarItem icon={FaBookOpen} label="My Courses" path="/home" targetId="my-courses" />
             <SidebarItem icon={FaVideo} label="Live Sessions" path="/home" targetId="live-sessions" />
+            <SidebarItem icon={FaBrain} label="LNA Quizzes" path="/lna-quizzes" />
 
             <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACHIEVEMENTS</Text>
             <SidebarItem icon={FaCheckCircle} label="Completed" path="/home" targetId="completed-courses" />
@@ -165,6 +179,7 @@ const UserLayout = ({ children }) => {
             <SidebarItem icon={FaUsers} label="Users" path="/admin/users" />
             <SidebarItem icon={FaUsers} label="Project Groups" path="/admin/groups" />
             <SidebarItem icon={FaUserShield} label="Instructor Insights" path="/admin/teacher-insights" />
+            <SidebarItem icon={FaBrain} label="LNA Quiz Admin" path="/admin/upload-lna-quiz" />
 
             <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>
             <SidebarItem icon={FaEnvelope} label="Mail Service" onClick={onOutboxOpen} />
@@ -186,14 +201,18 @@ const UserLayout = ({ children }) => {
           </>
         )}
 
-        <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACCOUNT</Text>
+ <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACCOUNT</Text>
         <SidebarItem icon={FaCog} label="Settings" path={(userRole === 'user' || userRole === 'employee') ? "/profile" : "/admin/setting"} />
-      </Box>
+
+{(userRole === "admin" || userRole === "super_admin") && (
+  <SidebarItem icon={FaCertificate} label="Certificate Generator" path="/admin/certificates" />
+)}
+</Box>
 
       {/* ── MAIN CONTENT AREA ── */}
       <Flex flex="1" direction="column" h="100%" overflow="hidden">
         {/* Top Header */}
-        <Flex h="80px" align="center" justify="space-between" px={{ base: 4, md: 8 }} flexShrink={0} borderBottom={colorMode === 'dark' ? "1px solid #233554" : "none"}>
+        <Flex h="80px" align="center" justify="space-between" px={{ base: 4, md: 8 }} flexShrink={0} borderBottom={colorMode === 'dark' ? "1px solid var(--border-soft)" : "none"}>
           <InputGroup maxW="300px" bg={sidebarBg} borderRadius="full" display={{ base: "none", md: "block" }}>
             <InputLeftElement pointerEvents="none" top="-1px" left="2px">
               <Icon as={FaSearch} color={textMuted} boxSize={3.5} />
