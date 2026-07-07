@@ -38,6 +38,7 @@ import {
 } from "@chakra-ui/react";
 import React, { useEffect, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { DEPARTMENTS } from "../../constants/departments";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
 import { AddIcon, EditIcon } from "@chakra-ui/icons";
 import { useDispatch, useSelector } from "react-redux";
@@ -92,7 +93,6 @@ const Courses = () => {
   const [isReportLoading, setIsReportLoading] = useState(false);
   const [reportStartDate, setReportStartDate] = useState("");
   const [reportEndDate, setReportEndDate] = useState("");
-  const [categories, setCategories] = useState([]);
 
   // Course Bundles features
   const [activeTab, setActiveTab] = useState("courses");
@@ -307,28 +307,6 @@ const Courses = () => {
     }
   };
 
-  const fetchDepartments = async (companyId = 'All') => {
-    try {
-      const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/departments?companyId=${companyId}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      // Convert array of strings to objects to match existing UI
-      setCategories(res.data.map(d => typeof d === 'string' ? { _id: d, name: d } : d));
-    } catch (err) {
-      console.log("Could not load departments dynamically", err);
-    }
-  };
-
-  useEffect(() => {
-    fetchDepartments(selectedCompany || 'All');
-  }, [selectedCompany]);
-
-  useEffect(() => {
-    if (isAssignOpen) {
-      fetchDepartments(assignCompany || 'All');
-    }
-  }, [assignCompany, isAssignOpen]);
 
   const handleSearch = (e) => {
     setSearch(e.target.value);
@@ -587,8 +565,8 @@ const Courses = () => {
                   onChange={(e) => setSelectedCategory(e.target.value)}
                   placeholder="All Departments"
                 >
-                  {categories.map((c) => (
-                    <option key={c._id || c.name} value={c.name}>{c.name}</option>
+                  {DEPARTMENTS.map((dept) => (
+                    <option key={dept} value={dept}>{dept}</option>
                   ))}
                 </Select>
                 <Select

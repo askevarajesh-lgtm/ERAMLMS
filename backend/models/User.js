@@ -88,6 +88,11 @@ const userSchema = new mongoose.Schema({
   },
 
   // ── Misc / Legacy fields ──────────────────────────────────────────────────────
+  gender: {
+    type: String,
+    enum: ['male', 'female', ''],
+    default: ''
+  },
   nationality: {
     type: String,
     default: 'Global'

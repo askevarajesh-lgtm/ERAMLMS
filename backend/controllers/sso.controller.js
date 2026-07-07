@@ -79,7 +79,7 @@ exports.verifyToken = async (req, res) => {
     consumedTokens.add(token);
 
     // ── Step 4: Validate required payload fields ─────────────────────────────
-    const { hcmId, name, fullName, email, branchCode, companyCode, department, status } = decoded;
+    const { hcmId, name, fullName, email, branchCode, companyCode, department, gender, status } = decoded;
     
     const resolvedName = fullName || name;
     const resolvedEmail = email?.toLowerCase()?.trim();
@@ -124,6 +124,7 @@ exports.verifyToken = async (req, res) => {
       companyId: resolvedBranchCode,        // The HCM branchCode is now the absolute truth for companyId and companyName
       companyName: resolvedBranchCode,
       ...(department && { department }),
+      ...(gender && { gender }),
       lmsStatus: 'active',
       lastLoginAt: new Date()
     };
@@ -137,13 +138,18 @@ exports.verifyToken = async (req, res) => {
 
     let user = await User.findOne(filterQuery);
 
+    const bcrypt = require('bcrypt');
+
     if (user) {
+      // If the user already existed but had no password (e.g. from an old import), give them the default
+      if (!user.password) {
+        user.password = await bcrypt.hash('123456', 10);
+      }
       // Update the existing user with the fresh HCM data
       Object.assign(user, syncFields);
       await user.save();
     } else {
       // Create a brand new user
-      const bcrypt = require('bcryptjs');
       const defaultPassword = await bcrypt.hash('123456', 10);
       user = new User({
         ...syncFields,

@@ -78,14 +78,8 @@ const TakeLnaQuiz = () => {
   }
 
   if (quizFinished && finalResult) {
-    return (
-      <Box p={10} textAlign="center" maxW="600px" mx="auto" mt={10} bg="var(--bg-surface)" borderRadius="2xl">
-        <Heading size="xl" mb={4}>Quiz Completed!</Heading>
-        <Text fontSize="lg" mb={6}>You scored {finalResult.score} out of {quiz.questions.length}</Text>
-        <Text color="gray.400" mb={8}>Your Learning Needs Analysis profile has been updated automatically.</Text>
-        <Button colorScheme="purple" onClick={() => navigate('/home')}>Return to Dashboard</Button>
-      </Box>
-    );
+    navigate(`/lna-quiz/${quiz._id}/result`);
+    return null;
   }
 
   const currentQuestion = quiz.questions[currentIndex];

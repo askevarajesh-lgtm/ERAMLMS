@@ -63,6 +63,7 @@ const Users = () => {
   const [lnaLogs, setLnaLogs] = useState([]);
   const [isLoadingLna, setIsLoadingLna] = useState(false);
   const [activeLnaUser, setActiveLnaUser] = useState("");
+  const [expandedProgress, setExpandedProgress] = useState({});
 
   const handleViewLna = async (userId, userName) => {
     setActiveLnaUser(userName);
@@ -253,7 +254,10 @@ const Users = () => {
                         <Td>
                           {el.progressList && el.progressList.length > 0 ? (
                             <VStack align="start" spacing={1}>
-                              {el.progressList.map((prog, idx) => (
+                              {(expandedProgress[el._id]
+                                ? el.progressList
+                                : el.progressList.slice(0, 3)
+                              ).map((prog, idx) => (
                                 <Text key={idx} fontSize="xs" fontWeight="bold">
                                   • {prog.courseTitle}:{" "}
                                   <Text
@@ -268,6 +272,24 @@ const Users = () => {
                                   </Text>
                                 </Text>
                               ))}
+                              {el.progressList.length > 3 && (
+                                <Text
+                                  fontSize="xs"
+                                  color="blue.500"
+                                  cursor="pointer"
+                                  fontWeight="semibold"
+                                  onClick={() =>
+                                    setExpandedProgress((prev) => ({
+                                      ...prev,
+                                      [el._id]: !prev[el._id],
+                                    }))
+                                  }
+                                >
+                                  {expandedProgress[el._id]
+                                    ? "Show less"
+                                    : `+${el.progressList.length - 3} more`}
+                                </Text>
+                              )}
                             </VStack>
                           ) : (
                             <Text fontSize="xs" color={textSub}>

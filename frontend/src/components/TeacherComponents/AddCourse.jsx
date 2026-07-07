@@ -8,9 +8,15 @@ import {
   Text,
   Textarea,
   Flex,
+  Select,
+  Switch,
+  CheckboxGroup,
+  Checkbox,
+  Stack,
 } from "@chakra-ui/react";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { DEPARTMENTS } from "../../constants/departments";
 
 import TeacherNavTop from "./TeacherNavTop";
 import { useDispatch } from "react-redux";
@@ -27,7 +33,10 @@ const AddTeacherCourse = () => {
     title: "",
     description: "",
     category: "",
-    img:""
+    department: "",
+    img: "",
+    isGlobal: true,
+    targetSectors: [],
   };
 
   const [detail, setDetail] = useState(obj);
@@ -131,6 +140,43 @@ const AddTeacherCourse = () => {
               ))}
             </Box>
           </FormControl>
+          <FormControl mt={4} isRequired>
+            <FormLabel>Department</FormLabel>
+            <Select
+              placeholder="Select Department"
+              name="department"
+              value={detail.department}
+              onChange={handleChange}
+            >
+              {DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept}>{dept}</option>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl mt={4} display="flex" alignItems="center">
+            <FormLabel mb="0">Global Training Module (Available to all departments)?</FormLabel>
+            <Switch
+              isChecked={detail.isGlobal}
+              onChange={(e) => setDetail(prev => ({ ...prev, isGlobal: e.target.checked }))}
+              colorScheme="purple"
+            />
+          </FormControl>
+          {!detail.isGlobal && (
+            <FormControl mt={4}>
+              <FormLabel>Select Target Departments</FormLabel>
+              <CheckboxGroup
+                colorScheme="blue"
+                value={detail.targetSectors}
+                onChange={(values) => setDetail(prev => ({ ...prev, targetSectors: values }))}
+              >
+                <Stack spacing={2} direction="row" wrap="wrap">
+                  {DEPARTMENTS.map((dept) => (
+                    <Checkbox key={dept} value={dept}>{dept}</Checkbox>
+                  ))}
+                </Stack>
+              </CheckboxGroup>
+            </FormControl>
+          )}
           <FormControl mt={4}>
             <FormLabel>Course Thumbnail (Optional)</FormLabel>
             <Flex gap={4} mb={2}>

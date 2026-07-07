@@ -47,6 +47,10 @@ const courseSchema = new mongoose.Schema({
     required: false
   },
   category: String,
+  department: {
+    type: String,
+    default: ''
+  },
   sections: [sectionSchema], // Sequential modules (Videos, PDFs, Quizzes)
   passingScore: {
     type: Number,

@@ -6,12 +6,12 @@ require('dotenv').config();
 const mongoURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/elearning';
 
 const departments = [
-  { name: 'Global' },
   { name: 'IT' },
   { name: 'Finance' },
-  { name: 'HR' },
+  { name: 'Human Resources' },
   { name: 'Operations' },
   { name: 'Engineering' },
+  { name: 'Recruitment' },
   { name: 'Sales' },
 ];
 

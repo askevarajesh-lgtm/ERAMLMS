@@ -35,6 +35,9 @@ import VerifyCertificate from "../Pages/VerifyCertificate";
 import UploadLnaQuiz from "../components/AdminComponents/UploadLnaQuiz";
 import LnaQuizzes from "../Pages/LnaQuizzes";
 import TakeLnaQuiz from "../Pages/TakeLnaQuiz";
+import TakeLnaQuizResult from "../Pages/TakeLnaQuizResult";
+import MyInsights from "../Pages/MyInsights";
+import EmployeeInsights from "../Pages/EmployeeInsights";
 
 const AllRoute = () => {
     return (
@@ -148,6 +151,17 @@ const AllRoute = () => {
       />
 
       <Route
+        path="/lna-quiz/:id/result"
+        element={
+          <PrivateRoutes>
+            <UserLayout>
+              <TakeLnaQuizResult />
+            </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+
+      <Route
         path="/home"
         element={
           <PrivateRoutes>
@@ -174,6 +188,26 @@ const AllRoute = () => {
             <UserLayout>
               <TakeLnaQuiz />
             </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+      <Route
+        path="/my-insights"
+        element={
+          <PrivateRoutes>
+            <UserLayout>
+              <MyInsights />
+            </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+      <Route
+        path="/admin/employee-insights"
+        element={
+          <PrivateRoutes>
+            <AdminRoute>
+              <UserLayout><EmployeeInsights /></UserLayout>
+            </AdminRoute>
           </PrivateRoutes>
         }
       />

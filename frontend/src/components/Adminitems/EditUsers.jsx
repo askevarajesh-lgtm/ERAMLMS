@@ -15,6 +15,7 @@ import {
 } from "@chakra-ui/react";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { DEPARTMENTS } from "../../constants/departments";
 import AdminNavTop from "../AdminNavTop";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
@@ -30,6 +31,7 @@ const EditUser = () => {
   const { toast } = useModalToast();
 
   const userData = existedUser[0] || {};
+  const currentUserRole = JSON.parse(localStorage.getItem('user'))?.role || '';
 
   const [detail, setDetail] = useState({
     name: userData.fullName || userData.name || "",
@@ -38,20 +40,12 @@ const EditUser = () => {
     role: userData.role || "employee",
     department: userData.department || "Global",
     nationality: userData.nationality || "Global",
+    gender: userData.gender || "",
   });
 
-  const [departments, setDepartments] = useState([]);
   const [nationalities, setNationalities] = useState([]);
 
   useEffect(() => {
-    const fetchDepartments = async () => {
-      try {
-        const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/departments`);
-        setDepartments(res.data);
-      } catch (err) {
-        console.error("Failed to load departments", err);
-      }
-    };
     const fetchNationalities = async () => {
       try {
         const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/nationalities`);
@@ -60,7 +54,6 @@ const EditUser = () => {
         console.error("Failed to load nationalities", err);
       }
     };
-    fetchDepartments();
     fetchNationalities();
   }, []);
 
@@ -151,7 +144,9 @@ const EditUser = () => {
                 <option value="employee">Employee</option>
                 <option value="instructor">Instructor</option>
                 <option value="admin">Admin</option>
-                <option value="super_admin">SuperAdmin</option>
+                {currentUserRole === 'super_admin' && (
+                  <option value="super_admin">SuperAdmin</option>
+                )}
               </Select>
             </FormControl>
 
@@ -177,13 +172,9 @@ const EditUser = () => {
                 borderRadius="xl"
                 bg={inputBg}
               >
-                {departments.length > 0 ? (
-                  departments.map((dept) => (
-                    <option key={dept._id} value={dept.name}>{dept.name}</option>
-                  ))
-                ) : (
-                  <option value="Global">Global</option>
-                )}
+                {DEPARTMENTS.map((dept) => (
+                  <option key={dept} value={dept}>{dept}</option>
+                ))}
               </Select>
             </FormControl>
 
@@ -200,6 +191,21 @@ const EditUser = () => {
                 {nationalities.map((nat) => (
                   <option key={nat._id} value={nat.name}>{nat.name}</option>
                 ))}
+              </Select>
+            </FormControl>
+
+            <FormControl>
+              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Gender</FormLabel>
+              <Select
+                name="gender"
+                value={detail.gender}
+                onChange={handleChange}
+                borderRadius="xl"
+                bg={inputBg}
+              >
+                <option value="">Select Gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
               </Select>
             </FormControl>
 

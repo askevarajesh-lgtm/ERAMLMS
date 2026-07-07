@@ -19,6 +19,7 @@ import {
 } from "@chakra-ui/react";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { DEPARTMENTS } from "../../constants/departments";
 
 import AdminNavTop from "../AdminNavTop";
 import { useDispatch, useSelector } from "react-redux";
@@ -35,9 +36,9 @@ const AddCourse = () => {
     title: "",
     description: "",
     category: "",
+    department: "",
     img:"",
     teacher: "",
-    teacherId: "",
     teacherId: "",
     isGlobal: true,
     targetSectors: [],
@@ -58,7 +59,10 @@ const AddCourse = () => {
 
   const fetchTeachers = async () => {
     try {
-      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/teachers`);
+      const token = JSON.parse(localStorage.getItem('user'))?.token || '';
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth/teachers`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
       setTeachers(res.data);
     } catch (err) {
       console.error(err);
@@ -191,6 +195,19 @@ const AddCourse = () => {
             )}
           </FormControl>
           <FormControl mt={4} isRequired>
+            <FormLabel>Department</FormLabel>
+            <Select
+              placeholder="Select Department"
+              name="department"
+              value={detail.department}
+              onChange={handleChange}
+            >
+              {DEPARTMENTS.map((dept) => (
+                <option key={dept} value={dept}>{dept}</option>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl mt={4} isRequired>
             <FormLabel>Assign Instructor</FormLabel>
             <Select
               placeholder="Select Instructor"
@@ -235,10 +252,11 @@ const AddCourse = () => {
                 onChange={(values) => setDetail(prev => ({ ...prev, targetSectors: values }))}
               >
                 <Stack spacing={2} direction="row" wrap="wrap">
-                  {categories.map((cat) => (
-                    <Checkbox key={cat._id} value={cat.name}>{cat.name}</Checkbox>
+                  {DEPARTMENTS.map((dept) => (
+                    <Checkbox key={dept} value={dept}>{dept}</Checkbox>
                   ))}
                 </Stack>
+
               </CheckboxGroup>
             </FormControl>
           )}

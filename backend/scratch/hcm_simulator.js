@@ -4,10 +4,11 @@ const jwt = require('jsonwebtoken');
 
 // 1. Define the dummy user data exactly as it would come from the HCM database
 const dummyHcmUser = {
-  hcmId: "EMP-HEBA-001",
-  email: "heba@eramgroup.com",
-  fullName: "HEBA ANDUL RAUF QURESHI",
-  branchCode: "BR-003",
+  hcmId: "5090T",
+  email: "sreeshmsa@eramgroup.com",
+  fullName: "Sreeshma test user",
+  gender:"female",
+  branchCode: "ERAMHCM",
   department: "Marketing",
   status: "active"
 };

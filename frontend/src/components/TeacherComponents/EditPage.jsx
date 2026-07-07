@@ -35,10 +35,14 @@ import {
   Th,
   Td,
   Icon,
-  Switch
+  Switch,
+  CheckboxGroup,
+  Checkbox,
+  Stack,
 } from "@chakra-ui/react";
 import { FaPlayCircle, FaFilePdf, FaBrain, FaEye, FaEyeSlash } from "react-icons/fa";
 import React, { useState, useEffect } from "react";
+import { DEPARTMENTS } from "../../constants/departments";
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, EditIcon, AddIcon } from "@chakra-ui/icons";
 import "../Adminitems/edit.css";
 import TeacherNavTop from "./TeacherNavTop";
@@ -61,8 +65,11 @@ const EditPage = () => {
     title: existedUser[0]?.title || "",
     description: existedUser[0]?.description || "",
     category: existedUser[0]?.category || "",
+    department: existedUser[0]?.department || "",
     teacher: existedUser[0]?.teacher || "",
     isDisabled: existedUser[0]?.isDisabled || false,
+    isGlobal: existedUser[0]?.isGlobal !== undefined ? existedUser[0]?.isGlobal : true,
+    targetSectors: existedUser[0]?.targetSectors || [],
     img: existedUser[0]?.img || existedUser[0]?.thumbnail || "",
     allowComments: existedUser[0]?.allowComments !== undefined ? existedUser[0]?.allowComments : true
   };
@@ -97,8 +104,11 @@ const EditPage = () => {
           title: res.data.title || "",
           description: res.data.description || "",
           category: res.data.category || "",
+          department: res.data.department || "",
           teacher: res.data.teacher || "",
           isDisabled: res.data.isDisabled || false,
+          isGlobal: res.data.isGlobal !== undefined ? res.data.isGlobal : true,
+          targetSectors: res.data.targetSectors || [],
           img: res.data.img || res.data.thumbnail || "",
           allowComments: res.data.allowComments !== undefined ? res.data.allowComments : true
         });
@@ -359,6 +369,46 @@ const EditPage = () => {
                     ))}
                   </Select>
                 </FormControl>
+
+                <FormControl isRequired>
+                  <FormLabel fontSize="sm" fontWeight="bold">Department</FormLabel>
+                  <Select
+                    placeholder="Select Department"
+                    name="department"
+                    value={detail.department}
+                    onChange={handleChange}
+                  >
+                    {DEPARTMENTS.map((dept) => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <FormControl display="flex" alignItems="center">
+                  <FormLabel mb="0" fontSize="sm" fontWeight="bold">Global Training Module (Available to all departments)?</FormLabel>
+                  <Switch
+                    isChecked={detail.isGlobal}
+                    onChange={(e) => setDetail(prev => ({ ...prev, isGlobal: e.target.checked }))}
+                    colorScheme="purple"
+                  />
+                </FormControl>
+
+                {!detail.isGlobal && (
+                  <FormControl>
+                    <FormLabel fontSize="sm" fontWeight="bold">Select Target Departments</FormLabel>
+                    <CheckboxGroup
+                      colorScheme="purple"
+                      value={detail.targetSectors}
+                      onChange={(values) => setDetail(prev => ({ ...prev, targetSectors: values }))}
+                    >
+                      <Stack spacing={2} direction="row" wrap="wrap">
+                        {DEPARTMENTS.map((dept) => (
+                          <Checkbox key={dept} value={dept}>{dept}</Checkbox>
+                        ))}
+                      </Stack>
+                    </CheckboxGroup>
+                  </FormControl>
+                )}
 
                 <FormControl isRequired>
                   <FormLabel fontSize="sm" fontWeight="bold">Instructor Name</FormLabel>

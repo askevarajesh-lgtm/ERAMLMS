@@ -34,10 +34,10 @@ const autoEnrollPendingInvites = async (userObj) => {
 
 exports.register = async (req, res) => {
   try {
-    const { fullName, name, role, nationality, department } = req.body;
+    const { fullName, name, role, nationality, department, gender } = req.body;
     const email = req.body.email ? String(req.body.email).trim() : undefined;
     const password = req.body.password ? String(req.body.password).trim() : undefined;
-    
+
     if (!email) return res.status(400).json({ message: 'Email is required' });
     if (!password) return res.status(400).json({ message: 'Password is required' });
     
@@ -73,6 +73,7 @@ exports.register = async (req, res) => {
       role: role || 'employee',
       nationality: nationality || 'Global',
       department: department || undefined,
+      gender: gender || '',
       companyId: req.body.companyId || creatorCompanyId || null,
       companyName: req.body.companyName || creatorCompanyName || null
     });
@@ -286,8 +287,8 @@ exports.updateUser = async (req, res) => {
       return res.status(403).json({ message: "Access denied: You can only update your own profile" });
     }
 
-    const { name, fullName, role, password, nationality, department } = req.body;
-    const updateData = { 
+    const { name, fullName, role, password, nationality, department, gender } = req.body;
+    const updateData = {
       fullName: fullName || name
     };
 
@@ -297,6 +298,10 @@ exports.updateUser = async (req, res) => {
 
     if (department) {
       updateData.department = department;
+    }
+
+    if (gender !== undefined) {
+      updateData.gender = gender;
     }
 
     // Only admins can update roles
@@ -338,7 +343,11 @@ exports.updateUser = async (req, res) => {
 
 exports.getTeachers = async (req, res) => {
   try {
-    const teachers = await User.find({ role: { $in: ['instructor', 'teacher'] } }, 'fullName email _id');
+    const query = { role: { $in: ['instructor', 'teacher'] } };
+    if (req.user.role !== 'super_admin' && req.user.companyId) {
+      query.companyId = req.user.companyId;
+    }
+    const teachers = await User.find(query, 'fullName email _id companyId');
     res.status(200).send(teachers);
   } catch (error) {
     res.status(400).send({ error: error.message });

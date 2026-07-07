@@ -45,7 +45,10 @@ import { useModalToast } from "../../context/GlobalModalToast";
 
 const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
   const intervalRef = React.useRef(null);
-  
+  const playerRef = React.useRef(null);
+  const maxWatchedRef = React.useRef(initialTime || 0);
+  const saveTickRef = React.useRef(0);
+
   let videoId = '';
   if (videoUrl.includes('embed/')) {
     videoId = videoUrl.split('embed/')[1]?.split('?')[0];
@@ -58,6 +61,17 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
   }
 
   const iframeId = `yt-player-${sectionId}`;
+
+  // Pause when user switches tab or minimises window
+  React.useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && playerRef.current) {
+        playerRef.current.pauseVideo();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
 
   React.useEffect(() => {
     if (!window.YT) {
@@ -72,17 +86,30 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
       player = new window.YT.Player(iframeId, {
         events: {
           onReady: (event) => {
+            playerRef.current = event.target;
             if (initialTime > 0) {
               event.target.seekTo(initialTime, true);
+              maxWatchedRef.current = initialTime;
             }
           },
           onStateChange: async (event) => {
             if (event.data === window.YT.PlayerState.PLAYING) {
+              // Poll every 2s so seek-ahead is caught quickly
               intervalRef.current = setInterval(async () => {
                 if (player && player.getCurrentTime) {
                   const currentTime = Math.round(player.getCurrentTime());
                   const duration = Math.round(player.getDuration());
-                  if (currentTime > 0) {
+
+                  // Seek restriction: snap back if jumped ahead of max watched
+                  if (currentTime > maxWatchedRef.current + 2) {
+                    player.seekTo(maxWatchedRef.current, true);
+                    return;
+                  }
+                  maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
+
+                  // Save progress to server every 4s (every 2nd tick)
+                  saveTickRef.current += 1;
+                  if (saveTickRef.current % 2 === 0 && currentTime > 0) {
                     try {
                       const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
                       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
@@ -101,7 +128,7 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
                     }
                   }
                 }
-              }, 4000);
+              }, 2000);
             } else {
               clearInterval(intervalRef.current);
               if (event.data === window.YT.PlayerState.ENDED) {
@@ -152,12 +179,32 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
 const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
   const videoRef = React.useRef(null);
   const intervalRef = React.useRef(null);
+  const maxWatchedRef = React.useRef(initialTime || 0);
   const [loaded, setLoaded] = React.useState(false);
+
   React.useEffect(() => {
     if (videoRef.current) {
       videoRef.current.load();
     }
   }, [videoUrl]);
+
+  // Pause when user switches tab or minimises window
+  React.useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.hidden && videoRef.current && !videoRef.current.paused) {
+        videoRef.current.pause();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, []);
+
+  // Seek restriction: snap back if user scrubs ahead of max watched position
+  const handleSeeking = () => {
+    if (videoRef.current && videoRef.current.currentTime > maxWatchedRef.current + 1) {
+      videoRef.current.currentTime = maxWatchedRef.current;
+    }
+  };
 
   const handlePlay = () => {
     intervalRef.current = setInterval(async () => {
@@ -165,6 +212,7 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
         const currentTime = Math.round(videoRef.current.currentTime);
         const duration = Math.round(videoRef.current.duration);
         if (currentTime > 0 && duration > 0) {
+          maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
           try {
             const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
             const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
@@ -216,6 +264,7 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
     setLoaded(true);
     if (videoRef.current && initialTime > 0) {
       videoRef.current.currentTime = initialTime;
+      maxWatchedRef.current = initialTime;
     }
   };
 
@@ -228,6 +277,7 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
       onPause={handlePause}
       onEnded={handleEnded}
       onLoadedMetadata={onLoadedMetadata}
+      onSeeking={handleSeeking}
       style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: '12px', backgroundColor: 'transparent' }}
     />
   );

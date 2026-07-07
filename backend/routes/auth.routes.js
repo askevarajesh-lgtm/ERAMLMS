@@ -26,7 +26,7 @@ router.post('/reset-password', authLimiter, authController.resetPassword);
 router.post('/change-password', auth, authLimiter, authController.changePassword);
 router.get('/userCourse/:userId', auth, authController.getUserCourses);
 router.get('/Teachme/:userId', auth, authController.teachMe);
-router.get('/teachers', authController.getTeachers);
+router.get('/teachers', auth, authController.getTeachers);
 router.get('/companies', auth, authController.getCompanies);
 router.get('/departments', auth, authController.getDepartments);
 router.post('/lna-survey', auth, authController.submitLnaSurvey);

@@ -5,11 +5,25 @@ const User = require('../models/User');
 
 exports.uploadQuiz = async (req, res) => {
   try {
-    const { title, department, questions } = req.body;
+    const { title, department, questions, assignUsers, assignDepartments } = req.body;
     const companyId = req.user.companyId;
 
-    if (!title || !department || !questions || !Array.isArray(questions)) {
-      return res.status(400).json({ message: 'Missing required fields or questions is not an array' });
+    if (!title || !questions || !Array.isArray(questions)) {
+      return res.status(400).json({ message: 'Invalid quiz data' });
+    }
+
+    // Process assignDepartments
+    let assignedToDepartments = [];
+    if (assignDepartments && assignDepartments.trim() !== '') {
+      assignedToDepartments = assignDepartments.split(',').map(d => d.trim()).filter(d => d);
+    }
+
+    // Process assignUsers (emails to ObjectIds)
+    let assignedToUsers = [];
+    if (assignUsers && assignUsers.trim() !== '') {
+      const emails = assignUsers.split(',').map(e => e.trim()).filter(e => e);
+      const users = await User.find({ email: { $in: emails }, ...req.companyFilter });
+      assignedToUsers = users.map(u => u._id);
     }
 
     // Basic validation on questions
@@ -54,6 +68,8 @@ exports.uploadQuiz = async (req, res) => {
       department,
       companyId,
       questions: formattedQuestions,
+      assignedToUsers,
+      assignedToDepartments,
       createdBy: req.user.userId || req.user._id
     });
 
@@ -72,12 +88,13 @@ exports.getAvailableQuizzes = async (req, res) => {
 
     const query = { ...req.companyFilter }; // Use companyIsolation middleware filter
     
-    // For employees, also filter by department
     if (user.role === 'employee') {
       const userDept = user.department || 'General';
-      if (userDept !== 'General') {
-        query.$or = [{ department: userDept }, { department: 'All' }, { department: 'General' }];
-      }
+      query.$or = [
+        { assignedToUsers: user._id },
+        { assignedToDepartments: userDept },
+        { assignedToUsers: { $size: 0 }, assignedToDepartments: { $size: 0 } }
+      ];
     }
 
     const quizzes = await StandaloneQuiz.find(query).sort({ createdAt: -1 });
@@ -195,7 +212,7 @@ exports.getLeaderboard = async (req, res) => {
   try {
     // Leaderboard across all standalone quizzes
     const results = await StandaloneQuizResult.aggregate([
-      { $match: { companyId: req.user.companyId } },
+      { $match: req.companyFilter },
       { $group: {
           _id: "$userId",
           totalScore: { $sum: "$score" },
@@ -218,6 +235,61 @@ exports.getLeaderboard = async (req, res) => {
     res.json(formattedLeaderboard);
   } catch (error) {
     console.error('Error getting leaderboard:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.updateAssignment = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const { assignUsers, assignDepartments } = req.body;
+
+    // Convert emails to user IDs
+    let assignedToUsers = [];
+    if (assignUsers && assignUsers.trim()) {
+      const emails = assignUsers.split(',').map(e => e.trim()).filter(Boolean);
+      const users = await User.find({ email: { $in: emails }, ...req.companyFilter });
+      assignedToUsers = users.map(u => u._id);
+    }
+
+    // Parse departments
+    let assignedToDepartments = [];
+    if (assignDepartments && assignDepartments.trim()) {
+      assignedToDepartments = assignDepartments.split(',').map(d => d.trim()).filter(Boolean);
+    }
+
+    const quiz = await StandaloneQuiz.findOneAndUpdate(
+      { _id: req.params.id, ...req.companyFilter },
+      { assignedToUsers, assignedToDepartments },
+      { new: true }
+    ).populate('assignedToUsers', 'fullName email');
+
+    if (!quiz) return res.status(404).json({ message: 'Quiz not found' });
+
+    res.json({ message: 'Assignment updated', quiz });
+  } catch (error) {
+    console.error('Error updating assignment:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.toggleRetake = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    const quiz = await StandaloneQuiz.findOne({ _id: req.params.id, ...req.companyFilter });
+    if (!quiz) return res.status(404).json({ message: 'Quiz not found' });
+
+    quiz.allowRetake = !quiz.allowRetake;
+    await quiz.save();
+
+    res.json({ message: `Retake ${quiz.allowRetake ? 'enabled' : 'disabled'}`, allowRetake: quiz.allowRetake });
+  } catch (error) {
+    console.error('Error toggling retake:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };
@@ -257,10 +329,47 @@ exports.getAllQuizzesForAdmin = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
     const query = { ...req.companyFilter };
-    const quizzes = await StandaloneQuiz.find(query).sort({ createdAt: -1 }).populate('createdBy', 'fullName email');
+    const quizzes = await StandaloneQuiz.find(query).sort({ createdAt: -1 })
+      .populate('createdBy', 'fullName email')
+      .populate('assignedToUsers', 'fullName email');
     res.json(quizzes);
   } catch (error) {
     console.error('Error getting admin quizzes:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
+exports.getQuizResult = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const userId = req.user.userId || req.user._id;
+
+    const result = await StandaloneQuizResult.findOne({ quizId: id, userId });
+    if (!result) return res.status(404).json({ message: 'Result not found' });
+
+    const quiz = await StandaloneQuiz.findById(id);
+    if (!quiz) return res.status(404).json({ message: 'Quiz not found' });
+
+    const detailedAnswers = result.answers.map(ans => {
+      const q = quiz.questions.id(ans.questionId);
+      return {
+        questionText: q?.questionText,
+        topic: q?.topic,
+        options: q?.options,
+        userAnswer: ans.selectedOption,
+        correctAnswer: q?.correctAnswer,
+        explanation: q?.explanation,
+        isCorrect: ans.isCorrect
+      };
+    });
+
+    res.json({
+      score: result.score,
+      maxScore: result.maxScore,
+      detailedAnswers
+    });
+  } catch (error) {
+    console.error('Error fetching quiz result:', error);
     res.status(500).json({ message: 'Server error' });
   }
 };

@@ -68,14 +68,14 @@ const LnaQuizzes = () => {
               <Heading size="md" mb={2} color={textDark}>{quiz.title}</Heading>
               <Text fontSize="sm" color={textMuted} mb={6}>{quiz.questionsCount} Questions</Text>
               
-              <Button 
-                w="full" 
-                colorScheme={quiz.isCompleted ? "gray" : "purple"}
-                leftIcon={quiz.isCompleted ? <FaCheckCircle /> : <FaPlay />}
-                onClick={() => navigate(`/lna-quiz/${quiz._id}`)}
-                isDisabled={quiz.isCompleted}
+              <Button
+                w="full"
+                colorScheme={quiz.isCompleted && !quiz.allowRetake ? "green" : "purple"}
+                leftIcon={quiz.isCompleted && !quiz.allowRetake ? <FaCheckCircle /> : <FaPlay />}
+               onClick={() => navigate(quiz.isCompleted && !quiz.allowRetake  ? `/lna-quiz/${quiz._id}/result` : `/lna-quiz/${quiz._id}`)}
+               isDisabled={quiz.isCompleted && !quiz.allowRetake}
               >
-                {quiz.isCompleted ? "Already Taken" : "Start Quiz"}
+                {quiz.isCompleted && !quiz.allowRetake ? "Already Taken" : quiz.isCompleted ? "Retake Quiz" : "Start Quiz"}
               </Button>
             </Box>
           ))}

@@ -19,6 +19,9 @@ const standaloneQuizSchema = new mongoose.Schema({
   companyId: { type: String, default: null }, // For multi-tenancy support
   department: { type: String, default: 'General' }, // Which department this quiz belongs to
   questions: [questionSchema],
+  allowRetake: { type: Boolean, default: false },
+  assignedToUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  assignedToDepartments: [{ type: String }],
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   createdAt: { type: Date, default: Date.now }
 });

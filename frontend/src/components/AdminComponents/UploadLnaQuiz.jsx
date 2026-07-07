@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Button, Heading, Text, VStack, useToast, Table, Thead, Tbody, Tr, Th, Td, Input, FormControl, FormLabel, Flex, Grid, Badge, Icon, useColorModeValue } from '@chakra-ui/react';
+import { Box, Button, Heading, Text, VStack, useToast, Table, Thead, Tbody, Tr, Th, Td, Input, FormControl, FormLabel, Flex, Grid, Badge, Icon, Switch, Modal, ModalOverlay, ModalContent, ModalHeader, ModalCloseButton, ModalBody, ModalFooter, useDisclosure, useColorModeValue } from '@chakra-ui/react';
 import * as XLSX from 'xlsx';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaDownload, FaUpload, FaMedal, FaTrophy, FaTrash, FaEye } from 'react-icons/fa';
+import { FaDownload, FaUpload, FaMedal, FaTrophy, FaTrash, FaEye, FaUserPlus } from 'react-icons/fa';
+import DepartmentSelect from '../shared/DepartmentSelect';
 
 const UploadLnaQuiz = () => {
   const [file, setFile] = useState(null);
   const [quizTitle, setQuizTitle] = useState('');
+  const [assignUsers, setAssignUsers] = useState('');
+  const [assignDepartments, setAssignDepartments] = useState([]);
   const [parsedData, setParsedData] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -16,6 +19,12 @@ const UploadLnaQuiz = () => {
   const [adminQuizzes, setAdminQuizzes] = useState([]);
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(true);
   
+  const [assignModalQuiz, setAssignModalQuiz] = useState(null);
+  const [assignUsersInput, setAssignUsersInput] = useState('');
+  const [assignDeptsInput, setAssignDeptsInput] = useState([]);
+  const [isSavingAssign, setIsSavingAssign] = useState(false);
+  const { isOpen: isAssignOpen, onOpen: onAssignOpen, onClose: onAssignClose } = useDisclosure();
+
   const toast = useToast();
   const navigate = useNavigate();
   const token = JSON.parse(localStorage.getItem('user'))?.token || "";
@@ -40,6 +49,48 @@ const UploadLnaQuiz = () => {
       console.error(err);
     } finally {
       setIsLoadingQuizzes(false);
+    }
+  };
+
+  const openAssignModal = (quiz) => {
+    setAssignModalQuiz(quiz);
+    // Pre-fill from existing data
+    const existingEmails = (quiz.assignedToUsers || []).map(u => u.email || '').filter(Boolean).join(', ');
+    setAssignUsersInput(existingEmails);
+    setAssignDeptsInput(quiz.assignedToDepartments || []);
+    onAssignOpen();
+  };
+
+  const handleSaveAssignment = async () => {
+    if (!assignModalQuiz) return;
+    setIsSavingAssign(true);
+    try {
+      const res = await axios.patch(
+        `${process.env.REACT_APP_API_URL}/api/standalone-quiz/${assignModalQuiz._id}/assign`,
+        { assignUsers: assignUsersInput, assignDepartments: assignDeptsInput.join(',') },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast({ title: 'Assignment updated successfully', status: 'success', duration: 2000 });
+      setAdminQuizzes(prev =>
+        prev.map(q => q._id === assignModalQuiz._id ? { ...q, ...res.data.quiz } : q)
+      );
+      onAssignClose();
+    } catch (err) {
+      toast({ title: err.response?.data?.message || 'Failed to update assignment', status: 'error', duration: 3000 });
+    } finally {
+      setIsSavingAssign(false);
+    }
+  };
+
+  const handleToggleRetake = async (id) => {
+    try {
+      const res = await axios.patch(`${process.env.REACT_APP_API_URL}/api/standalone-quiz/${id}/retake`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      toast({ title: res.data.message, status: 'success', duration: 2000 });
+      setAdminQuizzes(prev => prev.map(q => q._id === id ? { ...q, allowRetake: res.data.allowRetake } : q));
+    } catch (err) {
+      toast({ title: 'Failed to update retake setting', status: 'error', duration: 3000 });
     }
   };
 
@@ -119,7 +170,9 @@ const UploadLnaQuiz = () => {
       const payload = {
         title: quizTitle,
         department,
-        questions: parsedData
+        questions: parsedData,
+        assignUsers,
+        assignDepartments: assignDepartments.join(',')
       };
 
       await axios.post(`${process.env.REACT_APP_API_URL}/api/standalone-quiz/upload`, payload, {
@@ -130,6 +183,8 @@ const UploadLnaQuiz = () => {
       setParsedData(null);
       setFile(null);
       setQuizTitle('');
+      setAssignUsers('');
+      setAssignDepartments([]);
       fetchAdminQuizzes();
     } catch (err) {
       console.error(err);
@@ -194,15 +249,39 @@ const UploadLnaQuiz = () => {
             </FormControl>
 
             {parsedData && (
-              <FormControl>
-                <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>2. Confirm Quiz Title</FormLabel>
-                <Input 
-                  value={quizTitle} 
-                  onChange={(e) => setQuizTitle(e.target.value)} 
-                  placeholder="e.g. Q3 Compliance Quiz" 
-                  borderRadius="md"
-                />
-              </FormControl>
+              <>
+                <FormControl>
+                  <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>2. Confirm Quiz Title</FormLabel>
+                  <Input 
+                    value={quizTitle} 
+                    onChange={(e) => setQuizTitle(e.target.value)} 
+                    placeholder="e.g. Q3 Compliance Quiz" 
+                    borderRadius="md"
+                  />
+                </FormControl>
+                
+                <FormControl>
+                  <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>3. Assign to Users (Optional)</FormLabel>
+                  <Input 
+                    value={assignUsers} 
+                    onChange={(e) => setAssignUsers(e.target.value)} 
+                    placeholder="e.g. john@company.com, jane@company.com" 
+                    borderRadius="md"
+                  />
+                  <Text fontSize="xs" color={textMuted} mt={1}>Leave blank to make public. Comma separated emails.</Text>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>4. Assign to Departments (Optional)</FormLabel>
+                  <DepartmentSelect
+                    isMulti
+                    value={assignDepartments}
+                    onChange={setAssignDepartments}
+                    mt={1}
+                  />
+                  <Text fontSize="xs" color={textMuted} mt={2}>Leave unchecked to make public.</Text>
+                </FormControl>
+              </>
             )}
 
             {parsedData && (
@@ -308,7 +387,9 @@ const UploadLnaQuiz = () => {
                 <Tr>
                   <Th>Title</Th>
                   <Th>Department</Th>
+                  <Th>Assigned To</Th>
                   <Th>Created At</Th>
+                  <Th>Allow Retake</Th>
                   <Th>Actions</Th>
                 </Tr>
               </Thead>
@@ -317,11 +398,37 @@ const UploadLnaQuiz = () => {
                   <Tr key={quiz._id}>
                     <Td fontWeight="bold" color={textDark}>{quiz.title}</Td>
                     <Td fontSize="xs">{quiz.department}</Td>
+                    <Td fontSize="xs" maxW="160px">
+                      {quiz.assignedToUsers?.length > 0 || quiz.assignedToDepartments?.length > 0 ? (
+                        <Flex gap={1} wrap="wrap">
+                          {quiz.assignedToDepartments?.map(d => (
+                            <Badge key={d} colorScheme="blue" borderRadius="full" fontSize="9px">{d}</Badge>
+                          ))}
+                          {quiz.assignedToUsers?.map(u => (
+                            <Badge key={u._id || u} colorScheme="purple" borderRadius="full" fontSize="9px">
+                              {u.fullName || u.email || 'User'}
+                            </Badge>
+                          ))}
+                        </Flex>
+                      ) : (
+                        <Badge colorScheme="gray" borderRadius="full" fontSize="9px">Public</Badge>
+                      )}
+                    </Td>
                     <Td fontSize="xs">{new Date(quiz.createdAt).toLocaleDateString()}</Td>
                     <Td>
-                      <Flex gap={2}>
+                      <Switch
+                        colorScheme="purple"
+                        isChecked={!!quiz.allowRetake}
+                        onChange={() => handleToggleRetake(quiz._id)}
+                      />
+                    </Td>
+                    <Td>
+                      <Flex gap={2} wrap="wrap">
                         <Button size="xs" colorScheme="blue" leftIcon={<FaEye />} onClick={() => navigate(`/lna-quiz/${quiz._id}`)}>
                           View
+                        </Button>
+                        <Button size="xs" colorScheme="teal" leftIcon={<FaUserPlus />} onClick={() => openAssignModal(quiz)}>
+                          Assign
                         </Button>
                         <Button size="xs" colorScheme="red" leftIcon={<FaTrash />} onClick={() => handleDeleteQuiz(quiz._id)}>
                           Delete
@@ -335,6 +442,58 @@ const UploadLnaQuiz = () => {
           </Box>
         )}
       </Box>
+
+      {/* Assign Modal */}
+      <Modal isOpen={isAssignOpen} onClose={onAssignClose} size="md" isCentered>
+        <ModalOverlay backdropFilter="blur(4px)" />
+        <ModalContent borderRadius="2xl" mx={4} bg={cardBg}>
+          <ModalHeader color={textDark}>
+            Assign Quiz
+            <Text fontSize="sm" fontWeight="600" color={textMuted} mt={1}>{assignModalQuiz?.title}</Text>
+          </ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            <VStack spacing={5} align="stretch">
+              <FormControl>
+                <FormLabel fontWeight="700" fontSize="sm" color={textDark}>Assigned Users</FormLabel>
+                <Input
+                  value={assignUsersInput}
+                  onChange={e => setAssignUsersInput(e.target.value)}
+                  placeholder="e.g. john@company.com, jane@company.com"
+                  borderRadius="lg"
+                />
+                <Text fontSize="xs" color={textMuted} mt={1}>Comma-separated email addresses. Leave blank to remove user-specific assignment.</Text>
+              </FormControl>
+              <FormControl>
+                <FormLabel fontWeight="700" fontSize="sm" color={textDark}>Assigned Departments</FormLabel>
+                <DepartmentSelect
+                  isMulti
+                  value={assignDeptsInput}
+                  onChange={setAssignDeptsInput}
+                  mt={1}
+                />
+                <Text fontSize="xs" color={textMuted} mt={2}>Leave unchecked to remove department assignment (quiz becomes public).</Text>
+              </FormControl>
+              <Box p={3} bg="blue.50" borderRadius="lg">
+                <Text fontSize="xs" color="blue.700" fontWeight="600">
+                  If both fields are empty, the quiz will be visible to all employees (public).
+                </Text>
+              </Box>
+            </VStack>
+          </ModalBody>
+          <ModalFooter gap={3}>
+            <Button variant="ghost" onClick={onAssignClose} borderRadius="full">Cancel</Button>
+            <Button
+              colorScheme="teal" borderRadius="full"
+              leftIcon={<FaUserPlus />}
+              isLoading={isSavingAssign}
+              onClick={handleSaveAssignment}
+            >
+              Save Assignment
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
     </Box>
   );
 };

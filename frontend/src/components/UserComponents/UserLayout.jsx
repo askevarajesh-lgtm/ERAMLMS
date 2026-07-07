@@ -9,7 +9,7 @@ import {
 } from "@chakra-ui/react";
 import {
   FaSearch, FaBell, FaBrain, FaThLarge, FaBookOpen, FaVideo,
-  FaCheckCircle, FaCertificate, FaCog, FaSignOutAlt, FaTags, FaUsers, FaChartBar, FaUserShield, FaEnvelope
+  FaCheckCircle, FaCertificate, FaCog, FaSignOutAlt, FaTags, FaUsers, FaChartBar, FaUserShield, FaEnvelope, FaChartLine
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -161,6 +161,7 @@ const UserLayout = ({ children }) => {
             <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACHIEVEMENTS</Text>
             <SidebarItem icon={FaCheckCircle} label="Completed" path="/home" targetId="completed-courses" />
             <SidebarItem icon={FaCertificate} label="Certificates" path="/home" targetId="completed-courses" />
+            <SidebarItem icon={FaChartLine} label="My Insights" path="/my-insights" />
 
             <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>
             <SidebarItem icon={FaEnvelope} label="Mail Service" onClick={onOutboxOpen} />
@@ -179,6 +180,7 @@ const UserLayout = ({ children }) => {
             <SidebarItem icon={FaUsers} label="Users" path="/admin/users" />
             <SidebarItem icon={FaUsers} label="Project Groups" path="/admin/groups" />
             <SidebarItem icon={FaUserShield} label="Instructor Insights" path="/admin/teacher-insights" />
+            <SidebarItem icon={FaChartLine} label="Employee Insights" path="/admin/employee-insights" />
             <SidebarItem icon={FaBrain} label="LNA Quiz Admin" path="/admin/upload-lna-quiz" />
 
             <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>

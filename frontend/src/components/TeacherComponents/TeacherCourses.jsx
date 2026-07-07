@@ -45,6 +45,7 @@ import Pagination from "../Adminitems/Pagination";
 import TeacherNavTop from "./TeacherNavTop";
 import Navbar from "../UserComponents/UserNavbar";
 import axios from "axios";
+import { DEPARTMENTS } from "../../constants/departments";
 import { useModalToast } from "../../context/GlobalModalToast";
 
 
@@ -71,26 +72,6 @@ export default function TeacherCourses() {
     const [isAssigning, setIsAssigning] = useState(false);
     const [enrollmentReport, setEnrollmentReport] = useState([]);
     const [isReportLoading, setIsReportLoading] = useState(false);
-    const [categories, setCategories] = useState([]);
-
-    useEffect(() => {
-      const fetchCats = async () => {
-        try {
-          const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/categories`);
-          setCategories(res.data);
-        } catch (err) {
-          console.log("Could not load categories, using fallback");
-          setCategories([
-            { _id: '1', name: 'HR' },
-            { _id: '2', name: 'Engineering' },
-            { _id: '3', name: 'Marketing' },
-            { _id: '4', name: 'Sales' },
-            { _id: '5', name: 'Finance' },
-          ]);
-        }
-      };
-      fetchCats();
-    }, []);
 
     const handleSearch = (e) => {
       setSearch(e.target.value);
@@ -422,8 +403,8 @@ export default function TeacherCourses() {
                       onChange={(e) => setAssignDept(e.target.value)}
                     >
                       <option value="All">All Corporate Departments</option>
-                      {categories.map((c) => (
-                        <option key={c._id} value={c.name}>{c.name}</option>
+                      {DEPARTMENTS.map((dept) => (
+                        <option key={dept} value={dept}>{dept}</option>
                       ))}
                     </Select>
                   </FormControl>
