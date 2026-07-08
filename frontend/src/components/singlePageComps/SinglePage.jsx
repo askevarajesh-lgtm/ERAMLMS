@@ -84,6 +84,9 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
     let player;
     const initPlayer = () => {
       player = new window.YT.Player(iframeId, {
+        playerVars: {
+          origin: window.location.origin
+        },
         events: {
           onReady: (event) => {
             playerRef.current = event.target;
@@ -105,17 +108,17 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
                     player.seekTo(maxWatchedRef.current, true);
                     return;
                   }
-                  maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
+                          maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
 
-                  // Save progress to server every 4s (every 2nd tick)
+                  // Save furthest-watched position every 4s (every 2nd tick)
                   saveTickRef.current += 1;
-                  if (saveTickRef.current % 2 === 0 && currentTime > 0) {
+                  if (saveTickRef.current % 2 === 0 && maxWatchedRef.current > 0) {
                     try {
                       const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
                       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
                         courseId,
                         sectionId,
-                        position: currentTime,
+                        position: maxWatchedRef.current,
                         duration
                       }, {
                         headers: { Authorization: `Bearer ${reqToken}` }
@@ -131,6 +134,22 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
               }, 2000);
             } else {
               clearInterval(intervalRef.current);
+              // Save furthest-watched position on pause too
+              if (event.data === window.YT.PlayerState.PAUSED && playerRef.current && maxWatchedRef.current > 0) {
+                try {
+                  const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+                  await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
+                    courseId,
+                    sectionId,
+                    position: maxWatchedRef.current,
+                    duration: Math.round(playerRef.current.getDuration?.() || 0)
+                  }, {
+                    headers: { Authorization: `Bearer ${reqToken}` }
+                  });
+                } catch (e) {
+                  console.log("Error saving position on pause", e);
+                }
+              }
               if (event.data === window.YT.PlayerState.ENDED) {
                 try {
                   const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
@@ -206,29 +225,34 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
     }
   };
 
+  const saveProgress = async () => {
+    if (!videoRef.current || maxWatchedRef.current <= 0) return;
+    const duration = Math.round(videoRef.current.duration || 0);
+    try {
+      const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
+        courseId,
+        sectionId,
+        position: maxWatchedRef.current,
+        duration
+      }, {
+        headers: { Authorization: `Bearer ${reqToken}` }
+      });
+      if (res.data.progress && onComplete) {
+        onComplete();
+      }
+    } catch (e) {
+      console.log("Error saving local video position", e);
+    }
+  };
+
   const handlePlay = () => {
-    intervalRef.current = setInterval(async () => {
+    intervalRef.current = setInterval(() => {
       if (videoRef.current) {
         const currentTime = Math.round(videoRef.current.currentTime);
-        const duration = Math.round(videoRef.current.duration);
-        if (currentTime > 0 && duration > 0) {
+        if (currentTime > 0) {
           maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
-          try {
-            const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
-            const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
-              courseId,
-              sectionId,
-              position: currentTime,
-              duration
-            }, {
-              headers: { Authorization: `Bearer ${reqToken}` }
-            });
-            if (res.data.progress && onComplete) {
-              onComplete();
-            }
-          } catch (e) {
-            console.log("Error saving local video position", e);
-          }
+          saveProgress();
         }
       }
     }, 4000);
@@ -236,6 +260,7 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
 
   const handlePause = () => {
     clearInterval(intervalRef.current);
+    saveProgress();
   };
 
   const handleEnded = async () => {
@@ -621,6 +646,7 @@ export default function SinglePage() {
           <Box flex={selectedSection.transcript ? 3 : 1} position="relative" pb="56.25%" h={0} overflow="hidden" borderRadius="2xl" boxShadow="2xl">
             {selectedSection.isVideoUpload ? (
               <LocalVideoResumer
+                key={selectedSection._id}
                 videoUrl={selectedSection.content}
                 sectionId={selectedSection._id}
                 courseId={id}
@@ -629,6 +655,7 @@ export default function SinglePage() {
               />
             ) : (
               <YouTubeResumer
+                key={selectedSection._id}
                 videoUrl={selectedSection.content}
                 sectionId={selectedSection._id}
                 courseId={id}

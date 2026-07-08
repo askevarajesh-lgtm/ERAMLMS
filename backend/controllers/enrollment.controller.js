@@ -245,9 +245,23 @@ exports.saveVideoProgress = async (req, res) => {
   try {
     const { courseId, sectionId, position, duration } = req.body;
     const userId = req.user.userId;
+    const userRole = req.user.role;
 
     const enrollment = await Enrollment.findOne({ userId, courseId });
-    if (!enrollment) return res.status(404).json({ message: 'Enrollment not found' });
+    if (!enrollment) {
+      // Admins preview any course — no tracking needed
+      if (['admin', 'super_admin'].includes(userRole)) {
+        return res.status(200).json({ message: 'Preview mode — progress not tracked', progress: 0 });
+      }
+      // Instructors/teachers viewing their own course — no tracking needed
+      if (['instructor', 'teacher'].includes(userRole)) {
+        const course = await Course.findById(courseId, 'teacherId');
+        if (course && course.teacherId && course.teacherId.toString() === userId.toString()) {
+          return res.status(200).json({ message: 'Own course preview — progress not tracked', progress: 0 });
+        }
+      }
+      return res.status(404).json({ message: 'Enrollment not found' });
+    }
 
     enrollment.lastAccessedSectionId = sectionId;
     enrollment.lastAccessedAt = new Date();
