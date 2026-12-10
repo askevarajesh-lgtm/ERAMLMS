@@ -136,16 +136,24 @@ export const getvideo=(page,limit,user)=>(dispatch)=>{
 export const patchProduct=(id,data)=>(dispatch)=>{
   const token = JSON.parse(localStorage.getItem('user'))?.token || "";
   dispatch({type:PRODUCT_REQUEST})
-  fetch(`${process.env.REACT_APP_API_URL}/api/courses/${id}`,{
+  return fetch(`${process.env.REACT_APP_API_URL}/api/courses/${id}`,{
     method:"PATCH",
     headers:{
       "Content-Type":"application/json",
       Authorization:`Bearer ${token}`
     },
     body:JSON.stringify(data)
-  }).then(res=>res.json()).then((res)=>{console.log("patch data is",res);
-      dispatch({type:PATCH_PRODUCT_SUCCESS,payload:res})
-  }).catch(e=>console.log(e))
+  }).then(async (res)=>{
+    const body = await res.json().catch(()=>({}));
+    if (!res.ok) {
+      throw new Error(body.message || body.error || (res.status === 413 ? "Course data is too large to save" : `Save failed (${res.status})`));
+    }
+    dispatch({type:PATCH_PRODUCT_SUCCESS,payload:body});
+    return body;
+  }).catch(e=>{
+    dispatch({type:PRODUCT_FAILURE});
+    throw e;
+  })
 }
 export const patchUser=(id,data)=>(dispatch)=>{
   const token = JSON.parse(localStorage.getItem('user'))?.token || "";

@@ -293,7 +293,7 @@ const EditPage = () => {
   };
 
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!detail.title.trim()) {
       toast({ title: "Title is required", status: "error", duration: 3000 });
       return;
@@ -303,11 +303,16 @@ const EditPage = () => {
       ...detail,
       sections: sections};
 
-    dispatch(patchProduct(id, payload));
-    toast({ title: "Course saved successfully!", status: "success", duration: 3000 });
-    setTimeout(() => {
-      navigate("/Teacher/courses");
-    }, 1000);
+    try {
+      await dispatch(patchProduct(id, payload));
+      toast({ title: "Course saved successfully!", status: "success", duration: 3000 });
+      setTimeout(() => {
+        navigate("/Teacher/courses");
+      }, 1000);
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Failed to save course", description: err.message, status: "error", duration: 5000 });
+    }
   };
 
   if (isLoading) {
