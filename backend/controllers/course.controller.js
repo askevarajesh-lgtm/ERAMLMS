@@ -284,6 +284,7 @@ exports.updateCourse = async (req, res) => {
 
     res.status(200).json(updatedCourse);
   } catch (err) {
+    console.error('updateCourse failed:', err.message);
     if (err.code === 11000) {
       return res.status(400).json({ message: 'Course name already taken' });
     }

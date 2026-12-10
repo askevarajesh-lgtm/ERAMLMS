@@ -123,7 +123,22 @@ app.use(cors({
   },
   credentials: true
 }));
-app.use(express.json());
+// Course saves send every section (incl. transcripts & quiz arrays) in one PATCH,
+// which easily exceeds Express's 100kb default and gets rejected with 413.
+// Log course write requests (status + body size) so failed saves are visible in the server log
+app.use('/api/courses', (req, res, next) => {
+  if (req.method !== 'GET') {
+    const started = Date.now();
+    res.on('finish', () => {
+      console.log(`[course-write] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${req.headers['content-length'] || 0} bytes, ${Date.now() - started}ms)`);
+    });
+  }
+  next();
+});
+// Course saves send every section (incl. transcripts & quiz arrays) in one PATCH,
+// which easily exceeds Express's 100kb default and gets rejected with 413.
+app.use(express.json({ limit: process.env.JSON_BODY_LIMIT || '50mb' }));
+app.use(express.urlencoded({ extended: true, limit: process.env.JSON_BODY_LIMIT || '50mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Serve MongoDB-stored files

@@ -146,7 +146,13 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
         <Heading size="md">Question {currentQuestion + 1} of {randomizedQuestions.length}</Heading>
         <Text fontSize="lg" fontWeight="bold">{currentQuizData.question}</Text>
         
-        <RadioGroup onChange={(val) => setSelectedOption(parseInt(val))} value={selectedOption?.toString()}>
+        {/* value must never be undefined (that makes RadioGroup uncontrolled and it keeps the
+            previous question's choice); the key also gives each question a fresh group */}
+        <RadioGroup
+          key={currentQuestion}
+          onChange={(val) => setSelectedOption(parseInt(val))}
+          value={selectedOption === null ? "" : String(selectedOption)}
+        >
           <Stack spacing={4}>
             {currentQuizData.options.map((opt, idx) => (
               <Radio key={idx} value={idx.toString()}>{opt}</Radio>

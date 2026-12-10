@@ -62,9 +62,13 @@ const transcribeVideo = async (filePath) => {
     const whisperUrl = `http://127.0.0.1:${whisperPort}/transcribe`;
     console.log(`Sending upload payload to local FastAPI whisper service at ${whisperUrl}`);
 
+    // Without a timeout a hung Whisper service would block the upload forever;
+    // on timeout we fall through to the OpenAI fallback below.
+    const whisperTimeoutMs = parseInt(process.env.WHISPER_TIMEOUT_MS) || 10 * 60 * 1000;
     const response = await fetch(whisperUrl, {
       method: 'POST',
-      body: formData
+      body: formData,
+      signal: AbortSignal.timeout(whisperTimeoutMs)
     });
 
     if (response.ok) {
