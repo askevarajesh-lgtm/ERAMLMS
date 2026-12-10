@@ -92,6 +92,7 @@ const EditPage = () => {
     transcript: "",
     isVideoUpload: false});
   const [isUploading, setIsUploading] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Fetch course details, sections, categories, and teachers on mount
   useEffect(() => {
@@ -206,7 +207,16 @@ const EditPage = () => {
         type: isPdf ? 'documentation' : (isVideo ? 'video' : prev.type),
         isVideoUpload: isVideo
       }));
-      toast({ title: "File uploaded successfully!", status: "success", duration: 3000 });
+      if (isVideo && !res.data.transcript) {
+        toast({
+          title: "Video uploaded, but no transcript was generated",
+          description: "Quiz generation and AI chat won't cover this video. You can paste a transcript in the Video Transcript box before saving.",
+          status: "warning",
+          duration: 8000
+        });
+      } else {
+        toast({ title: "File uploaded successfully!", status: "success", duration: 3000 });
+      }
     } catch (err) {
       console.error(err);
       toast({ title: "Upload failed. Please try again.", status: "error", duration: 3000 });
@@ -323,6 +333,7 @@ const EditPage = () => {
   };
 
   const handleSubmit = async () => {
+    if (isSaving) return; // ignore repeat clicks while a save is in progress
     if (!detail.title.trim()) {
       toast({ title: "Title is required", status: "error", duration: 3000 });
       return;
@@ -332,6 +343,7 @@ const EditPage = () => {
       ...detail,
       sections: sections};
 
+    setIsSaving(true);
     try {
       await dispatch(patchProduct(id, payload));
       toast({ title: "Course saved successfully!", status: "success", duration: 3000 });
@@ -341,6 +353,7 @@ const EditPage = () => {
     } catch (err) {
       console.error(err);
       toast({ title: "Failed to save course", description: err.message, status: "error", duration: 5000 });
+      setIsSaving(false);
     }
   };
 
@@ -633,6 +646,9 @@ const EditPage = () => {
           w="full"
           borderRadius="xl"
           onClick={handleSubmit}
+          isLoading={isSaving}
+          loadingText="Saving course... generating quiz, please wait"
+          isDisabled={isUploading}
           boxShadow="lg"
           fontWeight="bold"
         >

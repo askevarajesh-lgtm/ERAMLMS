@@ -328,12 +328,28 @@ export default function SinglePage() {
   const playlistHoverBg = useColorModeValue("gray.100", "whiteAlpha.300");
   const playlistBg = useColorModeValue("gray.50", "whiteAlpha.50");
 
+  // Transcript panel colours (readable in both light and dark mode)
+  const transcriptBg = useColorModeValue("rgba(107, 70, 193, 0.05)", "whiteAlpha.100");
+  const transcriptBorder = useColorModeValue("purple.100", "whiteAlpha.200");
+  const transcriptHeading = useColorModeValue("purple.800", "purple.200");
+  const transcriptText = useColorModeValue("gray.700", "gray.200");
+
   const [res, setRes] = useState({});
   const [recommendedCourses, setRecommendedCourses] = useState([]);
   const { toast } = useModalToast();
   const [enrollment, setEnrollment] = useState(null);
   const [showQuiz, setShowQuiz] = useState(false);
   const [selectedSection, setSelectedSection] = useState(null);
+  // Transcript is collapsed by default; the viewer's choice is remembered in this browser
+  const [showTranscript, setShowTranscript] = useState(() => {
+    try { return localStorage.getItem('showTranscript') === 'true'; } catch { return false; }
+  });
+  const toggleTranscript = () => {
+    setShowTranscript(prev => {
+      try { localStorage.setItem('showTranscript', String(!prev)); } catch { /* storage unavailable */ }
+      return !prev;
+    });
+  };
   const [loading, setLoading] = useState(true);
   const [isGeneratingQuiz, setIsGeneratingQuiz] = useState(false);
   const [error, setError] = useState(null);
@@ -659,10 +675,28 @@ export default function SinglePage() {
         vp => vp.sectionId.toString() === selectedSection._id.toString()
       )?.position || 0;
 
+      const hasTranscript = Boolean(selectedSection.transcript && selectedSection.transcript.trim());
+      const isTranscriptOpen = hasTranscript && showTranscript;
+
       return (
+        <VStack spacing={3} align="stretch" w="full">
+        {hasTranscript && (
+          <Flex justify="flex-end">
+            <Button
+              size="sm"
+              variant={isTranscriptOpen ? "solid" : "outline"}
+              colorScheme="purple"
+              borderRadius="full"
+              onClick={toggleTranscript}
+              aria-expanded={isTranscriptOpen}
+            >
+              {isTranscriptOpen ? "Hide transcript" : "🗣️ Show transcript"}
+            </Button>
+          </Flex>
+        )}
         <Flex direction={{ base: "column", lg: "row" }} gap={6} align="stretch" w="full">
           {/* Video Aspect Frame */}
-          <Box flex={selectedSection.transcript ? 3 : 1} position="relative" pb="56.25%" h={0} overflow="hidden" borderRadius="2xl" boxShadow="2xl">
+          <Box flex={isTranscriptOpen ? 3 : 1} position="relative" pb="56.25%" h={0} overflow="hidden" borderRadius="2xl" boxShadow="2xl">
             {selectedSection.isVideoUpload ? (
               <LocalVideoResumer
                 key={selectedSection._id}
@@ -685,30 +719,31 @@ export default function SinglePage() {
           </Box>
 
           {/* Premium Glassmorphic Transcript Panel */}
-          {selectedSection.transcript && (
-            <Box 
-              flex={1.2} 
+          {isTranscriptOpen && (
+            <Box
+              flex={1.2}
               p={6} 
-              bg="rgba(107, 70, 193, 0.05)" 
+              bg={transcriptBg}
               backdropFilter="blur(8px)"
-              borderRadius="2xl" 
-              border="1px solid" 
-              borderColor="purple.100" 
+              borderRadius="2xl"
+              border="1px solid"
+              borderColor={transcriptBorder}
               boxShadow="inner"
               maxH={{ base: "300px", lg: "450px" }}
               overflowY="auto"
               display="flex"
               flexDirection="column"
             >
-              <Heading size="xs" color="purple.800" mb={3} textTransform="uppercase" letterSpacing="1px" display="flex" alignItems="center" gap={2}>
+              <Heading size="xs" color={transcriptHeading} mb={3} textTransform="uppercase" letterSpacing="1px" display="flex" alignItems="center" gap={2}>
                 🗣️ Lecture Transcript
               </Heading>
-              <Text fontSize="xs" lineHeight="relaxed" color="gray.700" textAlign="justify" whiteSpace="pre-wrap">
+              <Text fontSize="xs" lineHeight="relaxed" color={transcriptText} textAlign="justify" whiteSpace="pre-wrap">
                 {selectedSection.transcript}
               </Text>
             </Box>
           )}
         </Flex>
+        </VStack>
       );
     }
 
