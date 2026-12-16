@@ -45,6 +45,7 @@ import { FaPlayCircle, FaFilePdf, FaBrain } from "react-icons/fa";
 import React, { useState, useEffect } from "react";
 import { DEPARTMENTS } from "../../constants/departments";
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, EditIcon, AddIcon } from "@chakra-ui/icons";
+import { Settings, Sparkles, Upload, Link2, FileText, HelpCircle } from "lucide-react";
 import axios from "axios";
 import "./edit.css";
 import AdminNavTop from "../AdminNavTop";
@@ -357,15 +358,15 @@ const EditPage = () => {
     }
   };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const textSub = useColorModeValue("gray.500", "gray.400");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.200", "gray.700");
+  const bgMain = "transparent";
+  const textMain = "app.text";
+  const textSub = "app.textMuted";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
   const headerText = useColorModeValue("purple.800", "purple.200");
-  const modalBg = useColorModeValue("white", "gray.800");
-  const inputBg = useColorModeValue("white", "gray.700");
-  const hoverBg = useColorModeValue("purple.50", "whiteAlpha.100");
+  const modalBg = "app.surface";
+  const inputBg = "app.raised";
+  const hoverBg = "app.raised";
   const sectionBg = useColorModeValue("gray.50", "gray.700");
   const activeSectionBg = useColorModeValue("purple.50", "purple.900");
   const blueBg1 = useColorModeValue("blue.50", "blue.900");
@@ -380,13 +381,16 @@ const EditPage = () => {
   }
 
   return (
-    <Box minH="100vh" bg={bgMain} pb={10}>
-      <AdminNavTop />
-      
-      <Box maxW="1200px" mx="auto" px={6} pt="100px">
-        <Heading size="lg" mb={6} color={headerText} fontWeight="800">
-          ⚙️ Edit Corporate Course Settings (Admin Mode)
-        </Heading>
+    <Box bg={bgMain} pb={10} w="100%">
+      <Box w="100%">
+        <Flex align="center" gap={2.5} mb={6}>
+          <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
+            <Settings size={20} />
+          </Box>
+          <Heading size="lg" color={headerText} fontWeight="800">
+            Edit Corporate Course Settings (Admin Mode)
+          </Heading>
+        </Flex>
 
         <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={8} alignItems="start">
           {/* Metadata Card */}
@@ -548,9 +552,10 @@ const EditPage = () => {
                     colorScheme="teal" 
                     variant="outline"
                     borderRadius="full"
+                    leftIcon={<Sparkles size={14} />}
                     onClick={handleGenerateFinalQuiz}
                   >
-                    ✨ Generate AI Quiz
+                    Generate AI Quiz
                   </Button>
                   <Button 
                     size="sm" 
@@ -607,8 +612,10 @@ const EditPage = () => {
                             {sec.title}
                           </Td>
                           <Td>
-                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : "orange"} borderRadius="full" fontSize="10px">
-                              {sec.type === "video" ? (sec.isVideoUpload ? "📤 Uploaded" : "🔗 YouTube") : sec.type === "quiz" ? "📝 Quiz" : "📄 PDF"}
+                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : "orange"} borderRadius="full" fontSize="10px" px={2.5} py={0.5}>
+                              <Flex align="center" gap={1} display="inline-flex">
+                                {sec.type === "video" ? (sec.isVideoUpload ? <><Upload size={11} /><span>Uploaded</span></> : <><Link2 size={11} /><span>YouTube</span></>) : sec.type === "quiz" ? <><HelpCircle size={11} /><span>Quiz</span></> : <><FileText size={11} /><span>PDF</span></>}
+                              </Flex>
                             </Badge>
                           </Td>
                           <Td textAlign="right">
@@ -668,7 +675,7 @@ const EditPage = () => {
           >
             <Flex align="center" gap={3}>
               <Icon as={editingIndex >= 0 ? EditIcon : AddIcon} w={5} h={5} />
-              <Text>{editingIndex >= 0 ? "📝 Replace / Edit Lesson Module" : "📤 Add Content Module"}</Text>
+              <Text>{editingIndex >= 0 ? "Replace / Edit Lesson Module" : "Add Content Module"}</Text>
             </Flex>
           </ModalHeader>
           <ModalCloseButton color="white" mt={1} />
@@ -747,7 +754,10 @@ const EditPage = () => {
                         transition="all 0.2s"
                         onClick={() => setSectionForm(prev => ({ ...prev, isVideoUpload: false, content: "", transcript: "" }))}
                       >
-                        <Text fontSize="sm" fontWeight="bold" color={!sectionForm.isVideoUpload ? 'blue.400' : textSub}>🔗 YouTube URL</Text>
+                        <Flex align="center" justify="center" gap={2} fontSize="sm" fontWeight="bold" color={!sectionForm.isVideoUpload ? 'blue.400' : textSub}>
+                          <Link2 size={15} />
+                          <span>YouTube URL</span>
+                        </Flex>
                       </Box>
                       <Box 
                         as="button" p={3} borderRadius="lg" border="2px solid" 
@@ -757,7 +767,10 @@ const EditPage = () => {
                         transition="all 0.2s"
                         onClick={() => setSectionForm(prev => ({ ...prev, isVideoUpload: true, content: "", transcript: "" }))}
                       >
-                        <Text fontSize="sm" fontWeight="bold" color={sectionForm.isVideoUpload ? 'blue.400' : textSub}>📤 Upload File</Text>
+                        <Flex align="center" justify="center" gap={2} fontSize="sm" fontWeight="bold" color={sectionForm.isVideoUpload ? 'blue.400' : textSub}>
+                          <Upload size={15} />
+                          <span>Upload File</span>
+                        </Flex>
                       </Box>
                     </Grid>
                   </FormControl>

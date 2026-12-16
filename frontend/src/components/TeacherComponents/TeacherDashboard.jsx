@@ -1,6 +1,18 @@
 /* eslint-disable */
 /* eslint-disable no-restricted-globals, no-undef */
 import React, { useEffect, useState } from 'react';
+import { Select as AntSelect, DatePicker } from 'antd';
+import dayjs from 'dayjs';
+import {
+  GraduationCap,
+  TrendingUp,
+  Brain,
+  Mic,
+  Lock,
+  Play,
+  Pencil,
+  Trash2,
+} from 'lucide-react';
 import { 
   Box, 
   Flex, 
@@ -76,15 +88,15 @@ const TeacherDashboard = () => {
   
   const [lnaTelemetry, setLnaTelemetry] = useState(null);
 
-  const bgMain = useColorModeValue("gray.50", "gray.900");
-  const cardBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
-  const cardBorder = useColorModeValue("gray.100", "rgba(255, 255, 255, 0.08)");
+  const bgMain = "transparent";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
   const headerWidgetBg = useColorModeValue("rgba(255, 255, 255, 0.45)", "rgba(15, 23, 42, 0.7)");
   const headerWidgetBorder = useColorModeValue("rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.08)");
   const statCardBg = useColorModeValue("rgba(255, 255, 255, 0.45)", "rgba(15, 23, 42, 0.65)");
   const statCardBorder = useColorModeValue("rgba(255, 255, 255, 0.5)", "rgba(255, 255, 255, 0.08)");
-  const headingColor = useColorModeValue("gray.800", "white");
-  const textColor = useColorModeValue("gray.500", "gray.300");
+  const headingColor = "app.text";
+  const textColor = "app.textMuted";
   const selectBg = useColorModeValue("gray.50", "rgba(15, 23, 42, 0.5)");
   const gridLineColor = useColorModeValue("rgba(0,0,0,0.05)", "rgba(255,255,255,0.05)");
   const lockedBg = useColorModeValue("gray.50", "rgba(255,255,255,0.04)");
@@ -281,7 +293,10 @@ const TeacherDashboard = () => {
         >
           <Box>
             <Badge colorScheme="blue" variant="subtle" px={3} py={1} borderRadius="full" fontSize="10px" fontWeight="800" mb={3} letterSpacing="0.5px">
-              🎓 Faculty Center
+              <Flex align="center" gap={1.5}>
+                <GraduationCap size={13} />
+                <span>Faculty Center</span>
+              </Flex>
             </Badge>
             <Heading size="lg" fontWeight="850" color={headingColor} letterSpacing="-1px">
               Welcome back, {userStore.name?.split(' ')[0]}
@@ -399,7 +414,7 @@ const TeacherDashboard = () => {
           >
             <Flex justify="space-between" align="center" mb={4}>
               <Text fontSize="lg" fontWeight="800" color={headingColor}>
-                📈 Employee Engagement Ratio
+                <Flex align="center" gap={2}><TrendingUp size={18} /><span>Employee Engagement Ratio</span></Flex>
               </Text>
               <Select 
                 w="150px" 
@@ -454,7 +469,7 @@ const TeacherDashboard = () => {
               <Flex justify="space-between" align="center" mb={4}>
                 <Box>
                   <Text fontSize="lg" fontWeight="800" color={headingColor}>
-                    🧠 Learning Needs Analysis (LNA)
+                    <Flex align="center" gap={2}><Brain size={18} /><span>Learning Needs Analysis (LNA)</span></Flex>
                   </Text>
                   <Text fontSize="xs" color={textColor} fontWeight="600">
                     Aggregated Course Difficulty Scores
@@ -543,7 +558,7 @@ const TeacherDashboard = () => {
         {/* Scheduled Training Webinars Widget */}
         <Box mb={10}>
           <Heading size="sm" mb={4} fontWeight="850" color={headingColor} letterSpacing="-0.3px">
-            🎙️ Scheduled Live Training & Webinars
+            <Flex align="center" gap={2}><Mic size={16} /><span>Scheduled Live Training & Webinars</span></Flex>
           </Heading>
           {sessions.length > 0 ? (
             <SimpleGrid columns={{ base: 1, md: 2, lg: 3 }} spacing={6}>
@@ -632,7 +647,7 @@ const TeacherDashboard = () => {
                           px={3}
                           textAlign="center"
                         >
-                          <Text fontSize="9px" fontWeight="800" color={textColor} letterSpacing="0.5px">🔒 OPENS IN {countdown}</Text>
+                          <Flex align="center" justify="center" gap={1} fontSize="9px" fontWeight="800" color={textColor} letterSpacing="0.5px"><Lock size={10} /><span>OPENS IN {countdown}</span></Flex>
                           <Text fontSize="8px" color={textColor} mt={0.5} opacity={0.7}>1 min after start</Text>
                         </Box>
                       )}
@@ -650,14 +665,14 @@ const TeacherDashboard = () => {
                         <MenuList minW="150px" bg={cardBg} borderColor={cardBorder} boxShadow="xl">
                           {!isUnlocked && (
                             <MenuItem onClick={() => handleStartImmediately(session._id)} fontWeight="600" color="green.500" _hover={{ bg: "green.50" }}>
-                              🚀 Start Immediately
+                              <Flex align="center" gap={1.5}><Play size={13} /><span>Start Immediately</span></Flex>
                             </MenuItem>
                           )}
                           <MenuItem onClick={() => handleEditSession(session)} fontWeight="600" _hover={{ bg: "blue.50", color: "blue.600" }}>
-                            ✏️ Edit Session
+                            <Flex align="center" gap={1.5}><Pencil size={13} /><span>Edit Session</span></Flex>
                           </MenuItem>
                           <MenuItem onClick={() => handleDeleteSession(session._id)} fontWeight="600" color="red.500" _hover={{ bg: "red.50" }}>
-                            🗑️ Cancel Session
+                            <Flex align="center" gap={1.5}><Trash2 size={13} /><span>Cancel Session</span></Flex>
                           </MenuItem>
                         </MenuList>
                       </Menu>
@@ -716,13 +731,19 @@ const TeacherDashboard = () => {
 
                 <SimpleGrid columns={2} gap={4}>
                   <FormControl isRequired>
-                    <FormLabel fontWeight="700" fontSize="xs" color="gray.600">Date & Time</FormLabel>
-                    <Input 
-                      type="datetime-local" 
-                      name="scheduledAt" 
-                      value={sessionForm.scheduledAt} 
-                      onChange={handleSessionChange}
-                      borderRadius="xl"
+                    <FormLabel fontWeight="700" fontSize="xs" color="app.textSecondary">Date & Time</FormLabel>
+                    <DatePicker
+                      showTime={{ format: "HH:mm" }}
+                      format="DD-MM-YYYY HH:mm"
+                      style={{ width: "100%" }}
+                      placeholder="Select date & time"
+                      value={sessionForm.scheduledAt ? dayjs(sessionForm.scheduledAt) : null}
+                      onChange={(dt) =>
+                        setSessionForm((prev) => ({
+                          ...prev,
+                          scheduledAt: dt ? dt.format("YYYY-MM-DDTHH:mm") : "",
+                        }))
+                      }
                     />
                   </FormControl>
 
@@ -740,18 +761,20 @@ const TeacherDashboard = () => {
                 </SimpleGrid>
 
                 <FormControl isRequired>
-                  <FormLabel fontWeight="700" fontSize="xs" color="gray.600">Target Department Sector Visibility</FormLabel>
-                  <Select 
-                    name="targetSector" 
-                    value={sessionForm.targetSector} 
-                    onChange={handleSessionChange}
-                    borderRadius="xl"
-                  >
-                    <option value="Global">Global (All Employees)</option>
-                    <option value="IT">IT Sector Only</option>
-                    <option value="Finance">Finance Sector Only</option>
-                    <option value="Workforce">Workforce Sector Only</option>
-                  </Select>
+                  <FormLabel fontWeight="700" fontSize="xs" color="app.textSecondary">Target Department Sector Visibility</FormLabel>
+                  <AntSelect
+                    style={{ width: "100%" }}
+                    value={sessionForm.targetSector}
+                    onChange={(val) =>
+                      setSessionForm((prev) => ({ ...prev, targetSector: val }))
+                    }
+                    options={[
+                      { value: "Global", label: "Global (All Employees)" },
+                      { value: "IT", label: "IT Sector Only" },
+                      { value: "Finance", label: "Finance Sector Only" },
+                      { value: "Workforce", label: "Workforce Sector Only" },
+                    ]}
+                  />
                 </FormControl>
               </Stack>
             </ModalBody>

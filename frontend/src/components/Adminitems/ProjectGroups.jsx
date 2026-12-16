@@ -46,6 +46,7 @@ import {
 } from "@chakra-ui/react";
 import { RepeatIcon, AddIcon, DeleteIcon } from "@chakra-ui/icons";
 import { FaBook, FaClock, FaUsers } from "react-icons/fa";
+import { Users, BarChart3, BookOpen, ClipboardList, UserCheck } from "lucide-react";
 
 import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
@@ -286,14 +287,14 @@ const ProjectGroups = () => {
 
   const metrics = activeGroupProgress ? getGroupMetrics(activeGroupProgress) : { total: 0, completed: 0, percentage: 0 };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const textSub = useColorModeValue("gray.500", "gray.400");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.100", "gray.700");
-  const tableHeaderBg = useColorModeValue("gray.50", "gray.700");
-  const inputBg = useColorModeValue("white", "gray.700");
-  const modalBg = useColorModeValue("white", "gray.800");
+  const bgMain = "transparent";
+  const textMain = "app.text";
+  const textSub = "app.textMuted";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
+  const tableHeaderBg = "app.raised";
+  const inputBg = "app.raised";
+  const modalBg = "app.surface";
 
   if (loading) {
     return (
@@ -305,24 +306,33 @@ const ProjectGroups = () => {
   }
 
   return (
-    <Box bg={bgMain} minH="100vh" pb={10} color={textMain}>
-      <Box pt="90px" px={{ base: 4, md: 8, lg: 10 }}>
+    <Box bg={bgMain} pb={10} color={textMain}>
+      <Box>
         
 
         <Tabs variant="soft-rounded" colorScheme="purple" mt={4}>
           <Flex justify="space-between" align="center" mb={6} wrap="wrap" gap={4}>
             <Box>
-              <Heading size="lg" fontWeight="900" letterSpacing="-0.5px" color={textMain}>
-                👥 Corporate Project Groups
-              </Heading>
+              <Flex align="center" gap={2.5}>
+                <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
+                  <Users size={22} />
+                </Box>
+                <Heading size="lg" fontWeight="900" letterSpacing="-0.5px" color={textMain}>
+                  Corporate Project Groups
+                </Heading>
+              </Flex>
               <Text fontSize="sm" color={textSub} mt={1} fontWeight="500">
                 Deploy and track targeted training curricula across specialized business squads
               </Text>
             </Box>
             
-            <TabList bg="white" p={1.5} borderRadius="2xl" border="1px solid" borderColor="gray.100" boxShadow="sm">
-              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl">👥 Manage Groups</Tab>
-              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl">📊 Compliance & Progress</Tab>
+            <TabList bg="app.surface" p={1.5} borderRadius="2xl" border="1px solid" borderColor="app.border" boxShadow="sm">
+              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
+                <Users size={14} /> Manage Groups
+              </Tab>
+              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
+                <BarChart3 size={14} /> Compliance & Progress
+              </Tab>
             </TabList>
           </Flex>
 
@@ -413,26 +423,20 @@ const ProjectGroups = () => {
                         <Button
                           flex={1}
                           size="sm"
-                          variant="outline"
-                          fontSize="11px"
-                          fontWeight="800"
-                          borderRadius="xl"
+                          variant="crmSecondary"
+                          leftIcon={<Users size={13} />}
                           onClick={() => handleOpenMembersModal(group)}
                         >
-                          👥 Members
+                          Members
                         </Button>
                         <Button
                           flex={1}
                           size="sm"
-                          bg="purple.50"
-                          color="purple.700"
-                          _hover={{ bg: "purple.100" }}
-                          fontSize="11px"
-                          fontWeight="800"
-                          borderRadius="xl"
+                          variant="crmPrimary"
+                          leftIcon={<BookOpen size={13} />}
                           onClick={() => handleOpenAssignModal(group)}
                         >
-                          📚 Assign Courses
+                          Assign Courses
                         </Button>
                       </Stack>
                     </Box>
@@ -474,7 +478,7 @@ const ProjectGroups = () => {
                       {activeGroupProgress && (
                         <VStack mt={6} align="start" spacing={4}>
                           <Badge colorScheme="purple" variant="subtle" px={3} py={1} borderRadius="full">
-                            📋 Roster Summary
+                            <Flex align="center" gap={1.5}><ClipboardList size={15} /><span>Roster Summary</span></Flex>
                           </Badge>
                           <Text fontSize="xs" color={textSub}>
                             {activeGroupProgress.description || "Active corporate training squad for specialized operations and curriculum onboarding."}
@@ -529,7 +533,7 @@ const ProjectGroups = () => {
                       <Flex justify="space-between" align="center" mb={4} px={2} wrap="wrap" gap={3}>
                         <Box flex={1} minW="250px">
                           <Heading size="sm" fontWeight="850" color={textMain}>
-                            👥 {activeGroupProgress.name} Training Compliance Table
+                            <Flex align="center" gap={2}><Users size={16} /><span>{activeGroupProgress.name} Training Compliance Table</span></Flex>
                           </Heading>
                           <Text fontSize="11px" color={textSub} mt={1}>
                             Real-time tracking of squad member progress, course syllabus, and designated instructors
@@ -676,7 +680,7 @@ const ProjectGroups = () => {
                                     </Td>
                                     <Td borderBottom="1px solid" borderColor={cardBorder}>
                                       <Badge variant="outline" colorScheme="purple" fontSize="9px" px={2} borderRadius="md" fontWeight="bold">
-                                        👨‍🏫 {mentorObj ? (mentorObj.fullName || mentorObj) : 'Not Assigned'}
+                                        <Flex align="center" gap={1.5}><UserCheck size={13} /><span>{mentorObj ? (mentorObj.fullName || mentorObj) : 'Not Assigned'}</span></Flex>
                                       </Badge>
                                     </Td>
                                     <Td borderBottom="1px solid" borderColor={cardBorder}>
@@ -760,7 +764,7 @@ const ProjectGroups = () => {
         <ModalOverlay />
         <ModalContent borderRadius="2xl" p={2} bg={modalBg} color={textMain}>
           <ModalHeader fontWeight="900" letterSpacing="-0.5px">
-            📚 Assign Training to {selectedGroup?.name}
+            <Flex align="center" gap={2}><BookOpen size={18} /><span>Assign Training to {selectedGroup?.name}</span></Flex>
           </ModalHeader>
           <ModalCloseButton />
           <ModalBody>
@@ -836,7 +840,7 @@ const ProjectGroups = () => {
         <ModalOverlay />
         <ModalContent borderRadius="2xl" p={2} maxH="85vh" bg={modalBg} color={textMain}>
           <ModalHeader fontWeight="900" letterSpacing="-0.5px">
-            👥 Manage Roster: {selectedGroup?.name}
+            <Flex align="center" gap={2}><Users size={18} /><span>Manage Roster: {selectedGroup?.name}</span></Flex>
           </ModalHeader>
           <ModalCloseButton />
           <ModalBody overflowY="auto">

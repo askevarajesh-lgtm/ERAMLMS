@@ -1,6 +1,7 @@
 /* eslint-disable */
 import React, { useEffect, useState } from "react";
 import { Box, Flex, Heading, Text, Badge, Spinner, useColorModeValue } from "@chakra-ui/react";
+import { FolderOpen } from "lucide-react";
 import Slider from "react-slick";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -98,7 +99,10 @@ const InProgressCarousel = () => {
           textTransform="uppercase"
           mb={3}
         >
-          📂 Enrolled Modules
+          <Flex align="center" gap={1.5}>
+            <FolderOpen size={12} />
+            <span>Enrolled Modules</span>
+          </Flex>
         </Badge>
         <Heading
           fontSize={{ base: "2xl", md: "3xl" }}

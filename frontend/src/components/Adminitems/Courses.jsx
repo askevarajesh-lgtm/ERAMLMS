@@ -41,6 +41,32 @@ import { Link, useNavigate } from "react-router-dom";
 import { DEPARTMENTS } from "../../constants/departments";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
 import { AddIcon, EditIcon } from "@chakra-ui/icons";
+import AddCourse from "./AddCourse";
+import { Select as AntSelect, DatePicker, Table as AntTable, Dropdown as AntDropdown, Tag as AntTag } from "antd";
+import {
+  MoreVertical,
+  Edit3,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
+import dayjs from "dayjs";
+import {
+  BookOpen,
+  Package,
+  Building2,
+  Lock,
+  Unlock,
+  Target,
+  Globe,
+  Ban,
+  Users,
+  CheckCircle2,
+  BarChart3,
+  Send,
+  User,
+  Download,
+  Clock,
+} from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import convertDateFormat, {
   deleteProduct,
@@ -62,10 +88,12 @@ const Courses = () => {
   const [order, setOrder] = useState("desc");
   const [sortBy, setSortBy] = useState("createdAt");
   const [companies, setCompanies] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const limit = 4;
   const userRole = useSelector(state => state.UserReducer.role);
+  const { isOpen: isCreateCourseOpen, onOpen: onCreateCourseOpen, onClose: onCreateCourseClose } = useDisclosure();
   const fileInputRef = useRef(null);
   const bundleContainerBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
   const bundleContainerBorder = useColorModeValue("purple.100", "rgba(255, 255, 255, 0.08)");
@@ -139,6 +167,12 @@ const Courses = () => {
       console.error("Failed to load all courses raw list", err);
     }
   };
+
+  useEffect(() => {
+    axios.get(`${process.env.REACT_APP_API_URL}/api/categories`)
+      .then((res) => setCategories(Array.isArray(res.data) ? res.data : []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (activeTab === "bundles") {
@@ -510,224 +544,267 @@ const Courses = () => {
         <AdminNavTop handleSearch={handleSearch} />
 
         {/* PREMIUM SUB-TAB BAR */}
-        <Flex gap={3} my={6} borderBottom="2px solid" borderColor={bundleContainerBorder} pb={3} px={4}>
-          <Button 
-            variant={activeTab === "courses" ? "solid" : "ghost"}
-            colorScheme={activeTab === "courses" ? "purple" : "gray"}
+        <Flex gap={3} my={6} borderBottom="1px solid" borderColor="app.border" pb={4}>
+          <Button
+            variant={activeTab === "courses" ? "crmPrimary" : "crmSecondary"}
+            size="sm"
+            leftIcon={<BookOpen size={15} />}
             onClick={() => setActiveTab("courses")}
-            borderRadius="xl"
-            fontWeight="bold"
-            px={6}
+            px={5}
           >
-            📚 Active Courses
+            Active Courses
           </Button>
-          <Button 
-            variant={activeTab === "bundles" ? "solid" : "ghost"}
-            colorScheme={activeTab === "bundles" ? "purple" : "gray"}
+          <Button
+            variant={activeTab === "bundles" ? "crmPrimary" : "crmSecondary"}
+            size="sm"
+            leftIcon={<Package size={15} />}
             onClick={() => setActiveTab("bundles")}
-            borderRadius="xl"
-            fontWeight="bold"
-            px={6}
+            px={5}
           >
-            📦 Course Bundles
+            Course Bundles
           </Button>
         </Flex>
 
         {activeTab === "courses" ? (
           <Box className={`course ${courseSize}`}>
-            <Grid
-              templateColumns={{
-                xl: "repeat(3,20% 60% 20%)",
-                lg: "repeat(3,20% 60% 20%)",
-                base: "repeat(1,1fr)",
-              }}
-              gap={{ xl: 0, lg: 0, base: 7 }}
+            <Flex
+              align="center"
+              justify="space-between"
+              flexWrap="wrap"
+              gap={4}
+              mb={4}
             >
-              <Text fontWeight={"bold"}>Course Management</Text>
-              <Flex gap={4}>
+              <Text fontWeight="bold" fontSize="lg" color={headingColor}>Course Management</Text>
+              <Flex gap={3} flexWrap="wrap" align="center">
                 {userRole === "super_admin" && (
-                  <Select
-                    size="sm"
-                    borderRadius="xl"
-                    w="150px"
-                    onChange={(e) => setSelectedCompany(e.target.value)}
+                  <AntSelect
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
                     placeholder="All Branches"
-                  >
-                    {companies.map(c => (
-                      <option key={c.companyId} value={c.companyId}>{c.companyName}</option>
-                    ))}
-                  </Select>
+                    style={{ width: 170 }}
+                    value={selectedCompany || undefined}
+                    onChange={(val) => setSelectedCompany(val || "")}
+                    options={companies.map(c => ({ value: c.companyId, label: c.companyName }))}
+                  />
                 )}
-                <Select
-                  size="sm"
-                  borderRadius="xl"
-                  w={{ base: "100%", md: "150px" }}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
+                <AntSelect
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
                   placeholder="All Departments"
-                >
-                  {DEPARTMENTS.map((dept) => (
-                    <option key={dept} value={dept}>{dept}</option>
-                  ))}
-                </Select>
-                <Select
-                  size="sm"
-                  borderRadius="xl"
-                  w="200px"
-                  onChange={handleSelect}
+                  style={{ width: 175 }}
+                  value={selectedCategory || undefined}
+                  onChange={(val) => setSelectedCategory(val || "")}
+                  options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                />
+                <AntSelect
+                  style={{ width: 195 }}
                   defaultValue="createdAt_desc"
-                >
-                  <option value="createdAt_desc">📅 Latest First (Default)</option>
-                  <option value="createdAt_asc">📅 Oldest First</option>
-                  <option value="title_asc">🔤 Title A → Z</option>
-                  <option value="title_desc">🔤 Title Z → A</option>
-                </Select>
-              </Flex>
-              <Box fontWeight={"bold"} display="flex" gap={2} flexDirection={{ base: "column", xl: "row" }}>
-                <Button as={Link} to="/admin/addCourse" colorScheme="purple" size="sm" borderRadius="xl">
+                  onChange={(val) => handleSelect({ target: { value: val } })}
+                  options={[
+                    { value: "createdAt_desc", label: "Latest First (Default)" },
+                    { value: "createdAt_asc", label: "Oldest First" },
+                    { value: "title_asc", label: "Title A → Z" },
+                    { value: "title_desc", label: "Title Z → A" },
+                  ]}
+                />
+                <Button onClick={onCreateCourseOpen} variant="crmPrimary" size="sm" whiteSpace="nowrap">
                   + Create Course
                 </Button>
-                <Button colorScheme="green" size="sm" borderRadius="xl" onClick={handleDownloadTemplate} variant="outline">
+                <Button variant="crmSecondary" size="sm" whiteSpace="nowrap" onClick={handleDownloadTemplate}>
                   Download Template
                 </Button>
-                <Button colorScheme="green" size="sm" borderRadius="xl" onClick={() => fileInputRef.current?.click()}>
+                <Button variant="crmSecondary" size="sm" whiteSpace="nowrap" onClick={() => fileInputRef.current?.click()}>
                   Excel Upload
                 </Button>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  style={{ display: "none" }} 
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  style={{ display: "none" }}
                   accept=".xlsx, .xls, .zip"
-                  onChange={handleFileUpload} 
+                  onChange={handleFileUpload}
                 />
-              </Box>
-            </Grid>
+              </Flex>
+            </Flex>
             <Box
-              w={{ xl: "100%", lg: "90%", md: "80%", base: "80%" }}
-              overflowX="auto"
+              w="100%"
+              bg="app.surface"
+              border="1px solid"
+              borderColor="app.border"
+              borderRadius="2xl"
+              overflow="hidden"
+              boxShadow="sm"
+              mb={4}
             >
-              <Table
-                variant="striped"
-                borderRadius="md"
-                w="100%"
-                size={tableSize}
-              >
-                <Thead>
-                  <Tr>
-                    <Th>Title</Th>
-                    <Th>Date</Th>
-                    <Th>Category</Th>
-                    <Th>Description</Th>
-                    <Th>Instructor</Th>
-                    <Th>Actions & Privacy</Th>
-                  </Tr>
-                </Thead>
-                {coursesList?.length > 0 &&
-                  coursesList?.map((el, i) => {
-                    return (
-                      <Tbody key={i}>
-                        <Tr>
-                          <Td>
-                            <VStack align="flex-start" spacing={1.5}>
-                              <Text fontWeight="800" fontSize="sm" color={headingColor}>{el?.title}</Text>
-                              {userRole === "super_admin" && el?.companyId && (
-                                <Badge colorScheme="purple" variant="outline" fontSize="9px">
-                                  🏢 BRANCH: {companies.find(c => c.companyId === el.companyId)?.companyName || "Unknown"}
-                                </Badge>
-                              )}
-                              <HStack spacing={1.5} wrap="wrap">
-                                {el?.isInviteOnly ? (
-                                  <Badge colorScheme="orange" variant="solid" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    🔒 PRIVATE
-                                  </Badge>
-                                ) : (
-                                  <Badge colorScheme="green" variant="solid" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    🔓 PUBLIC
-                                  </Badge>
-                                )}
-                                
-                                {el?.isInviteOnly ? (
-                                  <Badge colorScheme="purple" variant="subtle" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    🎯 COMPLIANCE
-                                  </Badge>
-                                ) : (
-                                  <Badge colorScheme="gray" variant="subtle" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    🌐 STANDARD
-                                  </Badge>
-                                )}
-
-                                {el?.isDisabled && (
-                                  <Badge colorScheme="red" variant="solid" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    🛑 DISABLED
-                                  </Badge>
-                                )}
-
-                                {el?.targetSectors?.length > 0 && (
-                                  <Badge colorScheme="purple" variant="subtle" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                    👥 ASSIGNED: {el.targetSectors.join(', ')}
-                                  </Badge>
-                                )}
-                              </HStack>
-                            </VStack>
-                          </Td>
-                          <Td>{convertDateFormat(el?.createdAt)}</Td>
-                          <Td>{el?.category || "N/A"}</Td>
-                          <Td maxW="200px" isTruncated>{el?.description}</Td>
-                          <Td>{el?.teacher || el?.createdBy?.fullName || "Admin"}</Td>
-                          <Td>
-                            <VStack align="stretch" spacing={2}>
-                              <HStack spacing={2}>
-                                <Button
-                                  size="sm"
-                                  colorScheme="red"
-                                  variant="ghost"
-                                  onClick={() => handleDelete(el?._id, el?.title)}
-                                >
-                                  Delete
-                                </Button>
-                                <Link to={`/admin/edit/${el?._id}`}>
-                                  <Button size="sm" colorScheme="purple" variant="outline">
-                                    Edit Course
-                                  </Button>
-                                </Link>
-                              </HStack>
-                              
-                              <HStack spacing={2} wrap="wrap">
-                                <Button
-                                  size="xs"
-                                  colorScheme={el.isInviteOnly ? "orange" : "green"}
-                                  onClick={() => handleToggleInviteOnly(el._id)}
-                                >
-                                  {el.isInviteOnly ? "🔒 Private" : "🔓 Public"}
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme={el.isDisabled ? "green" : "red"}
-                                  onClick={() => handleToggleStatus(el._id)}
-                                >
-                                  {el.isDisabled ? "✅ Enable" : "🛑 Disable"}
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme="purple"
-                                  onClick={() => handleOpenAssignModal(el._id, el.title)}
-                                >
-                                  + Assign Training
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme="purple"
-                                  onClick={() => handleOpenProgressReport(el._id, el.title)}
-                                >
-                                  📊 Compliance
-                                </Button>
-                              </HStack>
-                            </VStack>
-                          </Td>
-                        </Tr>
-                      </Tbody>
-                    );
-                  })}
-              </Table>
+              <AntTable
+                rowKey="_id"
+                dataSource={coursesList || []}
+                pagination={false}
+                scroll={{ x: 900 }}
+                locale={{ emptyText: "No courses found." }}
+                columns={[
+                  {
+                    title: "Title",
+                    dataIndex: "title",
+                    key: "title",
+                    render: (_, el) => (
+                      <VStack align="flex-start" spacing={1.5}>
+                        <Text fontWeight="700" fontSize="sm" color={headingColor}>{el?.title}</Text>
+                        {userRole === "super_admin" && el?.companyId && (
+                          <AntTag
+                            color="purple"
+                            icon={<Building2 size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            {companies.find(c => c.companyId === el.companyId)?.companyName || "Unknown"}
+                          </AntTag>
+                        )}
+                        <Flex gap={1.5} wrap="wrap" align="center">
+                          {el?.isInviteOnly ? (
+                            <AntTag
+                              color="orange"
+                              icon={<Lock size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              Private
+                            </AntTag>
+                          ) : (
+                            <AntTag
+                              color="green"
+                              icon={<Unlock size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              Public
+                            </AntTag>
+                          )}
+                          {el?.isInviteOnly ? (
+                            <AntTag
+                              color="purple"
+                              icon={<Target size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              Compliance
+                            </AntTag>
+                          ) : (
+                            <AntTag
+                              color="default"
+                              icon={<Globe size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              Standard
+                            </AntTag>
+                          )}
+                          {el?.isDisabled && (
+                            <AntTag
+                              color="red"
+                              icon={<Ban size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              Disabled
+                            </AntTag>
+                          )}
+                          {el?.targetSectors?.length > 0 && (
+                            <AntTag
+                              color="geekblue"
+                              icon={<Users size={11} />}
+                              style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                            >
+                              {el.targetSectors.join(", ")}
+                            </AntTag>
+                          )}
+                        </Flex>
+                      </VStack>
+                    ),
+                  },
+                  {
+                    title: "Date",
+                    dataIndex: "createdAt",
+                    key: "createdAt",
+                    width: 120,
+                    render: (val) => convertDateFormat(val),
+                  },
+                  {
+                    title: "Category",
+                    dataIndex: "category",
+                    key: "category",
+                    width: 140,
+                    render: (val) => val || "N/A",
+                  },
+                  {
+                    title: "Description",
+                    dataIndex: "description",
+                    key: "description",
+                    ellipsis: true,
+                    render: (val) => <Text maxW="220px" isTruncated fontSize="sm">{val}</Text>,
+                  },
+                  {
+                    title: "Instructor",
+                    key: "instructor",
+                    width: 160,
+                    render: (_, el) => el?.teacher || el?.createdBy?.fullName || "Admin",
+                  },
+                  {
+                    title: "Actions",
+                    key: "actions",
+                    align: "right",
+                    width: 80,
+                    render: (_, el) => {
+                      const items = [
+                        {
+                          key: "edit",
+                          icon: <Edit3 size={14} />,
+                          label: <Link to={`/admin/edit/${el?._id}`}>Edit Course</Link>,
+                        },
+                        {
+                          key: "privacy",
+                          icon: el.isInviteOnly ? <Unlock size={14} /> : <Lock size={14} />,
+                          label: el.isInviteOnly ? "Make Public" : "Make Private",
+                          onClick: () => handleToggleInviteOnly(el._id),
+                        },
+                        {
+                          key: "status",
+                          icon: el.isDisabled ? <CheckCircle2 size={14} /> : <Ban size={14} />,
+                          label: el.isDisabled ? "Enable Course" : "Disable Course",
+                          onClick: () => handleToggleStatus(el._id),
+                        },
+                        {
+                          key: "assign",
+                          icon: <UserPlus size={14} />,
+                          label: "Assign Training",
+                          onClick: () => handleOpenAssignModal(el._id, el.title),
+                        },
+                        {
+                          key: "compliance",
+                          icon: <BarChart3 size={14} />,
+                          label: "Compliance Report",
+                          onClick: () => handleOpenProgressReport(el._id, el.title),
+                        },
+                        { type: "divider" },
+                        {
+                          key: "delete",
+                          danger: true,
+                          icon: <Trash2 size={14} />,
+                          label: "Delete Course",
+                          onClick: () => handleDelete(el?._id, el?.title),
+                        },
+                      ];
+                      return (
+                        <AntDropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
+                          <IconButton
+                            icon={<MoreVertical size={16} />}
+                            variant="ghost"
+                            size="sm"
+                            aria-label="Course actions"
+                            color="app.textMuted"
+                            _hover={{ bg: "app.raised", color: "app.text" }}
+                          />
+                        </AntDropdown>
+                      );
+                    },
+                  },
+                ]}
+              />
             </Box>
             <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
               <Button 
@@ -760,7 +837,10 @@ const Courses = () => {
           <Box bg={bundleContainerBg} borderRadius="3xl" p={6} border="1px solid" borderColor={bundleContainerBorder} boxShadow="sm" mx={4}>
             <Flex justify="space-between" align="center" mb={6} wrap="wrap" gap={4}>
               <VStack align="flex-start" spacing={1}>
-                <Heading size="md" color={headingColor} fontWeight="800">📦 Course Bundles Dashboard</Heading>
+                <Flex align="center" gap={2}>
+                  <Package size={20} />
+                  <Heading size="md" color={headingColor} fontWeight="800">Course Bundles Dashboard</Heading>
+                </Flex>
                 <Text fontSize="xs" color={textColor} fontWeight="600">Combine multiple courses together as unified compliance-tracked bundles.</Text>
               </VStack>
               <Button 
@@ -824,7 +904,7 @@ const Courses = () => {
                               fontSize="xs"
                               fontWeight="600"
                             >
-                              📚 {course.title}
+                              <Flex align="center" gap={1.5}><BookOpen size={13} /><span>{course.title}</span></Flex>
                             </Badge>
                           ))}
                         </Flex>
@@ -867,7 +947,7 @@ const Courses = () => {
                             _active={{ bgGradient: "linear(to-r, purple.600, purple.700)" }}
                             transition="all 0.2s"
                           >
-                            🚀 Invite Employee
+                            <Flex align="center" gap={1.5}><Send size={13} /><span>Invite Employee</span></Flex>
                           </Button>
                         </HStack>
                       </Flex>
@@ -886,7 +966,10 @@ const Courses = () => {
         <ModalContent borderRadius="2xl" overflow="hidden" boxShadow="2xl" bg={bundleContainerBg} color={headingColor}>
           <ModalHeader className="premium-gradient" color="white" py={5}>
             <VStack align="flex-start" spacing={1}>
-              <Text fontSize="lg" fontWeight="800">🎯 Assign Corporate Training</Text>
+              <Flex align="center" gap={2}>
+                <Target size={18} />
+                <Text fontSize="lg" fontWeight="800">Assign Corporate Training</Text>
+              </Flex>
               <Text fontSize="xs" opacity={0.9} fontWeight="semibold">Course: {activeCourseTitle}</Text>
             </VStack>
           </ModalHeader>
@@ -897,8 +980,8 @@ const Courses = () => {
                 <FormLabel fontWeight="700" color={headingColor} fontSize="sm">Assignment Mode</FormLabel>
                 <RadioGroup value={assignMode} onChange={setAssignMode} colorScheme="purple">
                   <HStack spacing={6}>
-                    <Radio value="individual">👤 Individual Employee</Radio>
-                    <Radio value="group">👥 Group / Department</Radio>
+                    <Radio value="individual"><Flex align="center" gap={1.5}><User size={14} /><span>Individual Employee</span></Flex></Radio>
+                    <Radio value="group"><Flex align="center" gap={1.5}><Users size={14} /><span>Group / Department</span></Flex></Radio>
                   </HStack>
                 </RadioGroup>
               </FormControl>
@@ -919,44 +1002,44 @@ const Courses = () => {
                   {userRole === "super_admin" && (
                     <FormControl isRequired mb={4}>
                       <FormLabel fontWeight="700" color={headingColor} fontSize="sm">Select Target Branch / Company</FormLabel>
-                      <Select 
-                        bg={bundleContainerBg} 
-                        borderRadius="xl" 
-                        value={assignCompany} 
-                        onChange={(e) => setAssignCompany(e.target.value)}
-                      >
-                        <option value="All">All Branches</option>
-                        {companies.map(c => (
-                          <option key={c.companyId} value={c.companyId}>{c.companyName}</option>
-                        ))}
-                      </Select>
+                      <AntSelect
+                        showSearch
+                        optionFilterProp="label"
+                        style={{ width: "100%" }}
+                        value={assignCompany}
+                        onChange={(val) => setAssignCompany(val)}
+                        options={[
+                          { value: "All", label: "All Branches" },
+                          ...companies.map((c) => ({ value: c.companyId, label: c.companyName })),
+                        ]}
+                      />
                     </FormControl>
                   )}
                   <FormControl isRequired>
                     <FormLabel fontWeight="700" color={headingColor} fontSize="sm">Select Target Department / Sector</FormLabel>
-                    <Select 
-                      bg={bundleContainerBg} 
-                      borderRadius="xl" 
-                      value={assignDept} 
-                      onChange={(e) => setAssignDept(e.target.value)}
-                    >
-                      <option value="All">All Corporate Departments</option>
-                      {categories.map((c) => (
-                        <option key={c._id} value={c.name}>{c.name}</option>
-                      ))}
-                    </Select>
+                    <AntSelect
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      value={assignDept}
+                      onChange={(val) => setAssignDept(val)}
+                      options={[
+                        { value: "All", label: "All Corporate Departments" },
+                        ...DEPARTMENTS.map((d) => ({ value: d, label: d })),
+                      ]}
+                    />
                   </FormControl>
                 </>
               )}
 
               <FormControl>
                 <FormLabel fontWeight="700" color={headingColor} fontSize="sm">Set Training Due Date (Optional)</FormLabel>
-                <Input 
-                  type="date" 
-                  bg={bundleContainerBg} 
-                  borderRadius="xl"
-                  value={assignDueDate} 
-                  onChange={(e) => setAssignDueDate(e.target.value)} 
+                <DatePicker
+                  format="DD-MM-YYYY"
+                  style={{ width: "100%" }}
+                  placeholder="Select due date"
+                  value={assignDueDate ? dayjs(assignDueDate, "YYYY-MM-DD") : null}
+                  onChange={(d) => setAssignDueDate(d ? d.format("YYYY-MM-DD") : "")}
                 />
                 <Text fontSize="xs" color={textColor} mt={1}>
                   Leave empty if there is no deadline. Overdue indicators will trigger automatically after this date.
@@ -964,7 +1047,7 @@ const Courses = () => {
               </FormControl>
             </VStack>
           </ModalBody>
-          <ModalFooter bg="gray.100" borderTop="1px solid" borderColor="gray.200" py={4}>
+          <ModalFooter py={4}>
             <Button variant="ghost" borderRadius="xl" onClick={onAssignClose} mr={3}>
               Cancel
             </Button>
@@ -986,79 +1069,82 @@ const Courses = () => {
       </Modal>
 
       {/* LIVE COMPLIANCE & PROGRESS REPORT MODAL */}
-      <Modal isOpen={isReportOpen} onClose={onReportClose} size="full">
-        <ModalOverlay backdropFilter="blur(8px)" />
-        <ModalContent m={6} borderRadius="3xl" overflow="hidden" boxShadow="2xl" bg={bundleContainerBg} color={headingColor}>
-          <ModalHeader className="premium-gradient" color="white" py={6}>
+      <Modal isOpen={isReportOpen} onClose={onReportClose} size="5xl" scrollBehavior="inside" isCentered>
+        <ModalOverlay backdropFilter="blur(6px)" />
+        <ModalContent maxW="1080px" w="92vw" h="80vh" maxH="82vh" borderRadius="2xl" overflow="hidden" boxShadow="2xl" bg="app.surface" color="app.text">
+          <ModalHeader
+            bgGradient="linear(to-r, #5546CC, #7C6FF7)"
+            color="white"
+            py={5}
+            px={6}
+            pr={14}
+            borderBottom="none"
+          >
             <Flex align="center" justify="space-between" wrap="wrap" gap={4}>
-              <VStack align="flex-start" spacing={1}>
-                <Heading size="md" fontWeight="800">📊 Compliance & Progress Dashboard</Heading>
-                <Text fontSize="sm" opacity={0.9} fontWeight="semibold">Real-time status for course: {activeCourseTitle}</Text>
+              <VStack align="flex-start" spacing={0.5}>
+                <Flex align="center" gap={2} color="white">
+                  <BarChart3 size={20} />
+                  <Heading size="md" fontWeight="800" color="white">Compliance & Progress Dashboard</Heading>
+                </Flex>
+                <Text fontSize="xs" color="whiteAlpha.900" fontWeight="500">
+                  Real-time status for course: {activeCourseTitle}
+                </Text>
               </VStack>
-              <HStack spacing={4} wrap="wrap">
-                <FormControl w="150px">
-                  <FormLabel fontSize="10px" m={0} opacity={0.8}>Start Date (From)</FormLabel>
-                  <Input 
-                    type="date" 
-                    size="sm" 
-                    bg="whiteAlpha.200" 
-                    border="none"
-                    color="white"
-                    value={reportStartDate}
-                    onChange={(e) => setReportStartDate(e.target.value)}
+
+              <HStack spacing={3} wrap="wrap" align="flex-end">
+                <FormControl w="155px">
+                  <FormLabel fontSize="11px" mb={1} color="whiteAlpha.900" fontWeight="600">Start Date (From)</FormLabel>
+                  <DatePicker
+                    size="small"
+                    format="DD-MM-YYYY"
+                    style={{ width: "100%" }}
+                    value={reportStartDate ? dayjs(reportStartDate, "YYYY-MM-DD") : null}
+                    onChange={(d) => setReportStartDate(d ? d.format("YYYY-MM-DD") : "")}
                   />
                 </FormControl>
-                <FormControl w="150px">
-                  <FormLabel fontSize="10px" m={0} opacity={0.8}>End Date (To)</FormLabel>
-                  <Input 
-                    type="date" 
-                    size="sm" 
-                    bg="whiteAlpha.200" 
-                    border="none"
-                    color="white"
-                    value={reportEndDate}
-                    onChange={(e) => setReportEndDate(e.target.value)}
+                <FormControl w="155px">
+                  <FormLabel fontSize="11px" mb={1} color="whiteAlpha.900" fontWeight="600">End Date (To)</FormLabel>
+                  <DatePicker
+                    size="small"
+                    format="DD-MM-YYYY"
+                    style={{ width: "100%" }}
+                    value={reportEndDate ? dayjs(reportEndDate, "YYYY-MM-DD") : null}
+                    onChange={(d) => setReportEndDate(d ? d.format("YYYY-MM-DD") : "")}
                   />
                 </FormControl>
-              </HStack>
-              
-              <HStack spacing={3}>
-                <Button 
-                  size="sm" 
-                  colorScheme="whiteAlpha" 
+                <Button
+                  size="sm"
+                  variant="crmSecondary"
                   onClick={handleDownloadCSV}
                 >
-                  📥 Download CSV Report
+                  <Flex align="center" gap={1.5}><Download size={14} /><span>Export CSV</span></Flex>
                 </Button>
-                <Button 
-                  size="sm" 
-                  colorScheme="whiteAlpha"
-                  bg={bundleContainerBg}
-                  color="purple.700"
-                  _hover={{ bg: 'gray.100' }}
+                <Button
+                  size="sm"
+                  variant="crmSecondary"
                   onClick={handleDownloadExcel}
                 >
-                  📥 Download styled XLSX Excel
+                  <Flex align="center" gap={1.5}><Download size={14} /><span>Export Excel</span></Flex>
                 </Button>
               </HStack>
             </Flex>
           </ModalHeader>
-          <ModalCloseButton color="white" top={6} />
-          <ModalBody p={8} overflowY="auto" bg={emptyBundleBg}>
+          <ModalCloseButton color="white" top={5} right={5} />
+          <ModalBody p={6} overflowY="auto" bg="app.bg">
             {isReportLoading ? (
               <VStack py={20} spacing={4}>
                 <Spinner size="xl" color="purple.500" />
-                <Text color={textColor} fontWeight="600">Generating compliance report...</Text>
+                <Text color="app.textMuted" fontWeight="600">Generating compliance report...</Text>
               </VStack>
             ) : enrollmentReport.length === 0 ? (
               <VStack py={20} spacing={2} textAlign="center">
-                <Text fontSize="xl" fontWeight="700" color={headingColor}>No Assignments Yet</Text>
-                <Text color={textColor}>This course has not been assigned or enrolled by any corporate employee yet.</Text>
+                <Text fontSize="xl" fontWeight="700" color="app.text">No Assignments Yet</Text>
+                <Text color="app.textMuted" fontSize="sm">This course has not been assigned or enrolled by any corporate employee yet.</Text>
               </VStack>
             ) : (
-              <Box overflowX="auto" bg={bundleContainerBg} borderRadius="2xl" boxShadow="sm" p={4} border="1px solid" borderColor={bundleContainerBorder}>
+              <Box overflowX="auto" bg="app.surface" borderRadius="2xl" boxShadow="sm" p={4} border="1px solid" borderColor="app.border">
                 <Table variant="simple" size="md">
-                  <Thead bg={emptyBundleBg}>
+                  <Thead bg="app.raised">
                     <Tr>
                       <Th fontWeight="800">Employee</Th>
                       <Th fontWeight="800">Department</Th>
@@ -1081,7 +1167,7 @@ const Courses = () => {
 
                       if (isOverdue) {
                         badgeColor = "red";
-                        statusText = "Overdue ⏰";
+                        statusText = "Overdue";
                       }
 
                       return (
@@ -1125,7 +1211,9 @@ const Courses = () => {
                           </Td>
                           <Td textAlign="center">
                             {isOverdue ? (
-                              <Badge colorScheme="red" variant="subtle" borderRadius="xl" px={2.5}>Yes ⏰</Badge>
+                              <Badge colorScheme="red" variant="subtle" borderRadius="xl" px={2.5}>
+                                <Flex align="center" gap={1}><Clock size={11} /><span>Yes</span></Flex>
+                              </Badge>
                             ) : (
                               <Text color={creatorTextColor} fontSize="sm">-</Text>
                             )}
@@ -1147,7 +1235,10 @@ const Courses = () => {
         <ModalContent borderRadius="2xl" overflow="hidden" boxShadow="2xl" bg={bundleContainerBg} color={headingColor}>
           <ModalHeader className="premium-gradient" color="white" py={5}>
             <VStack align="flex-start" spacing={1}>
-              <Text fontSize="lg" fontWeight="800">📦 {isBundleEditMode ? "Edit Course Bundle" : "Create Course Bundle"}</Text>
+              <Flex align="center" gap={2}>
+              <Package size={18} />
+              <Text fontSize="lg" fontWeight="800">{isBundleEditMode ? "Edit Course Bundle" : "Create Course Bundle"}</Text>
+            </Flex>
               <Text fontSize="xs" opacity={0.9} fontWeight="semibold">{isBundleEditMode ? "Modify bundle details and select which courses to include or exclude." : "Combine multiple training modules into a single cohort target."}</Text>
             </VStack>
           </ModalHeader>
@@ -1246,7 +1337,10 @@ const Courses = () => {
         <ModalContent borderRadius="2xl" overflow="hidden" boxShadow="2xl" bg={bundleContainerBg} color={headingColor}>
           <ModalHeader className="premium-gradient" color="white" py={5}>
             <VStack align="flex-start" spacing={1}>
-              <Text fontSize="lg" fontWeight="800">🚀 Invite Employee to Bundle</Text>
+              <Flex align="center" gap={2}>
+              <Send size={18} />
+              <Text fontSize="lg" fontWeight="800">Invite Employee to Bundle</Text>
+            </Flex>
               <Text fontSize="xs" opacity={0.9} fontWeight="semibold">Bundle: {activeBundleTitle}</Text>
             </VStack>
           </ModalHeader>
@@ -1299,6 +1393,21 @@ const Courses = () => {
               Verify & Send Invite
             </Button>
           </ModalFooter>
+        </ModalContent>
+      </Modal>
+      {/* Create Course Modal */}
+      <Modal isOpen={isCreateCourseOpen} onClose={onCreateCourseClose} size="2xl" scrollBehavior="inside" isCentered>
+        <ModalOverlay backdropFilter="blur(4px)" />
+        <ModalContent h="80vh" maxH="82vh">
+          <ModalHeader>Create New Course</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={5}>
+            <AddCourse
+              isModal
+              onClose={onCreateCourseClose}
+              onSuccess={() => dispatch(getProduct(page, limit, search, order, sortBy, selectedCompany))}
+            />
+          </ModalBody>
         </ModalContent>
       </Modal>
     </Box>

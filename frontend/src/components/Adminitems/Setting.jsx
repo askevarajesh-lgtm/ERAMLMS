@@ -20,6 +20,7 @@ import AdminNavTop from "../AdminNavTop";
 import { useSelector } from "react-redux";
 import { capitalizeFirstLetter } from "../../Redux/UserReducer/action";
 import axios from "axios";
+import PasswordInput from "../shared/PasswordInput";
 
 const Setting = () => {
   const store = useSelector((store) => store.AdminReducer.data);
@@ -117,132 +118,155 @@ const Setting = () => {
       setIsChangingPassword(false);
     }
   };
-  const boxBg = useColorModeValue("white", "gray.800");
-  const glassBg = useColorModeValue("rgba(255, 255, 255, 0.7)", "rgba(0, 0, 0, 0.4)");
-  const borderColor = useColorModeValue("gray.200", "gray.700");
-  const purpleBorder = useColorModeValue("purple.100", "purple.900");
-  const textColor = useColorModeValue("gray.700", "gray.100");
-  const headingColor = useColorModeValue("purple.700", "purple.300");
-  const inputBg = useColorModeValue("white", "gray.700");
+  const boxBg = "app.surface";
+  const borderColor = "app.border";
+  const purpleBorder = "app.borderStrong";
+  const textColor = "app.text";
+  const textMuted = "app.textMuted";
+  const headingColor = "app.primary";
+  const inputBg = "app.raised";
 
   return (
-    <Grid mx="auto" className="Nav" minH={"99vh"} w="94%" gap={10}>
-      
-      <Box mt='80px' mb={10}>
-        <AdminNavTop />
-        {/*  */}
+    <Box w="100%" pb={12}>
+      <Box mb={8}>
+        <Heading size="lg" fontWeight="800" color={textColor}>Settings</Heading>
+        <Text fontSize="sm" color={textMuted} mt={1}>
+          Manage your profile, password, and AI Copilot daily limits.
+        </Text>
+      </Box>
 
-        <Heading mb={6}>Settings</Heading>
-        <Box mt={5}>
-          {/* Profile Information Section */}
-          <Flex
-            justify={"space-between"}
-            flexDirection={{ xl: "row", lg: "row", base: "column" }}
-            p={5}
-            gap={{ xl: 0, lg: 0, base: 10 }}
-            mb={6}
+      <VStack spacing={8} align="stretch">
+        {/* Profile Information Section */}
+        <Flex
+          justify="space-between"
+          flexDirection={{ lg: "row", base: "column" }}
+          gap={{ lg: 8, base: 4 }}
+        >
+          <Box w={{ lg: "32%", base: "100%" }}>
+            <Heading size="sm" mb={1.5} color={textColor}>Profile Information</Heading>
+            <Text fontSize="sm" color={textMuted}>
+              Update user profile information and display name.
+            </Text>
+          </Box>
+          <Box
+            border="1px solid"
+            borderColor={borderColor}
+            bg={boxBg}
+            borderRadius="2xl"
+            w={{ lg: "65%", base: "100%" }}
+            p={6}
+            boxShadow="sm"
           >
-            <Box w={{ xl: "35%", lg: "35%", base: "100%" }}>
-              <Heading size="md" mb={2} color={textColor}>Profile Information</Heading>
-              <Text fontSize="sm" color="gray.500">Update User Profile Information and Password</Text>
-            </Box>
-            <Box border={"1px solid"} borderColor={borderColor} bg={boxBg} borderRadius={10} w={{ xl: "60%", lg: "60%", base: "100%" }} p={5}>
-              <FormLabel>Name</FormLabel>
-              <Input placeholder="Enter Name" defaultValue={name} />
-              <Button 
-                mt={5} 
-                isDisabled={true}
-                colorScheme="purple"
-                borderRadius="xl"
-              >
-                Save
-              </Button>
-            </Box>
-          </Flex>
-
-          {/* Update Password Section */}
-          <Flex
-            justify={"space-between"}
-            flexDirection={{ xl: "row", lg: "row", base: "column" }}
-            p={5}
-            gap={{ xl: 0, lg: 0, base: 10 }}
-            mb={6}
-          >
-            <Box w={{ xl: "35%", lg: "35%", base: "100%" }}>
-              <Heading size="md" mb={2} color={textColor}>Update Password</Heading>
-              <Text fontSize="sm" color="gray.500">
-                Ensure your account is using a long, random password to stay secure
-              </Text>
-            </Box>
-            <Box border={"1px solid"} borderColor={borderColor} bg={boxBg} borderRadius={10} w={{ xl: "60%", lg: "60%", base: "100%" }} p={5}>
-              <FormLabel>Current Password</FormLabel>
-              <Input
-                placeholder="Enter Current Password"
-                type="password"
-                value={passwordState.currentPassword}
-                onChange={(e) => setPasswordState(prev => ({ ...prev, currentPassword: e.target.value }))}
-                bg={inputBg}
-              />
-              <FormLabel mt={4}>New Password</FormLabel>
-              <Input 
-                placeholder="Enter New Password" 
-                type="password"
-                value={passwordState.newPassword}
-                onChange={(e) => setPasswordState(prev => ({ ...prev, newPassword: e.target.value }))}
-                bg={inputBg}
-              />
-              <FormLabel mt={4}>Confirm Password</FormLabel>
-              <Input 
-                placeholder="Enter Confirm Password" 
-                type="password"
-                value={passwordState.confirmPassword}
-                onChange={(e) => setPasswordState(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                bg={inputBg}
-              />
-              <Button 
-                mt={5} 
-                colorScheme="purple"
-                borderRadius="xl"
-                bgGradient="linear(to-r, purple.500, blue.500)"
-                color="white"
-                _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
-                onClick={handlePasswordChange}
-                isLoading={isChangingPassword}
-              >
-                Update Password
-              </Button>
-            </Box>
-          </Flex>
-
-          {/* AI Copilot limits Section */}
-          <Flex
-            justify={"space-between"}
-            flexDirection={{ xl: "row", lg: "row", base: "column" }}
-            p={5}
-            gap={{ xl: 0, lg: 0, base: 10 }}
-            borderTop="1px dashed"
-            borderColor="gray.200"
-            pt={8}
-            mt={4}
-          >
-            <Box w={{ xl: "35%", lg: "35%", base: "100%" }}>
-              <Heading size="md" mb={2} color={headingColor} fontWeight="800">
-                🤖 AI Copilot Limits
-              </Heading>
-              <Text fontSize="sm" color="gray.500" fontWeight="500">
-                Configure the maximum number of daily requests (tokens) allowed per role for the Ask AI Course Copilot and Dashboard Advisor.
-              </Text>
-            </Box>
-            <Box 
-              border={"1px solid"} 
-              borderColor={purpleBorder} 
-              borderRadius={16} 
-              w={{ xl: "60%", lg: "60%", base: "100%" }} 
-              p={6} 
-              bg={glassBg}
-              backdropFilter="blur(10px)"
-              boxShadow="sm"
+            <FormLabel color={textColor}>Name</FormLabel>
+            <Input
+              placeholder="Enter Name"
+              defaultValue={name}
+              bg={inputBg}
+              borderColor={borderColor}
+              borderRadius="xl"
+            />
+            <Button
+              mt={5}
+              isDisabled={true}
+              variant="crmPrimary"
+              size="md"
+              px={6}
             >
+              Save
+            </Button>
+          </Box>
+        </Flex>
+
+        {/* Update Password Section */}
+        <Flex
+          justify="space-between"
+          flexDirection={{ lg: "row", base: "column" }}
+          gap={{ lg: 8, base: 4 }}
+          borderTop="1px solid"
+          borderColor={borderColor}
+          pt={8}
+        >
+          <Box w={{ lg: "32%", base: "100%" }}>
+            <Heading size="sm" mb={1.5} color={textColor}>Update Password</Heading>
+            <Text fontSize="sm" color={textMuted}>
+              Ensure your account is using a long, random password to stay secure.
+            </Text>
+          </Box>
+          <Box
+            border="1px solid"
+            borderColor={borderColor}
+            bg={boxBg}
+            borderRadius="2xl"
+            w={{ lg: "65%", base: "100%" }}
+            p={6}
+            boxShadow="sm"
+          >
+            <FormLabel color={textColor}>Current Password</FormLabel>
+            <PasswordInput
+              placeholder="Enter Current Password"
+              value={passwordState.currentPassword}
+              onChange={(e) => setPasswordState(prev => ({ ...prev, currentPassword: e.target.value }))}
+              bg={inputBg}
+              borderColor={borderColor}
+              borderRadius="xl"
+            />
+            <FormLabel mt={4} color={textColor}>New Password</FormLabel>
+            <PasswordInput
+              placeholder="Enter New Password"
+              value={passwordState.newPassword}
+              onChange={(e) => setPasswordState(prev => ({ ...prev, newPassword: e.target.value }))}
+              bg={inputBg}
+              borderColor={borderColor}
+              borderRadius="xl"
+            />
+            <FormLabel mt={4} color={textColor}>Confirm Password</FormLabel>
+            <PasswordInput
+              placeholder="Enter Confirm Password"
+              value={passwordState.confirmPassword}
+              onChange={(e) => setPasswordState(prev => ({ ...prev, confirmPassword: e.target.value }))}
+              bg={inputBg}
+              borderColor={borderColor}
+              borderRadius="xl"
+            />
+            <Button
+              mt={5}
+              variant="crmPrimary"
+              size="md"
+              onClick={handlePasswordChange}
+              isLoading={isChangingPassword}
+              px={6}
+            >
+              Update Password
+            </Button>
+          </Box>
+        </Flex>
+
+        {/* AI Copilot limits Section */}
+        <Flex
+          justify="space-between"
+          flexDirection={{ lg: "row", base: "column" }}
+          gap={{ lg: 8, base: 4 }}
+          borderTop="1px solid"
+          borderColor={borderColor}
+          pt={8}
+        >
+          <Box w={{ lg: "32%", base: "100%" }}>
+            <Heading size="sm" mb={1.5} color={headingColor} fontWeight="800">
+              AI Copilot Limits
+            </Heading>
+            <Text fontSize="sm" color={textMuted}>
+              Configure the maximum number of daily requests (tokens) allowed per role for the Ask AI Course Copilot and Dashboard Advisor.
+            </Text>
+          </Box>
+          <Box
+            border="1px solid"
+            borderColor={purpleBorder}
+            borderRadius="2xl"
+            w={{ lg: "65%", base: "100%" }}
+            p={6}
+            bg={boxBg}
+            boxShadow="sm"
+          >
               {loadingLimits ? (
                 <Flex justify="center" align="center" py={10}>
                   <Spinner color="purple.500" size="lg" />
@@ -291,15 +315,11 @@ const Setting = () => {
                     <FormHelperText fontSize="xs">Daily limit for standard corporate employees/students.</FormHelperText>
                   </FormControl>
 
-                  <Button 
-                    bgGradient="linear(to-r, purple.500, blue.500)" 
-                    color="white" 
-                    borderRadius="xl"
-                    _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
-                    boxShadow="sm"
+                  <Button
+                    variant="crmPrimary"
+                    size="md"
                     onClick={handleSaveAiLimits}
                     isLoading={savingLimits}
-                    fontWeight="800"
                     alignSelf="flex-start"
                     px={6}
                     mt={2}
@@ -308,11 +328,10 @@ const Setting = () => {
                   </Button>
                 </VStack>
               )}
-            </Box>
-          </Flex>
-        </Box>
-      </Box>
-    </Grid>
+          </Box>
+        </Flex>
+      </VStack>
+    </Box>
   );
 };
 

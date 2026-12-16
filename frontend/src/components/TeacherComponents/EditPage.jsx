@@ -44,6 +44,7 @@ import { FaPlayCircle, FaFilePdf, FaBrain, FaEye, FaEyeSlash } from "react-icons
 import React, { useState, useEffect } from "react";
 import { DEPARTMENTS } from "../../constants/departments";
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, EditIcon, AddIcon } from "@chakra-ui/icons";
+import { Settings, Sparkles, Upload, Link2, FileText, HelpCircle, Ban } from "lucide-react";
 import "../Adminitems/edit.css";
 import TeacherNavTop from "./TeacherNavTop";
 import { useDispatch, useSelector } from "react-redux";
@@ -341,9 +342,14 @@ const EditPage = () => {
       <TeacherNavTop />
       
       <Box maxW="1200px" mx="auto" px={6} pt="100px">
-        <Heading size="lg" mb={6} color="purple.800" fontWeight="800">
-          ⚙️ Edit Corporate Course Settings
-        </Heading>
+        <Flex align="center" gap={2.5} mb={6}>
+          <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
+            <Settings size={20} />
+          </Box>
+          <Heading size="lg" color="app.text" fontWeight="800">
+            Edit Corporate Course Settings
+          </Heading>
+        </Flex>
 
         <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={8} alignItems="start">
           {/* Metadata Card */}
@@ -488,9 +494,10 @@ const EditPage = () => {
                     colorScheme="teal" 
                     variant="outline"
                     borderRadius="full"
+                    leftIcon={<Sparkles size={14} />}
                     onClick={handleGenerateFinalQuiz}
                   >
-                    ✨ Generate AI Quiz
+                    Generate AI Quiz
                   </Button>
                   <Button 
                     size="sm" 
@@ -547,12 +554,14 @@ const EditPage = () => {
                             {sec.title}
                           </Td>
                           <Td>
-                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : "orange"} borderRadius="full" fontSize="10px" mr={2}>
-                              {sec.type === "video" ? (sec.isVideoUpload ? "📤 Uploaded" : "🔗 YouTube") : sec.type === "quiz" ? "📝 Quiz" : "📄 PDF"}
+                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : "orange"} borderRadius="full" fontSize="10px" mr={2} px={2.5} py={0.5}>
+                              <Flex align="center" gap={1} display="inline-flex">
+                                {sec.type === "video" ? (sec.isVideoUpload ? <><Upload size={11} /><span>Uploaded</span></> : <><Link2 size={11} /><span>YouTube</span></>) : sec.type === "quiz" ? <><HelpCircle size={11} /><span>Quiz</span></> : <><FileText size={11} /><span>PDF</span></>}
+                              </Flex>
                             </Badge>
                             {sec.isDisabled && (
-                              <Badge colorScheme="red" borderRadius="full" fontSize="10px">
-                                🛑 DISABLED
+                              <Badge colorScheme="red" borderRadius="full" fontSize="10px" px={2}>
+                                <Flex align="center" gap={1} display="inline-flex"><Ban size={10} /><span>DISABLED</span></Flex>
                               </Badge>
                             )}
                           </Td>
@@ -621,7 +630,7 @@ const EditPage = () => {
           >
             <Flex align="center" gap={3}>
               <Icon as={editingIndex >= 0 ? EditIcon : AddIcon} w={5} h={5} />
-              <Text>{editingIndex >= 0 ? "📝 Replace / Edit Lesson Module" : "📤 Add Content Module"}</Text>
+              <Text>{editingIndex >= 0 ? "Replace / Edit Lesson Module" : "Add Content Module"}</Text>
             </Flex>
           </ModalHeader>
           <ModalCloseButton color="white" mt={1} />
@@ -700,7 +709,10 @@ const EditPage = () => {
                         transition="all 0.2s"
                         onClick={() => setSectionForm(prev => ({ ...prev, isVideoUpload: false, content: "", transcript: "" }))}
                       >
-                        <Text fontSize="sm" fontWeight="bold" color={!sectionForm.isVideoUpload ? 'blue.700' : 'gray.600'}>🔗 YouTube URL</Text>
+                        <Flex align="center" justify="center" gap={2} fontSize="sm" fontWeight="bold" color={!sectionForm.isVideoUpload ? 'blue.700' : 'gray.600'}>
+                          <Link2 size={15} />
+                          <span>YouTube URL</span>
+                        </Flex>
                       </Box>
                       <Box 
                         as="button" p={3} borderRadius="lg" border="2px solid" 
@@ -710,7 +722,10 @@ const EditPage = () => {
                         transition="all 0.2s"
                         onClick={() => setSectionForm(prev => ({ ...prev, isVideoUpload: true, content: "", transcript: "" }))}
                       >
-                        <Text fontSize="sm" fontWeight="bold" color={sectionForm.isVideoUpload ? 'blue.700' : 'gray.600'}>📤 Upload File</Text>
+                        <Flex align="center" justify="center" gap={2} fontSize="sm" fontWeight="bold" color={sectionForm.isVideoUpload ? 'blue.700' : 'gray.600'}>
+                          <Upload size={15} />
+                          <span>Upload File</span>
+                        </Flex>
                       </Box>
                     </Grid>
                   </FormControl>

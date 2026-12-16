@@ -21,9 +21,12 @@ import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { patchUser } from "../../Redux/AdminReducer/action";
 import { useModalToast } from "../../context/GlobalModalToast";
+import { Pencil } from "lucide-react";
+import PasswordInput from "../shared/PasswordInput";
 
-const EditUser = () => {
-  const { id } = useParams();
+const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClose }) => {
+  const { id: paramId } = useParams();
+  const id = propUserId || paramId;
   const dispatch = useDispatch();
   const store = useSelector((store) => store.AdminReducer.users);
   const existedUser = store.filter((el) => el._id === id);
@@ -62,40 +65,26 @@ const EditUser = () => {
     setDetail((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = () => {
-    dispatch(patchUser(id, detail));
+  const handleSubmit = async () => {
+    await dispatch(patchUser(id, detail));
     toast({ title: "User Updated Successfully", status: "success", duration: 2000 });
-    navigate("/admin/users");
+    if (isModal) {
+      onSuccess?.();
+      onClose?.();
+    } else {
+      navigate("/admin/users");
+    }
   };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const cardBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const textSub = useColorModeValue("gray.700", "gray.300");
-  const cardBorder = useColorModeValue("gray.100", "rgba(255, 255, 255, 0.08)");
-  const inputBg = useColorModeValue("white", "rgba(15, 23, 42, 0.5)");
+  const bgMain = "transparent";
+  const cardBg = "app.surface";
+  const textMain = "app.text";
+  const textSub = "app.textSecondary";
+  const cardBorder = "app.border";
+  const inputBg = "app.raised";
 
-  return (
-    <Grid className="Nav" h={"99vh"} w="94%" gap={10} bg={bgMain} color={textMain}>
-      <Box mt="90px">
-        <AdminNavTop />
-
-        <Box
-          className="glass-card"
-          borderRadius="2xl"
-          p={8}
-          bg={cardBg}
-          boxShadow="var(--shadow-premium)"
-          maxW="600px"
-          mx="auto"
-          border="1px solid"
-          borderColor={cardBorder}
-        >
-          <Heading size="md" mb={6} color={textMain} fontWeight="800">
-            ✏️ Edit Employee Profile
-          </Heading>
-
-          <VStack spacing={5} align="stretch">
+  const formContent = (
+    <VStack spacing={5} align="stretch">
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Employee Full Name</FormLabel>
               <Input
@@ -122,8 +111,7 @@ const EditUser = () => {
 
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">New Password (leave blank to keep current)</FormLabel>
-              <Input
-                type="password"
+              <PasswordInput
                 placeholder="Set new password"
                 name="password"
                 value={detail.password}
@@ -209,21 +197,45 @@ const EditUser = () => {
               </Select>
             </FormControl>
 
-            <Button
-              mt={4}
-              className="premium-gradient hover-lift"
-              color="white"
-              size="lg"
-              w="full"
-              borderRadius="xl"
-              onClick={handleSubmit}
-            >
-              Save Changes
-            </Button>
-          </VStack>
+      <Button
+        mt={4}
+        variant="crmPrimary"
+        size="lg"
+        w="full"
+        onClick={handleSubmit}
+      >
+        Save Changes
+      </Button>
+    </VStack>
+  );
+
+  if (isModal) return formContent;
+
+  return (
+    <Box w="100%" bg={bgMain} color={textMain} pb={10}>
+      <Box>
+        <Box
+          className="glass-card"
+          borderRadius="2xl"
+          p={8}
+          bg={cardBg}
+          boxShadow="var(--shadow-premium)"
+          w="100%"
+          border="1px solid"
+          borderColor={cardBorder}
+        >
+          <Flex align="center" gap={2.5} mb={6}>
+            <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
+              <Pencil size={18} />
+            </Box>
+            <Heading size="md" color={textMain} fontWeight="800">
+              Edit Employee Profile
+            </Heading>
+          </Flex>
+          {formContent}
         </Box>
       </Box>
-    </Grid>
+    </Box>
   );
 };
 

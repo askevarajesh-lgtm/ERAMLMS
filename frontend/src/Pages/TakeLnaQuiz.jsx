@@ -86,7 +86,7 @@ const TakeLnaQuiz = () => {
   const progressPercent = ((currentIndex) / quiz.questions.length) * 100;
 
   return (
-    <Box maxW="800px" mx="auto" p={6} mt={10}>
+    <Box w="100%" pb={10}>
       <Flex justify="space-between" mb={2}>
         <Text fontWeight="800" color="gray.400">Question {currentIndex + 1} of {quiz.questions.length}</Text>
         <Text fontWeight="800" color="gray.400">{quiz.title}</Text>

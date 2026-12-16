@@ -2,6 +2,7 @@
 import axios from "axios";
 import React, { useEffect, useState } from "react";
 import Navbar from "../Pages/Navbar";
+import PasswordInput from "./shared/PasswordInput";
 
 import {
   useDisclosure,
@@ -205,8 +206,7 @@ const Login = () => {
                   </Box>
                   <Box>
                     <Text fontSize="sm" fontWeight="600" mb={2} ml={1}>New Password</Text>
-                    <Input
-                      type="password"
+                    <PasswordInput
                       placeholder="••••••••"
                       value={forgotNewPassword}
                       onChange={(e) => setForgotNewPassword(e.target.value)}
@@ -294,8 +294,7 @@ const Login = () => {
                   Forgot password?
                 </Text>
               </Flex>
-              <Input
-                type="password"
+              <PasswordInput
                 name="password"
                 placeholder="••••••••"
                 value={form.password}

@@ -5,9 +5,10 @@ import {
   Modal, ModalOverlay, ModalContent, VStack, Grid, Spinner, useDisclosure, Icon,
   Checkbox, CheckboxGroup, useToast, Progress, useColorModeValue, useColorMode
 } from "@chakra-ui/react";
-import { 
-  FaBrain, FaPlay, FaLayerGroup 
+import {
+  FaBrain, FaPlay, FaLayerGroup
 } from "react-icons/fa";
+import { BookOpen, CheckCircle2, TrendingDown, TrendingUp } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import CourseComponent from "../components/UserComponents/CourseComponent";
@@ -19,10 +20,10 @@ import LnaMonthlyModal from "../components/UserComponents/LnaMonthlyModal";
    DYNAMIC PASTEL PALETTE — Light/Dark Mode Safe
 ═══════════════════════════════════════════════ */
 const getStatusBadge = (status, isOverdue) => {
-  if (isOverdue)              return { label: "Overdue 🚨",    lightBg: "#E53E3E", darkBg: "#E53E3E" };
-  if (status === "Completed") return { label: "Completed ✅",  lightBg: "#38A169", darkBg: "#38A169" };
-  if (status === "In Progress") return { label: "In Progress ⚡", lightBg: "#D69E2E", darkBg: "#D69E2E" };
-  return                             { label: "Not Started",   lightBg: "#718096", darkBg: "#718096" };
+  if (isOverdue)              return { label: "Overdue",     lightBg: "#E53E3E", darkBg: "#E53E3E" };
+  if (status === "Completed") return { label: "Completed",   lightBg: "#38A169", darkBg: "#38A169" };
+  if (status === "In Progress") return { label: "In Progress", lightBg: "#D69E2E", darkBg: "#D69E2E" };
+  return                             { label: "Not Started", lightBg: "#718096", darkBg: "#718096" };
 };
 
 const UserDashboard = () => {
@@ -242,7 +243,11 @@ const UserDashboard = () => {
           <Flex justify="center" py={10}><Spinner size="lg" color={textDark} thickness="3px" /></Flex>
         ) : enrollments.filter(i => i.courseId).length === 0 ? (
           <Box bg={cardBg} borderRadius="3xl" p={10} textAlign="center">
-            <Text fontSize="3xl" mb={3}>📚</Text>
+            <Flex justify="center" mb={3}>
+              <Box p={3.5} borderRadius="2xl" bg="app.primaryTint" color="app.primary">
+                <BookOpen size={28} />
+              </Box>
+            </Flex>
             <Text color={textMuted} fontSize="sm" fontWeight="600">No courses currently assigned.</Text>
           </Box>
         ) : (
@@ -339,7 +344,10 @@ const UserDashboard = () => {
                         <Text fontSize="9px" fontWeight="800" color={textDark}><Icon as={FaLayerGroup} mr={1}/> Bundle</Text>
                       </Box>
                       <Box bg={isDark ? "#38A169" : "#38A169"} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color="white">Completed ✅</Text>
+                        <Flex align="center" gap={1} fontSize="9px" fontWeight="800" color="white">
+                          <CheckCircle2 size={11} />
+                          <span>Completed</span>
+                        </Flex>
                       </Box>
                     </Flex>
                     <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
@@ -364,7 +372,10 @@ const UserDashboard = () => {
                         <Text fontSize="9px" fontWeight="800" color={textDark}>{courseObj.category || "General"}</Text>
                       </Box>
                       <Box bg={isDark ? "#3a5c1a" : "#e7f9d5"} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color={isDark ? "white" : textDark}>Completed ✅</Text>
+                        <Flex align="center" gap={1} fontSize="9px" fontWeight="800" color={isDark ? "white" : textDark}>
+                          <CheckCircle2 size={11} />
+                          <span>Completed</span>
+                        </Flex>
                       </Box>
                     </Flex>
                     <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
@@ -392,7 +403,7 @@ const UserDashboard = () => {
       {lnaAnalysis && lnaAnalysis.lnaScores && lnaAnalysis.lnaScores.some(s => s.score > 60) && (
         <Box mt={10} mb={6}>
           <Flex align="center" gap={3} mb={6}>
-            <Box p={3} bg="purple.50" borderRadius="2xl" color="purple.600">
+            <Box p={3} bg="app.primaryTint" borderRadius="2xl" color="app.primary">
               <FaBrain size={24} />
             </Box>
             <Box>
@@ -408,8 +419,18 @@ const UserDashboard = () => {
                   const lastScore = scoreObj.history[scoreObj.history.length - 2].score;
                   const currentScore = scoreObj.score;
                   const diff = lastScore - currentScore; // if diff > 0, difficulty dropped (improved!)
-                  if (diff > 0) improvementLabel = <Text fontSize="xs" fontWeight="800" color="green.500" bg="green.50" px={2} py={1} borderRadius="md">📉 -{diff} (Improving)</Text>;
-                  else if (diff < 0) improvementLabel = <Text fontSize="xs" fontWeight="800" color="red.500" bg="red.50" px={2} py={1} borderRadius="md">📈 +{Math.abs(diff)} (Worsening)</Text>;
+                  if (diff > 0) improvementLabel = (
+                    <Flex align="center" gap={1} fontSize="xs" fontWeight="800" color="green.500" bg="green.50" px={2} py={1} borderRadius="md">
+                      <TrendingDown size={13} />
+                      <span>-{diff} (Improving)</span>
+                    </Flex>
+                  );
+                  else if (diff < 0) improvementLabel = (
+                    <Flex align="center" gap={1} fontSize="xs" fontWeight="800" color="red.500" bg="red.50" px={2} py={1} borderRadius="md">
+                      <TrendingUp size={13} />
+                      <span>+{Math.abs(diff)} (Worsening)</span>
+                    </Flex>
+                  );
               }
 
               return (

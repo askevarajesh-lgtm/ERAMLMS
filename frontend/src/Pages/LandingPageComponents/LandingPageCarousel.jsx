@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Box, Flex, Heading, Text, Badge, useColorModeValue } from "@chakra-ui/react";
+import { Flame } from "lucide-react";
 import Slider from "react-slick";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
@@ -93,7 +94,10 @@ const LandingPageCarousel = () => {
           textTransform="uppercase"
           mb={3}
         >
-          🔥 Top Programs
+          <Flex align="center" gap={1.5}>
+            <Flame size={12} />
+            <span>Top Programs</span>
+          </Flex>
         </Badge>
         <Heading
           fontSize={{ base: "3xl", md: "4xl" }}

@@ -41,7 +41,7 @@ const LnaQuizzes = () => {
   return (
     <Box p={6}>
       <Flex align="center" gap={3} mb={6}>
-        <Box p={3} bg="purple.50" borderRadius="2xl" color="purple.600">
+        <Box p={3} bg="app.primaryTint" borderRadius="2xl" color="app.primary">
           <FaBrain size={24} />
         </Box>
         <Box>

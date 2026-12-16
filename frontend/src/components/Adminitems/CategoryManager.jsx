@@ -4,23 +4,15 @@ import React, { useState, useEffect } from 'react';
 import {
   Box,
   Heading,
-  VStack,
   HStack,
-  Input,
   Button,
-  Table,
-  Thead,
-  Tbody,
-  Tr,
-  Th,
-  Td,
   IconButton,
   useToast,
   Flex,
-  useColorModeValue
 } from '@chakra-ui/react';
 import { DeleteIcon, EditIcon } from '@chakra-ui/icons';
-import AdminNavTop from '../AdminNavTop';
+import { Tag } from 'lucide-react';
+import { Input as AntInput, Table as AntTable } from 'antd';
 import axios from 'axios';
 import { useModalToast } from "../../context/GlobalModalToast";
 
@@ -94,76 +86,83 @@ const CategoryManager = () => {
     }
   };
 
-  const bgMain = useColorModeValue("gray.50", "gray.900");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.100", "gray.700");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const tableHeaderBg = useColorModeValue("gray.50", "gray.700");
-  const inputBg = useColorModeValue("white", "gray.700");
-  const inputBorder = useColorModeValue("purple.200", "purple.500");
-  const hoverBg = useColorModeValue("purple.50", "whiteAlpha.100");
-  const emptyText = useColorModeValue("gray.500", "gray.400");
+  const bgMain = "transparent";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
+  const textMain = "app.text";
+  const tableHeaderBg = "app.raised";
+  const inputBg = "app.raised";
+  const inputBorder = "app.borderStrong";
+  const hoverBg = "app.raised";
+  const emptyText = "app.textMuted";
 
   return (
-    <Box mx="auto" w="full" minH="100vh" bg={bgMain} pb={10}>
-      <AdminNavTop />
-      <Box maxW="800px" mx="auto" px={6} pt="100px">
+    <Box w="100%" bg={bgMain} pb={10}>
+      <Box w="100%">
         <Box className="glass-card" borderRadius="2xl" p={8} bg={cardBg} boxShadow="var(--shadow-premium)" border="1px solid" borderColor={cardBorder}>
-          <Heading size="md" mb={6} color={textMain} fontWeight="800">
-            🏷️ Manage Course Categories
-          </Heading>
+          <Flex align="center" gap={2.5} mb={6}>
+            <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
+              <Tag size={18} />
+            </Box>
+            <Heading size="md" color={textMain} fontWeight="800">
+              Manage Course Categories
+            </Heading>
+          </Flex>
           
-          <HStack mb={8}>
-            <Input 
-              value={newCategory} 
-              onChange={(e) => setNewCategory(e.target.value)} 
-              placeholder="e.g. Data Science" 
-              borderRadius="xl"
-              bg={inputBg}
-              borderColor={inputBorder}
+          <HStack mb={6} spacing={3}>
+            <AntInput
+              size="large"
+              value={newCategory}
+              onChange={(e) => setNewCategory(e.target.value)}
+              onPressEnter={handleAdd}
+              placeholder="e.g. Data Science"
             />
-            <Button onClick={handleAdd} colorScheme="purple" borderRadius="xl">Add Category</Button>
+            <Button onClick={handleAdd} variant="crmPrimary" size="md" flexShrink={0}>Add Category</Button>
           </HStack>
 
           <Box overflowX="auto" borderRadius="xl" border="1px solid" borderColor={cardBorder}>
-            <Table variant="simple">
-              <Thead bg={tableHeaderBg}>
-                <Tr>
-                  <Th color={textMain}>Category Name</Th>
-                  <Th textAlign="right" color={textMain}>Actions</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {categories.map((cat) => (
-                  <Tr key={cat._id} _hover={{ bg: hoverBg }} transition="all 0.2s">
-                    <Td fontWeight="bold" color={textMain}>{cat.name}</Td>
-                  <Td textAlign="right">
+            <AntTable
+              rowKey="_id"
+              dataSource={categories}
+              loading={loading}
+              pagination={false}
+              locale={{ emptyText: 'No categories found.' }}
+              columns={[
+                {
+                  title: 'Category Name',
+                  dataIndex: 'name',
+                  key: 'name',
+                  sorter: (a, b) => (a.name || '').localeCompare(b.name || ''),
+                  render: (name) => <span style={{ fontWeight: 600 }}>{name}</span>,
+                },
+                {
+                  title: 'Actions',
+                  key: 'actions',
+                  align: 'right',
+                  width: 120,
+                  render: (_, cat) => (
                     <HStack justify="flex-end" spacing={2}>
-                      <IconButton 
-                        icon={<EditIcon />} 
-                        colorScheme="blue" 
-                        variant="ghost" 
-                        onClick={() => handleEdit(cat)} 
+                      <IconButton
+                        size="sm"
+                        icon={<EditIcon />}
+                        colorScheme="blue"
+                        variant="ghost"
+                        onClick={() => handleEdit(cat)}
                         aria-label="Edit Category"
                       />
-                      <IconButton 
-                        icon={<DeleteIcon />} 
-                        colorScheme="red" 
-                        variant="ghost" 
-                        onClick={() => handleDelete(cat._id)} 
+                      <IconButton
+                        size="sm"
+                        icon={<DeleteIcon />}
+                        colorScheme="red"
+                        variant="ghost"
+                        onClick={() => handleDelete(cat._id)}
                         aria-label="Delete Category"
                       />
                     </HStack>
-                  </Td>
-                </Tr>
-              ))}
-                {categories.length === 0 && !loading && (
-                  <Tr>
-                    <Td colSpan={2} textAlign="center" color={emptyText}>No categories found.</Td>
-                  </Tr>
-                )}
-              </Tbody>
-            </Table>
+                  ),
+                },
+              ]}
+            />
           </Box>
         </Box>
       </Box>

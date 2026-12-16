@@ -16,18 +16,16 @@ import {
   Input,
 } from '@chakra-ui/react';
 import { CheckCircleIcon, WarningTwoIcon, InfoIcon, QuestionIcon } from '@chakra-ui/icons';
+import { notification } from 'antd';
 
 const ModalToastContext = createContext();
 
 export const useModalToast = () => useContext(ModalToastContext);
 
 export const ModalToastProvider = ({ children }) => {
-  // --- Toast (alert replacement) ---
-  const [isOpen, setIsOpen] = useState(false);
-  const [toastOptions, setToastOptions] = useState({
-    title: '',
-    description: '',
-    status: 'info',
+  const [notifApi, contextHolder] = notification.useNotification({
+    top: 80,
+    maxCount: 4,
   });
 
   // --- Confirm dialog ---
@@ -54,16 +52,19 @@ export const ModalToastProvider = ({ children }) => {
   const [promptValue, setPromptValue] = useState('');
   const promptResolveRef = useRef(null);
 
-  // ========== TOAST (alert replacement) ==========
-  const toast = useCallback((options) => {
-    setToastOptions(options);
-    setIsOpen(true);
-    if (options.duration && options.duration > 0) {
-      setTimeout(() => setIsOpen(false), options.duration);
-    }
-  }, []);
+  // ========== TOAST (Ant Design top-right notification) ==========
+  const toast = useCallback((options = {}) => {
+    const opts = typeof options === 'string' ? { title: options } : options;
+    const status = opts.status || 'info';
+    const method = ['success', 'error', 'warning', 'info'].includes(status) ? status : 'info';
 
-  const handleClose = () => setIsOpen(false);
+    notifApi[method]({
+      title: opts.title || 'Notification',
+      description: opts.description || undefined,
+      placement: 'topRight',
+      duration: opts.duration ? opts.duration / 1000 : 3.5,
+    });
+  }, [notifApi]);
 
   // ========== CONFIRM (window.confirm replacement) ==========
   const confirm = useCallback((options) => {
@@ -131,9 +132,6 @@ export const ModalToastProvider = ({ children }) => {
     }
   };
 
-  const config = getStatusConfig(toastOptions.status);
-  const StatusIcon = config.icon;
-
   const confirmConfig = getStatusConfig(confirmOptions.status);
   const ConfirmIcon = confirmConfig.icon;
 
@@ -142,44 +140,8 @@ export const ModalToastProvider = ({ children }) => {
 
   return (
     <ModalToastContext.Provider value={{ toast, confirm, prompt }}>
+      {contextHolder}
       {children}
-
-      {/* ======= TOAST MODAL (alert replacement) ======= */}
-      <Modal isOpen={isOpen} onClose={handleClose} isCentered size="sm">
-        <ModalOverlay backdropFilter="blur(3px)" bg="blackAlpha.300" />
-        <ModalContent borderRadius="2xl" boxShadow="xl" overflow="hidden">
-          <Box h="6px" w="full" bg={config.color} />
-          <ModalBody py={6}>
-            <VStack spacing={4} align="center" textAlign="center">
-              <Box p={3} borderRadius="full" bg={config.bg}>
-                <Icon as={StatusIcon} w={8} h={8} color={config.color} />
-              </Box>
-              <Box>
-                <Text fontWeight="800" fontSize="lg" color="gray.800" mb={1}>
-                  {toastOptions.title}
-                </Text>
-                {toastOptions.description && (
-                  <Text fontSize="sm" color="gray.500" fontWeight="500">
-                    {toastOptions.description}
-                  </Text>
-                )}
-              </Box>
-            </VStack>
-          </ModalBody>
-          <ModalFooter justifyContent="center" pb={6}>
-            <Button
-              bg={config.color}
-              color="white"
-              _hover={{ opacity: 0.9 }}
-              borderRadius="xl"
-              onClick={handleClose}
-              px={8}
-            >
-              Acknowledge
-            </Button>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
 
       {/* ======= CONFIRM MODAL (window.confirm replacement) ======= */}
       <Modal isOpen={confirmOpen} onClose={handleConfirmNo} isCentered size="sm">

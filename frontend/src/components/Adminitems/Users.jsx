@@ -29,6 +29,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
 import { AddIcon, EditIcon } from "@chakra-ui/icons";
 import { useDispatch, useSelector } from "react-redux";
+import { Select as AntSelect, Table as AntTable, Dropdown as AntDropdown, Tag as AntTag } from "antd";
+import { MoreVertical, Edit3, Trash2, BarChart2 } from "lucide-react";
 import convertDateFormat, {
   deleteUsers,
   getUser,
@@ -36,6 +38,8 @@ import convertDateFormat, {
 import Pagination from "./Pagination";
 import AdminNavTop from "../AdminNavTop";
 import { useModalToast } from "../../context/GlobalModalToast";
+import AddUser from "./AddUser";
+import EditUser from "./EditUsers";
 
 const ROLE_COLORS = {
   admin: "red",
@@ -60,6 +64,9 @@ const Users = () => {
   const limit = 4;
 
   const { isOpen: isLnaOpen, onOpen: onLnaOpen, onClose: onLnaClose } = useDisclosure();
+  const { isOpen: isAddOpen, onOpen: onAddOpen, onClose: onAddClose } = useDisclosure();
+  const { isOpen: isEditOpen, onOpen: onEditOpen, onClose: onEditClose } = useDisclosure();
+  const [editingUserId, setEditingUserId] = useState(null);
   const [lnaLogs, setLnaLogs] = useState([]);
   const [isLoadingLna, setIsLoadingLna] = useState(false);
   const [activeLnaUser, setActiveLnaUser] = useState("");
@@ -164,176 +171,233 @@ const Users = () => {
     return role || "employee";
   };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const textSub = useColorModeValue("gray.500", "gray.400");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.100", "gray.700");
-  const tableHeaderBg = useColorModeValue("gray.50", "gray.700");
+  const bgMain = "transparent";
+  const textMain = "app.text";
+  const textSub = "app.textMuted";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
+  const tableHeaderBg = "app.raised";
 
   return (
     <Box mx="auto" w="100%" bg={bgMain} color={textMain}>
       <Box>
         <AdminNavTop handleSearch={handleSearch} />
         <Box>
-          <Grid
-            templateColumns={{
-              xl: "repeat(3,20% 60% 20%)",
-              lg: "repeat(3,20% 60% 20%)",
-              base: "repeat(1,1fr)",
-            }}
-            gap={{ xl: 0, lg: 0, base: 7 }}
-            m={3}
+          <Flex
+            align="center"
+            justify="space-between"
+            flexWrap="wrap"
+            gap={4}
+            my={4}
           >
-            <Text fontWeight={"bold"}>Employee Management</Text>
-            <Flex gap={4}>
+            <Text fontWeight="bold" fontSize="lg" color={textMain}>Employee Management</Text>
+            <Flex gap={3} flexWrap="wrap" align="center">
               {userRole === "super_admin" && (
-                <Select w={"80%"} onChange={(e) => setSelectedCompany(e.target.value)} placeholder="All Branches">
-                  {companies.map(c => (
-                    <option key={c.companyId} value={c.companyId}>{c.companyName}</option>
-                  ))}
-                </Select>
+                <AntSelect
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  placeholder="All Branches"
+                  style={{ width: 170 }}
+                  value={selectedCompany || undefined}
+                  onChange={(val) => setSelectedCompany(val || "")}
+                  options={companies.map(c => ({ value: c.companyId, label: c.companyName }))}
+                />
               )}
-              <Select w={"80%"} onChange={(e) => setSelectedRole(e.target.value)} placeholder="All Roles">
-                <option value="employee">Employee</option>
-                <option value="instructor">Instructor</option>
-                <option value="admin">Admin</option>
-              </Select>
-              <Select w={"80%"} onChange={handleSelect} placeholder="Sort By">
-                <option value="asc">Name A → Z</option>
-                <option value="desc">Name Z → A</option>
-              </Select>
+              <AntSelect
+                allowClear
+                placeholder="All Roles"
+                style={{ width: 150 }}
+                value={selectedRole || undefined}
+                onChange={(val) => setSelectedRole(val || "")}
+                options={[
+                  { value: "employee", label: "Employee" },
+                  { value: "instructor", label: "Instructor" },
+                  { value: "admin", label: "Admin" },
+                ]}
+              />
+              <AntSelect
+                allowClear
+                placeholder="Sort By"
+                style={{ width: 150 }}
+                onChange={(val) => handleSelect({ target: { value: val || "" } })}
+                options={[
+                  { value: "asc", label: "Name A → Z" },
+                  { value: "desc", label: "Name Z → A" },
+                ]}
+              />
+              <Button onClick={onAddOpen} variant="crmPrimary" size="sm" whiteSpace="nowrap">
+                + Add Employee
+              </Button>
             </Flex>
-            <Box fontWeight={"bold"}>
-              <Link to="/admin/users/add">+ Add Employee</Link>
-            </Box>
-          </Grid>
+          </Flex>
           <Box
             w="100%"
-            overflowX="auto"
-            borderRadius="md"
+            bg="app.surface"
+            borderRadius="2xl"
             border="1px solid"
-            borderColor={useColorModeValue("gray.200", "gray.700")}
+            borderColor="app.border"
+            overflow="hidden"
+            boxShadow="sm"
             mb={4}
           >
-            <Table variant="striped" size="sm" borderRadius="md" w="100%">
-              <Thead>
-                <Tr>
-                  <Th>Employee Name</Th>
-                  <Th>Role</Th>
-                  <Th>Email</Th>
-                  <Th>Branch/Company</Th>
-                  <Th>Department</Th>
-                  <Th>Nationality</Th>
-                  <Th>Course Progress</Th>
-                  <Th>Actions</Th>
-                </Tr>
-              </Thead>
-              {store?.length > 0 &&
-                store?.map((el, i) => {
-                  const displayRole = normalizeRole(el.role);
-                  return (
-                    <Tbody key={i}>
-                      <Tr>
-                        <Td fontWeight="600">{el.fullName || el.name}</Td>
-                        <Td>
-                          <Badge
-                            colorScheme={ROLE_COLORS[displayRole] || "gray"}
-                            borderRadius="full"
-                            px={2}
-                            py={0.5}
-                            textTransform="capitalize"
-                          >
-                            {displayRole}
-                          </Badge>
-                        </Td>
-                        <Td>{el.email}</Td>
-                        <Td fontWeight="bold" color="blue.600">{el.companyName || "Global"}</Td>
-                        <Td>{el.department || "N/A"}</Td>
-                        <Td>{el.nationality || "Global"}</Td>
-                        <Td>
-                          {el.progressList && el.progressList.length > 0 ? (
-                            <VStack align="start" spacing={1}>
-                              {(expandedProgress[el._id]
-                                ? el.progressList
-                                : el.progressList.slice(0, 3)
-                              ).map((prog, idx) => (
-                                <Text key={idx} fontSize="xs" fontWeight="bold">
-                                  • {prog.courseTitle}:{" "}
-                                  <Text
-                                    as="span"
-                                    color={
-                                      prog.progress === 100
-                                        ? "green.500"
-                                        : "purple.500"
-                                    }
-                                  >
-                                    {prog.progress}%
-                                  </Text>
-                                </Text>
-                              ))}
-                              {el.progressList.length > 3 && (
-                                <Text
-                                  fontSize="xs"
-                                  color="blue.500"
-                                  cursor="pointer"
-                                  fontWeight="semibold"
-                                  onClick={() =>
-                                    setExpandedProgress((prev) => ({
-                                      ...prev,
-                                      [el._id]: !prev[el._id],
-                                    }))
-                                  }
-                                >
-                                  {expandedProgress[el._id]
-                                    ? "Show less"
-                                    : `+${el.progressList.length - 3} more`}
-                                </Text>
-                              )}
-                            </VStack>
-                          ) : (
-                            <Text fontSize="xs" color={textSub}>
-                              Not Enrolled
+            <AntTable
+              rowKey="_id"
+              dataSource={store || []}
+              pagination={false}
+              scroll={{ x: 900 }}
+              locale={{ emptyText: "No employees found." }}
+              columns={[
+                {
+                  title: "Employee Name",
+                  key: "name",
+                  render: (_, el) => (
+                    <Text fontWeight="700" fontSize="sm" color={textMain}>
+                      {el.fullName || el.name}
+                    </Text>
+                  ),
+                },
+                {
+                  title: "Role",
+                  key: "role",
+                  width: 120,
+                  render: (_, el) => {
+                    const displayRole = normalizeRole(el.role);
+                    return (
+                      <AntTag
+                        color={ROLE_COLORS[displayRole] || "default"}
+                        style={{ display: "inline-flex", alignItems: "center", borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 10px", textTransform: "capitalize" }}
+                      >
+                        {displayRole}
+                      </AntTag>
+                    );
+                  },
+                },
+                {
+                  title: "Email",
+                  dataIndex: "email",
+                  key: "email",
+                },
+                {
+                  title: "Branch/Company",
+                  dataIndex: "companyName",
+                  key: "companyName",
+                  render: (val) => (
+                    <Text fontWeight="600" color="app.primary" fontSize="sm">
+                      {val || "Global"}
+                    </Text>
+                  ),
+                },
+                {
+                  title: "Department",
+                  dataIndex: "department",
+                  key: "department",
+                  render: (val) => val || "N/A",
+                },
+                {
+                  title: "Nationality",
+                  dataIndex: "nationality",
+                  key: "nationality",
+                  render: (val) => val || "Global",
+                },
+                {
+                  title: "Course Progress",
+                  key: "progress",
+                  render: (_, el) =>
+                    el.progressList && el.progressList.length > 0 ? (
+                      <VStack align="start" spacing={1}>
+                        {(expandedProgress[el._id]
+                          ? el.progressList
+                          : el.progressList.slice(0, 3)
+                        ).map((prog, idx) => (
+                          <Text key={idx} fontSize="xs" fontWeight="600">
+                            • {prog.courseTitle}:{" "}
+                            <Text
+                              as="span"
+                              color={prog.progress === 100 ? "green.400" : "app.primary"}
+                            >
+                              {prog.progress}%
                             </Text>
-                          )}
-                        </Td>
-                        <Td>
-                          <Flex direction="column" gap={2} minW="140px">
-                            <Button size="xs" w="full" colorScheme="purple" variant="solid" onClick={() => handleViewLna(el._id, el.fullName || el.name)}>
-                              LNA Results
-                            </Button>
-                            <Flex gap={2} w="full">
-                              <Link to={`/admin/users/edit/${el._id}`} style={{ flex: 1 }}>
-                                <Button size="xs" w="full" colorScheme="blue" variant="outline" leftIcon={<EditIcon />}>
-                                  Edit
-                                </Button>
-                              </Link>
-                              <Button
-                                size="xs"
-                                flex={1}
-                                colorScheme="red"
-                                variant="outline"
-                                onClick={() =>
-                                  handleDelete(el._id, el.fullName || el.name, el.role)
-                                }
-                              >
-                                Delete
-                              </Button>
-                            </Flex>
-                          </Flex>
-                        </Td>
-                      </Tr>
-                    </Tbody>
-                  );
-                })}
-            </Table>
+                          </Text>
+                        ))}
+                        {el.progressList.length > 3 && (
+                          <Text
+                            fontSize="xs"
+                            color="app.primary"
+                            cursor="pointer"
+                            fontWeight="600"
+                            onClick={() =>
+                              setExpandedProgress((prev) => ({
+                                ...prev,
+                                [el._id]: !prev[el._id],
+                              }))
+                            }
+                          >
+                            {expandedProgress[el._id]
+                              ? "Show less"
+                              : `+${el.progressList.length - 3} more`}
+                          </Text>
+                        )}
+                      </VStack>
+                    ) : (
+                      <Text fontSize="xs" color={textSub}>
+                        Not Enrolled
+                      </Text>
+                    ),
+                },
+                {
+                  title: "Actions",
+                  key: "actions",
+                  align: "right",
+                  width: 80,
+                  render: (_, el) => {
+                    const items = [
+                      {
+                        key: "lna",
+                        icon: <BarChart2 size={14} />,
+                        label: "LNA Results",
+                        onClick: () => handleViewLna(el._id, el.fullName || el.name),
+                      },
+                      {
+                        key: "edit",
+                        icon: <Edit3 size={14} />,
+                        label: "Edit Employee",
+                        onClick: () => {
+                          setEditingUserId(el._id);
+                          onEditOpen();
+                        },
+                      },
+                      { type: "divider" },
+                      {
+                        key: "delete",
+                        danger: true,
+                        icon: <Trash2 size={14} />,
+                        label: "Delete Employee",
+                        onClick: () => handleDelete(el._id, el.fullName || el.name, el.role),
+                      },
+                    ];
+                    return (
+                      <AntDropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
+                        <IconButton
+                          icon={<MoreVertical size={16} />}
+                          variant="ghost"
+                          size="sm"
+                          aria-label="User actions"
+                          color="app.textMuted"
+                          _hover={{ bg: "app.raised", color: "app.text" }}
+                        />
+                      </AntDropdown>
+                    );
+                  },
+                },
+              ]}
+            />
           </Box>
           <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
-            <Button 
-              colorScheme="purple" 
-              variant="outline" 
-              borderRadius="xl"
-              isDisabled={page <= 1} 
+            <Button
+              variant="crmSecondary"
+              size="sm"
+              isDisabled={page <= 1}
               onClick={() => handlePageButton(-1)}
             >
               Prev
@@ -344,9 +408,8 @@ const Users = () => {
               handlePageChange={handlePageChange}
             />
             <Button
-              colorScheme="purple" 
-              variant="outline" 
-              borderRadius="xl"
+              variant="crmSecondary"
+              size="sm"
               isDisabled={page >= count}
               onClick={() => handlePageButton(1)}
             >
@@ -376,6 +439,42 @@ const Users = () => {
                   ))}
                 </UnorderedList>
               </Box>
+            )}
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      {/* Add Employee Modal */}
+      <Modal isOpen={isAddOpen} onClose={onAddClose} size="xl" scrollBehavior="inside" isCentered>
+        <ModalOverlay backdropFilter="blur(4px)" />
+        <ModalContent h="78vh" maxH="82vh">
+          <ModalHeader>Add Corporate Employee</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={5}>
+            <AddUser
+              isModal
+              onClose={onAddClose}
+              onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole))}
+            />
+          </ModalBody>
+        </ModalContent>
+      </Modal>
+
+      {/* Edit Employee Modal */}
+      <Modal isOpen={isEditOpen} onClose={onEditClose} size="xl" scrollBehavior="inside" isCentered>
+        <ModalOverlay backdropFilter="blur(4px)" />
+        <ModalContent h="78vh" maxH="82vh">
+          <ModalHeader>Edit Employee Profile</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody py={5}>
+            {editingUserId && (
+              <EditUser
+                key={editingUserId}
+                isModal
+                userId={editingUserId}
+                onClose={onEditClose}
+                onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole))}
+              />
             )}
           </ModalBody>
         </ModalContent>

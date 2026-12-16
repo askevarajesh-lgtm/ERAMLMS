@@ -87,7 +87,7 @@ const MyInsights = () => {
   return (
     <Box p={6}>
       <Flex align="center" gap={3} mb={8}>
-        <Box p={3} bg="purple.50" borderRadius="2xl" color="purple.600">
+        <Box p={3} bg="app.primaryTint" borderRadius="2xl" color="app.primary">
           <FaChartLine size={24} />
         </Box>
         <Box>

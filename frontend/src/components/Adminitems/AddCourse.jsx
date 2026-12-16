@@ -27,7 +27,7 @@ import { addProduct } from "../../Redux/AdminReducer/action";
 import { useNavigate } from "react-router-dom";
 import { useModalToast } from "../../context/GlobalModalToast";
 
-const AddCourse = () => {
+const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
   const { toast } = useModalToast();
@@ -124,24 +124,24 @@ const AddCourse = () => {
     try {
       await dispatch(addProduct(detail));
       toast({ title: "Course Added Successfully", status: "success", duration: 2000 });
-      navigate("/admin/courses");
+      if (isModal) {
+        onSuccess?.();
+        onClose?.();
+      } else {
+        navigate("/admin/courses");
+      }
     } catch (err) {
       toast({ title: "Error", description: "Error: " + err.message, status: "error" });
     }
   };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const cardBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const cardBorder = useColorModeValue("gray.200", "rgba(255, 255, 255, 0.08)");
+  const bgMain = "transparent";
+  const cardBg = "app.surface";
+  const textMain = "app.text";
+  const cardBorder = "app.border";
 
-  return (
-    <Grid className="Nav" h={"99vh"} w="94%" gap={10} bg={bgMain} color={textMain}>
-      {/* <AdminSidebar /> */}
-      <Box mt='80px'>
-        <AdminNavTop />
-
-        <Box border={"1px solid"} borderColor={cardBorder} borderRadius={10} p={10} h="90%" bg={cardBg} boxShadow="sm" maxW="800px" mx="auto">
+  const formContent = (
+    <Box>
           <FormControl isRequired>
             <FormLabel>Title</FormLabel>
             <Input
@@ -190,7 +190,7 @@ const AddCourse = () => {
                   value={customCategory}
                   onChange={(e) => setCustomCategory(e.target.value)}
                 />
-                <Button colorScheme="green" onClick={handleAddCustomCategory}>Add</Button>
+                <Button variant="crmPrimary" size="sm" onClick={handleAddCustomCategory}>Add</Button>
               </Flex>
             )}
           </FormControl>
@@ -263,8 +263,8 @@ const AddCourse = () => {
           <FormControl mt={4}>
             <FormLabel>Course Thumbnail (Optional)</FormLabel>
             <Flex gap={4} mb={2}>
-              <Button size="sm" variant={uploadType === "link" ? "solid" : "outline"} colorScheme="purple" onClick={() => setUploadType("link")}>Paste Link</Button>
-              <Button size="sm" variant={uploadType === "file" ? "solid" : "outline"} colorScheme="purple" onClick={() => setUploadType("file")}>Upload File</Button>
+              <Button size="sm" variant={uploadType === "link" ? "crmPrimary" : "crmSecondary"} onClick={() => setUploadType("link")}>Paste Link</Button>
+              <Button size="sm" variant={uploadType === "file" ? "crmPrimary" : "crmSecondary"} onClick={() => setUploadType("file")}>Upload File</Button>
             </Flex>
             {uploadType === "link" ? (
               <Input
@@ -288,18 +288,28 @@ const AddCourse = () => {
               </Box>
             )}
           </FormControl>
-          <Button
-            mt={8}
-            colorScheme="blue"
-            size="md"
-            w="full"
-            onClick={handleSubmit}
-          >
-            Submit
-          </Button>
+      <Button
+        mt={6}
+        variant="crmPrimary"
+        size="lg"
+        w="full"
+        onClick={handleSubmit}
+      >
+        Submit
+      </Button>
+    </Box>
+  );
+
+  if (isModal) return formContent;
+
+  return (
+    <Box w="100%" bg={bgMain} color={textMain} pb={10}>
+      <Box>
+        <Box border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={8} bg={cardBg} boxShadow="sm" w="100%">
+          {formContent}
         </Box>
       </Box>
-    </Grid>
+    </Box>
   );
 };
 

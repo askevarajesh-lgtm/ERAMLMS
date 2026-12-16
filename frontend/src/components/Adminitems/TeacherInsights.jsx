@@ -32,6 +32,7 @@ import {
 import axios from "axios";
 import { FaChalkboardTeacher, FaVideo, FaGraduationCap } from "react-icons/fa";
 import { FiUsers, FiClock, FiCheckCircle } from "react-icons/fi";
+import { Sparkles, BookOpen, Mic } from "lucide-react";
 import { useModalToast } from "../../context/GlobalModalToast";
 
 const TeacherInsights = () => {
@@ -57,31 +58,31 @@ const TeacherInsights = () => {
     fetchInsights();
   }, []);
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
-  const textMain = useColorModeValue("gray.800", "gray.100");
-  const textSub = useColorModeValue("gray.500", "gray.400");
-  const cardBg = useColorModeValue("white", "gray.800");
-  const cardBorder = useColorModeValue("gray.100", "gray.700");
+  const bgMain = "transparent";
+  const textMain = "app.text";
+  const textSub = "app.textMuted";
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
   const accordionBg1 = useColorModeValue("gray.50", "gray.700");
   const accordionHover1 = useColorModeValue("gray.100", "gray.600");
   const accordionBg2 = useColorModeValue("blue.50", "blue.900");
   const accordionHover2 = useColorModeValue("blue.100", "blue.800");
-  const tableHeaderBg = useColorModeValue("gray.50", "gray.700");
+  const tableHeaderBg = "app.raised";
   const itemBg1 = useColorModeValue("purple.50", "purple.900");
   const itemText1 = useColorModeValue("purple.900", "purple.100");
   const itemBorder = useColorModeValue("blue.100", "blue.800");
   const itemBg2 = useColorModeValue("white", "gray.700");
-  const inputBg = useColorModeValue("white", "gray.700");
+  const inputBg = "app.raised";
 
   return (
-    <Box mx="auto" w="full" bg={bgMain} minH="100vh" pb={10} color={textMain}>
-      <Box pt="90px" px={{ base: 4, md: 8, lg: 10 }}>
+    <Box w="full" bg={bgMain} pb={10} color={textMain}>
+      <Box>
         
         
         <Flex justify="space-between" align="flex-end" mb={8} mt={4} wrap="wrap" gap={4}>
           <Box>
             <Badge colorScheme="purple" variant="subtle" px={3} py={1} borderRadius="full" fontSize="10px" fontWeight="800" mb={3} letterSpacing="0.5px">
-              🌟 Admin Operations
+              <Flex align="center" gap={1.5}><Sparkles size={12} /><span>Admin Operations</span></Flex>
             </Badge>
             <Heading size="lg" fontWeight="900" letterSpacing="-0.5px" color={textMain}>
               Instructor Insights & Compliance
@@ -138,7 +139,7 @@ const TeacherInsights = () => {
                     <h2>
                       <AccordionButton bg={accordionBg1} borderRadius="xl" _hover={{ bg: accordionHover1 }} p={4}>
                         <Box flex="1" textAlign="left" fontWeight="800" fontSize="sm">
-                          📚 Course Portfolio & Student Compliance Breakdown
+                          <Flex align="center" gap={2}><BookOpen size={15} /><span>Course Portfolio & Student Compliance Breakdown</span></Flex>
                         </Box>
                         <AccordionIcon />
                       </AccordionButton>
@@ -228,7 +229,7 @@ const TeacherInsights = () => {
                     <h2>
                       <AccordionButton bg={accordionBg2} borderRadius="xl" _hover={{ bg: accordionHover2 }} p={4}>
                         <Box flex="1" textAlign="left" fontWeight="800" fontSize="sm" color={itemText1}>
-                          🎙️ Live Training Sessions ({teacher.activeLiveSessions})
+                          <Flex align="center" gap={2}><Mic size={15} /><span>Live Training Sessions ({teacher.activeLiveSessions})</span></Flex>
                         </Box>
                         <AccordionIcon />
                       </AccordionButton>

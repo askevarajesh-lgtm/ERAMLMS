@@ -227,7 +227,7 @@ const UploadLnaQuiz = () => {
         {/* Upload Column */}
         <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={6} boxShadow="sm">
           <Flex align="center" gap={3} mb={6}>
-            <Box p={3} bg="purple.50" borderRadius="xl" color="purple.500">
+            <Box p={3} bg="app.primaryTint" borderRadius="xl" color="app.primary">
               <FaUpload size={20} />
             </Box>
             <Heading size="md" color={textDark}>Upload New Quiz</Heading>

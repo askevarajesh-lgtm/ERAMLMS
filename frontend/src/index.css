@@ -12,10 +12,10 @@
   --hero-purple:  #942F67; /* Orchid Rose */
 
   /* Core spectrum */
-  --primary:        #942F67;
-  --primary-hover:  #7a2554;
-  --primary-tint:   #f5ebf0;
-  --primary-subtle: #faf5f8;
+  --primary:        #6B5CE7;
+  --primary-hover:  #5546CC;
+  --primary-tint:   #F1EFFD;
+  --primary-subtle: #F7F6FE;
   --secondary:      #A9A4C9;
   --accent-cyan:    #A9A4C9;
   --accent-pink:    #942F67;
@@ -46,26 +46,26 @@
   --glow-purple: 0 0 0 3px rgba(148,47,103,0.20),0 8px 24px rgba(148,47,103,0.24);
   --glow-cyan:   0 0 0 3px rgba(169,164,201,0.18),  0 8px 24px rgba(169,164,201,0.22);
 
-  /* Surfaces */
-  --bg-page:        #FAFAFA;
+  /* Surfaces (Light Mode) */
+  --bg-page:        #F6F7FB;
   --bg-surface:     #FFFFFF;
-  --bg-raised:      #F5F5F5;
-  --bg-subtle:      #f5ebf0;
+  --bg-raised:      #F1F2F8;
+  --bg-subtle:      #EEECF9;
 
-  /* Typography */
-  --text-main:       #2A282D;
-  --text-secondary:  #534F59;
-  --text-muted:      #86828C;
-  --text-placeholder:#B5B1BA;
+  /* Typography (Light Mode) */
+  --text-main:       #141226;
+  --text-secondary:  #47445E;
+  --text-muted:      #6E6A85;
+  --text-placeholder:#9995AE;
 
-  /* Borders */
-  --border-soft:  rgba(148, 47, 103, 0.12);
-  --border-mid:   rgba(148, 47, 103, 0.24);
+  /* Borders (Light Mode) */
+  --border-soft:  rgba(15, 23, 42, 0.08);
+  --border-mid:   rgba(107, 92, 231, 0.28);
   --border-white: rgba(255, 255, 255, 0.65);
 
-  /* Glass */
-  --glass-bg:      rgba(255, 255, 255, 0.65);
-  --glass-border:  rgba(148, 47, 103, 0.14);
+  /* Glass (Light Mode) */
+  --glass-bg:      rgba(255, 255, 255, 0.80);
+  --glass-border:  rgba(15, 23, 42, 0.08);
   --glass-blur:    14px;
 
   /* Shadows — vivid tinted */
@@ -95,59 +95,68 @@
   --tag-blue:  #ecedf4; --tag-blue-t:  #45425c;
   --tag-orange:#f6e8e1; --tag-orange-t:#68402a;
   --tag-violet:#f5ebf0; --tag-violet-t:#4a1733;
-  --font: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
+  --font: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 /* ============================================
-   🌑 DARK MODE
+   🌑 DARK MODE (DEFAULT)
    ============================================ */
 .chakra-ui-dark,
 html[data-theme='dark'],
 body.chakra-ui-dark {
-  --bg-page:        #0D0B1A;
-  --bg-surface:     #161428;
-  --bg-raised:      #1E1B35;
-  --bg-subtle:      #2A2650;
+  color-scheme: dark;
+  --bg-page:        #0B0A16;
+  --bg-surface:     #131224;
+  --bg-raised:      #1B1933;
+  --bg-subtle:      #242142;
   --primary:        #9D94F8;
-  --primary-tint:   #2D2857;
-  --primary-subtle: #1E1C38;
-  --text-main:      #EDE9FF;
-  --text-secondary: #C4BFF0;
-  --text-muted:     #9B98BC;
-  --text-placeholder:#6B6890;
-  --border-soft:    rgba(255,255,255,0.08);
-  --border-mid:     rgba(255,255,255,0.14);
-  --glass-bg:       rgba(22,20,40,0.85);
-  --glass-border:   rgba(255,255,255,0.08);
-  --shadow-sm:      0 2px 12px rgba(0,0,0,0.35);
-  --shadow-md:      0 8px 28px rgba(0,0,0,0.40);
-  --shadow-lg:      0 20px 50px rgba(0,0,0,0.50);
-  --shadow-premium: 0 4px 22px rgba(0,0,0,0.30);
-  --background: var(--bg-page); --card-bg: var(--bg-surface);
+  --primary-hover:  #B0A8FA;
+  --primary-tint:   rgba(157, 148, 248, 0.14);
+  --primary-subtle: #1C1A35;
+  --text-main:      #F1EEFF;
+  --text-secondary: #C5C0E6;
+  --text-muted:     #8E89B0;
+  --text-placeholder:#656185;
+  --border-soft:    rgba(255, 255, 255, 0.08);
+  --border-mid:     rgba(157, 148, 248, 0.28);
+  --glass-bg:       rgba(19, 18, 36, 0.85);
+  --glass-border:   rgba(255, 255, 255, 0.08);
+  --shadow-sm:      0 2px 12px rgba(0, 0, 0, 0.35);
+  --shadow-md:      0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg:      0 20px 50px rgba(0, 0, 0, 0.55);
+  --shadow-premium: 0 4px 22px rgba(0, 0, 0, 0.32);
+  --shadow-glow:    0 0 0 3px rgba(157, 148, 248, 0.22), 0 8px 24px rgba(0, 0, 0, 0.35);
+  --background: var(--bg-page);
+  --card-bg: var(--bg-surface);
 }
 
 /* ============================================
    🔄 RESET & BODY
    ============================================ */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+*, *::before, *::after { box-sizing: border-box; }
 
 body {
-  font-family: var(--font);
+  margin: 0;
+  padding: 0;
+  font-family: 'Outfit', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-page);
   color: var(--text-main);
   scroll-behavior: smooth;
+  color-scheme: light;
 }
 
-.chakra-ui-dark body {
+button, input, select, textarea {
+  font-family: 'Outfit', sans-serif;
+}
+
+.chakra-ui-dark body,
+body.chakra-ui-dark {
+  color-scheme: dark;
   background-color: var(--bg-page);
-  background-image:
-    radial-gradient(ellipse 900px 600px at  0%   0%,  rgba(66,133,244,0.14)  0%, transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 100%, rgba(52,168,83,0.12)   0%, transparent 60%),
-    radial-gradient(ellipse 600px 400px at 100%  0%,  rgba(197,138,249,0.12) 0%, transparent 55%),
-    radial-gradient(ellipse 500px 350px at  0%  100%, rgba(251,188,4,0.08)   0%, transparent 55%);
-  color: var(--text-main) !important;
+  background-image: none;
+  color: var(--text-main);
 }
 
 h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; letter-spacing: -0.025em; color: var(--text-main); }
@@ -377,17 +386,37 @@ h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; letter-spacing: -0.0
 /* ============================================
    🌑 DARK MODE FORM INPUTS
    ============================================ */
-.chakra-ui-dark input, .chakra-ui-dark textarea, .chakra-ui-dark select,
-.chakra-ui-dark .chakra-input { color: #EDE9FF; background-color: var(--bg-raised) !important; }
-
-.chakra-ui-dark input:focus, .chakra-ui-dark .chakra-input:focus, .chakra-ui-dark input:focus-visible {
-  background-color: var(--bg-surface) !important;
-  border-color: var(--primary) !important;
-  box-shadow: var(--shadow-glow) !important;
+.chakra-ui-dark input:not(.ant-input):not(.ant-select-selection-search-input):not([class*="ant-"]),
+.chakra-ui-dark textarea:not(.ant-input),
+.chakra-ui-dark select,
+.chakra-ui-dark .chakra-input {
+  color: var(--text-main);
+  background-color: var(--bg-raised);
+  border-color: var(--border-soft);
 }
 
-.chakra-ui-dark input::placeholder, .chakra-ui-dark .chakra-input::placeholder {
-  color: var(--text-placeholder) !important;
+.chakra-ui-dark .ant-picker-input > input,
+.chakra-ui-dark .ant-select-selection-search-input {
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.chakra-ui-dark input:focus,
+.chakra-ui-dark textarea:focus,
+.chakra-ui-dark select:focus,
+.chakra-ui-dark .chakra-input:focus,
+.chakra-ui-dark input:focus-visible {
+  background-color: var(--bg-surface);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+  outline: none;
+}
+
+.chakra-ui-dark input::placeholder,
+.chakra-ui-dark textarea::placeholder,
+.chakra-ui-dark .chakra-input::placeholder {
+  color: var(--text-placeholder);
 }
 
 /* ============================================

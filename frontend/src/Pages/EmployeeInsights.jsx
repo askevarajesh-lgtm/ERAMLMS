@@ -1,12 +1,14 @@
 /* eslint-disable */
 import React, { useEffect, useState } from 'react';
 import {
-  Box, Flex, Grid, Heading, Text, Table, Thead, Tbody, Tr, Th, Td,
-  Badge, Input, InputGroup, InputLeftElement, Select, Spinner, Icon, Button,
+  Box, Flex, Grid, Heading, Text,
+  Badge, Spinner, Button,
   Progress, Modal, ModalOverlay, ModalContent, ModalHeader, ModalCloseButton,
   ModalBody, useDisclosure, useColorModeValue
 } from '@chakra-ui/react';
-import { FaSearch, FaChartLine, FaRobot } from 'react-icons/fa';
+import { FaChartLine, FaRobot } from 'react-icons/fa';
+import { Input as AntInput, Select as AntSelect, Table as AntTable } from 'antd';
+import { Search } from 'lucide-react';
 import axios from 'axios';
 
 const scoreColor = (score) => {
@@ -34,10 +36,13 @@ const EmployeeInsights = () => {
   const { isOpen, onOpen, onClose } = useDisclosure();
   const token = JSON.parse(localStorage.getItem('user'))?.token || '';
 
-  const cardBg = useColorModeValue('white', 'var(--bg-surface, #161428)');
-  const textDark = useColorModeValue('#0a2628', 'var(--text-main, #EDE9FF)');
-  const textMuted = useColorModeValue('#7a9c9f', 'var(--text-muted, #9B98BC)');
-  const cardBorder = useColorModeValue('gray.200', 'rgba(255,255,255,0.08)');
+  const cardBg = 'app.surface';
+  const raisedBg = 'app.raised';
+  const textDark = 'app.text';
+  const textMuted = 'app.textMuted';
+  const cardBorder = 'app.border';
+  const summaryBoxBg = useColorModeValue('purple.50', 'rgba(157,148,248,0.12)');
+  const summaryTextColor = useColorModeValue('purple.900', '#F1EEFF');
 
   useEffect(() => {
     axios
@@ -89,10 +94,10 @@ const EmployeeInsights = () => {
       : 0;
 
   return (
-    <Box p={6}>
-      <Flex align="center" gap={3} mb={8}>
-        <Box p={3} bg="purple.50" borderRadius="2xl" color="purple.600">
-          <FaChartLine size={24} />
+    <Box pb={8}>
+      <Flex align="center" gap={3.5} mb={8}>
+        <Box p={3} bg="app.primaryTint" borderRadius="2xl" color="app.primary">
+          <FaChartLine size={22} />
         </Box>
         <Box>
           <Heading size="lg" fontWeight="900" color={textDark}>Employee Insights</Heading>
@@ -122,88 +127,109 @@ const EmployeeInsights = () => {
       </Grid>
 
       {/* Filters */}
-      <Flex gap={4} mb={5} wrap="wrap">
-        <InputGroup maxW="280px">
-          <InputLeftElement pointerEvents="none">
-            <Icon as={FaSearch} color={textMuted} boxSize={3.5} />
-          </InputLeftElement>
-          <Input
-            placeholder="Search by name or email..."
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            bg={cardBg} borderRadius="full" fontSize="sm"
-          />
-        </InputGroup>
-        <Select
-          maxW="200px" placeholder="All Departments"
-          value={deptFilter} onChange={e => setDeptFilter(e.target.value)}
-          bg={cardBg} borderRadius="full" fontSize="sm"
-        >
-          {departments.map(d => <option key={d} value={d}>{d}</option>)}
-        </Select>
+      <Flex gap={3} mb={5} wrap="wrap" align="center">
+        <AntInput
+          allowClear
+          prefix={<Search size={15} style={{ opacity: 0.55 }} />}
+          placeholder="Search by name or email..."
+          value={search}
+          onChange={e => setSearch(e.target.value)}
+          style={{ width: 280 }}
+        />
+        <AntSelect
+          allowClear
+          showSearch
+          placeholder="All Departments"
+          value={deptFilter || undefined}
+          onChange={val => setDeptFilter(val || '')}
+          style={{ width: 220 }}
+          options={departments.map(d => ({ value: d, label: d }))}
+        />
       </Flex>
 
       <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" overflow="hidden" boxShadow="sm">
-        {isLoading ? (
-          <Flex justify="center" p={10}><Spinner /></Flex>
-        ) : (
-          <Box overflowX="auto">
-            <Table variant="simple" size="sm">
-              <Thead bg="blackAlpha.50">
-                <Tr>
-                  <Th>Employee</Th>
-                  <Th>Department</Th>
-                  <Th>Quiz (30%)</Th>
-                  <Th>Completion (40%)</Th>
-                  <Th>Compliance (30%)</Th>
-                  <Th>Overall Score</Th>
-                  <Th>AI Summary</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
-                {filtered.map(emp => (
-                  <Tr key={emp.userId}>
-                    <Td>
-                      <Text fontWeight="700" color={textDark} fontSize="sm">{emp.fullName}</Text>
-                      <Text fontSize="xs" color={textMuted}>{emp.email}</Text>
-                    </Td>
-                    <Td>
-                      <Badge borderRadius="full" px={2} fontSize="xs">
-                        {emp.department || 'General'}
-                      </Badge>
-                    </Td>
-                    <Td><ScoreCell score={emp.quizScore} /></Td>
-                    <Td><ScoreCell score={emp.completionScore} /></Td>
-                    <Td><ScoreCell score={emp.complianceScore} /></Td>
-                    <Td>
-                      <Badge
-                        colorScheme={scoreColor(emp.overallScore)}
-                        fontSize="sm" fontWeight="900"
-                        borderRadius="full" px={3} py={1}
-                      >
-                        {emp.overallScore}%
-                      </Badge>
-                    </Td>
-                    <Td>
-                      <Button
-                        size="xs" colorScheme="purple" variant="outline"
-                        leftIcon={<FaRobot />} borderRadius="full"
-                        onClick={() => openSummary(emp)}
-                      >
-                        Summary
-                      </Button>
-                    </Td>
-                  </Tr>
-                ))}
-              </Tbody>
-            </Table>
-            {filtered.length === 0 && (
-              <Text p={8} color={textMuted} textAlign="center" fontSize="sm">
-                No employees found.
-              </Text>
-            )}
-          </Box>
-        )}
+        <AntTable
+          rowKey="userId"
+          loading={isLoading}
+          dataSource={filtered}
+          pagination={{ pageSize: 10, showSizeChanger: false }}
+          scroll={{ x: 800 }}
+          locale={{ emptyText: 'No employees found.' }}
+          columns={[
+            {
+              title: 'Employee',
+              dataIndex: 'fullName',
+              key: 'fullName',
+              sorter: (a, b) => (a.fullName || '').localeCompare(b.fullName || ''),
+              render: (_, emp) => (
+                <Box>
+                  <Text fontWeight="700" color={textDark} fontSize="sm">{emp.fullName}</Text>
+                  <Text fontSize="xs" color={textMuted}>{emp.email}</Text>
+                </Box>
+              ),
+            },
+            {
+              title: 'Department',
+              dataIndex: 'department',
+              key: 'department',
+              render: (dept) => (
+                <Badge borderRadius="full" px={2} fontSize="xs">
+                  {dept || 'General'}
+                </Badge>
+              ),
+            },
+            {
+              title: 'Quiz (30%)',
+              dataIndex: 'quizScore',
+              key: 'quizScore',
+              sorter: (a, b) => (a.quizScore || 0) - (b.quizScore || 0),
+              render: (score) => <ScoreCell score={score} />,
+            },
+            {
+              title: 'Completion (40%)',
+              dataIndex: 'completionScore',
+              key: 'completionScore',
+              sorter: (a, b) => (a.completionScore || 0) - (b.completionScore || 0),
+              render: (score) => <ScoreCell score={score} />,
+            },
+            {
+              title: 'Compliance (30%)',
+              dataIndex: 'complianceScore',
+              key: 'complianceScore',
+              sorter: (a, b) => (a.complianceScore || 0) - (b.complianceScore || 0),
+              render: (score) => <ScoreCell score={score} />,
+            },
+            {
+              title: 'Overall Score',
+              dataIndex: 'overallScore',
+              key: 'overallScore',
+              sorter: (a, b) => (a.overallScore || 0) - (b.overallScore || 0),
+              render: (score) => (
+                <Badge
+                  colorScheme={scoreColor(score)}
+                  fontSize="sm" fontWeight="900"
+                  borderRadius="full" px={3} py={1}
+                >
+                  {score}%
+                </Badge>
+              ),
+            },
+            {
+              title: 'AI Summary',
+              key: 'action',
+              render: (_, emp) => (
+                <Button
+                  size="xs"
+                  variant="crmSecondary"
+                  leftIcon={<FaRobot />}
+                  onClick={() => openSummary(emp)}
+                >
+                  Summary
+                </Button>
+              ),
+            },
+          ]}
+        />
       </Box>
 
       {/* AI Summary Modal */}
@@ -227,8 +253,8 @@ const EmployeeInsights = () => {
                 <Text fontSize="sm" color={textMuted}>Generating summary from course and quiz data...</Text>
               </Flex>
             ) : (
-              <Box bg={useColorModeValue('purple.50', 'rgba(157,148,248,0.1)')} borderRadius="xl" p={5}>
-                <Text fontSize="sm" lineHeight={1.9} color={useColorModeValue('purple.900', 'var(--text-main, #EDE9FF)')} fontWeight="500">
+              <Box bg={summaryBoxBg} borderRadius="xl" p={5}>
+                <Text fontSize="sm" lineHeight={1.9} color={summaryTextColor} fontWeight="500">
                   {empSummary}
                 </Text>
               </Box>

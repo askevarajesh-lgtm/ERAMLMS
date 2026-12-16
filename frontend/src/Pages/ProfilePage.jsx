@@ -13,6 +13,7 @@ import {
   useToast,
   Text} from "@chakra-ui/react";
 import axios from "axios";
+import PasswordInput from "../components/shared/PasswordInput";
 
 import { useDispatch, useSelector } from "react-redux";
 import { actionLoginSuccess } from "../Redux/UserReducer/actionType";
@@ -65,16 +66,14 @@ const ProfilePage = () => {
   };
 
   return (
-    <Box pb="2rem" bg="var(--background)" minH="100vh">
-
-      <Box maxW="500px" mx="auto" p="6" pt="10">
+    <Box pb="2rem" w="100%">
+      <Box w="100%">
         <Box
-          className="glass-card"
-          bg="rgba(255,255,255,0.55)"
-          backdropFilter="blur(20px)"
+          bg="app.surface"
           borderRadius="2xl"
-          border="1px solid rgba(255,255,255,0.5)"
-          boxShadow="var(--shadow-premium)"
+          border="1px solid"
+          borderColor="app.border"
+          boxShadow="var(--shadow-sm)"
           p={8}
         >
           <Center mb={6}>
@@ -87,45 +86,47 @@ const ProfilePage = () => {
             />
           </Center>
 
-          <Heading mb={2} fontSize="xl" textAlign="center" fontWeight="800" color="gray.800">
+          <Heading mb={2} fontSize="xl" textAlign="center" fontWeight="800" color="app.text">
             Edit Profile
           </Heading>
-          <Text mb={6} textAlign="center" fontSize="sm" color="gray.500">
+          <Text mb={6} textAlign="center" fontSize="sm" color="app.textMuted">
             {userStore?.role ? `Role: ${userStore.role === 'user' ? 'Employee' : userStore.role.charAt(0).toUpperCase() + userStore.role.slice(1)}` : ""}
             {userStore?.department ? ` · ${userStore.department}` : ""}
           </Text>
 
           <VStack spacing="4" align="stretch">
             <FormControl isRequired>
-              <FormLabel fontWeight="600" fontSize="sm" color="gray.700">Full Name</FormLabel>
+              <FormLabel fontWeight="600" fontSize="sm" color="app.text">Full Name</FormLabel>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 borderRadius="xl"
-                bg="white"
+                bg="app.raised"
+                borderColor="app.border"
               />
             </FormControl>
 
             <FormControl isRequired>
-              <FormLabel fontWeight="600" fontSize="sm" color="gray.700">Corporate Email</FormLabel>
+              <FormLabel fontWeight="600" fontSize="sm" color="app.text">Corporate Email</FormLabel>
               <Input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 borderRadius="xl"
-                bg="white"
+                bg="app.raised"
+                borderColor="app.border"
               />
             </FormControl>
 
             <FormControl>
-              <FormLabel fontWeight="600" fontSize="sm" color="gray.700">New Password (optional)</FormLabel>
-              <Input
-                type="password"
+              <FormLabel fontWeight="600" fontSize="sm" color="app.text">New Password (optional)</FormLabel>
+              <PasswordInput
                 placeholder="Leave blank to keep current password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 borderRadius="xl"
-                bg="white"
+                bg="app.raised"
+                borderColor="app.border"
               />
             </FormControl>
 

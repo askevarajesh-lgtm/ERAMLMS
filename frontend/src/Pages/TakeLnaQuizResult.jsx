@@ -41,7 +41,7 @@ const TakeLnaQuizResult = () => {
   }
 
   return (
-    <Box maxW="800px" mx="auto" p={6} mt={10}>
+    <Box w="100%" pb={10}>
       <Flex justify="space-between" align="center" mb={6}>
         <Button leftIcon={<FaArrowLeft />} variant="ghost" onClick={() => navigate('/home')}>
           Back to Dashboard

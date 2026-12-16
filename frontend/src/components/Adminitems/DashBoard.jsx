@@ -7,6 +7,9 @@ import "chart.js/auto";
 import { BiMale } from "react-icons/bi";
 import { FaGraduationCap } from "react-icons/fa";
 import { FiCheckCircle, FiDownload } from "react-icons/fi";
+import { Star, TrendingUp, Brain, Users, BookOpen, Clock, CheckCircle2, Award } from "lucide-react";
+import { DatePicker, Select as AntSelect } from "antd";
+import dayjs from "dayjs";
 import { useDispatch } from "react-redux";
 import { getStats } from "../../Redux/AdminReducer/action";
 import axios from "axios";
@@ -24,10 +27,10 @@ const DashBoard = () => {
   
   const dispatch = useDispatch();
 
-  const cardBg = useColorModeValue("white", "rgba(15, 23, 42, 0.7)");
-  const cardBorder = useColorModeValue("gray.100", "rgba(255, 255, 255, 0.08)");
-  const headingColor = useColorModeValue("gray.800", "white");
-  const textColor = useColorModeValue("gray.500", "gray.300");
+  const cardBg = "app.surface";
+  const cardBorder = "app.border";
+  const headingColor = "app.text";
+  const textColor = "app.textMuted";
   const iconBg = useColorModeValue("gray.100", "rgba(255, 255, 255, 0.05)");
   const iconColor = useColorModeValue("gray.600", "gray.300");
   const selectBg = useColorModeValue("gray.50", "rgba(15, 23, 42, 0.5)");
@@ -112,110 +115,97 @@ const DashBoard = () => {
     window.open(url, '_blank');
   };
 
-  const bgMain = useColorModeValue("var(--background)", "gray.900");
+  const bgMain = "transparent";
 
   return (
-    <Box mt={{ base: -4, md: -8 }} mx={{ base: -4, md: -8 }} w="auto" bg={bgMain} minH="100vh" pb={10} px={{ base: 4, md: 8, lg: 10 }} pt={6}>
+    <Box w="100%" bg={bgMain} pb={10}>
         {/* PREMIUM CORPORATE SUPERADMIN BANNER */}
-        <Box mb={4}>
-          <Box 
-            bg={useColorModeValue("linear-gradient(135deg, #942F67 0%, #A9A4C9 100%)", "linear-gradient(135deg, #7a2554 0%, #4a1733 100%)")}
-            p={5}
+        <Box mb={6}>
+          <Box
+            bgGradient={useColorModeValue("linear(to-r, #5546CC, #7C6FF7)", "linear(to-r, #3E3399, #6B5CE7)")}
+            p={{ base: 5, md: 6 }}
             borderRadius="2xl"
             position="relative"
             overflow="hidden"
-            boxShadow={useColorModeValue("var(--shadow-glow)", "0 20px 40px -15px rgba(0, 0, 0, 0.4)")}
+            boxShadow="0 12px 30px -10px rgba(107, 92, 231, 0.35)"
           >
-            {/* Abstract Background Shapes for Banner */}
-            <Box position="absolute" top="-20px" right="-20px" w="150px" h="150px" bg="#A9A4C9" borderRadius="50%" filter="blur(40px)" opacity={0.6} zIndex={0} />
-            <Box position="absolute" bottom="-20px" left="10%" w="120px" h="120px" bg="#D08F6B" borderRadius="50%" filter="blur(30px)" opacity={0.5} zIndex={0} />
-            
-            <Flex position="relative" zIndex={1} justify="space-between" align="center" direction={{ base: "column", md: "row" }} gap={6}>
+            {/* Subtle Ambient Orbs */}
+            <Box position="absolute" top="-30px" right="-20px" w="180px" h="180px" bg="whiteAlpha.200" borderRadius="50%" filter="blur(40px)" zIndex={0} />
+            <Box position="absolute" bottom="-30px" left="15%" w="140px" h="140px" bg="whiteAlpha.100" borderRadius="50%" filter="blur(35px)" zIndex={0} />
+
+            <Flex position="relative" zIndex={1} justify="space-between" align="center" direction={{ base: "column", lg: "row" }} gap={6}>
               <Box color="white">
-                <Text fontSize="xs" fontWeight="800" textTransform="uppercase" letterSpacing="1px" mb={2} opacity={0.9}>
-                  ⭐ Administrator Command Center
-                </Text>
-                <Heading size="md" fontWeight="850" mb={1} letterSpacing="-0.5px">
+                <Flex align="center" gap={1.5} fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="1px" mb={1.5} color="whiteAlpha.900">
+                  <Star size={13} />
+                  <span>Administrator Command Center</span>
+                </Flex>
+                <Heading size="md" fontWeight="800" mb={1} letterSpacing="-0.5px" color="white">
                   Employee Statistics & Telemetry
                 </Heading>
-                <Text fontSize="xs" opacity={0.9} fontWeight="600">
+                <Text fontSize="xs" color="whiteAlpha.800" fontWeight="500">
                   Real-time metric counters and operational telemetry for your academy
                 </Text>
               </Box>
-              <HStack spacing={3}>
-                <Box display="flex" gap={2} alignItems="center">
-                  <Text fontSize="10px" color="whiteAlpha.800" fontWeight="bold">FROM:</Text>
-                  <input 
-                    type="date" 
-                    value={reportStartDate} 
-                    onChange={(e) => setReportStartDate(e.target.value)} 
-                    style={{ fontSize: '12px', padding: '4px', borderRadius: '6px', border: 'none', outline: 'none', width: '110px' }}
-                  />
-                  <Text fontSize="10px" color="whiteAlpha.800" fontWeight="bold">TO:</Text>
-                  <input 
-                    type="date" 
-                    value={reportEndDate} 
-                    onChange={(e) => setReportEndDate(e.target.value)} 
-                    style={{ fontSize: '12px', padding: '4px', borderRadius: '6px', border: 'none', outline: 'none', width: '110px' }}
-                  />
-                </Box>
-                <Button 
+              <HStack spacing={2.5} flexWrap="wrap" justify={{ base: "flex-start", lg: "flex-end" }}>
+                <DatePicker.RangePicker
+                  size="middle"
+                  format="DD-MM-YYYY"
+                  placeholder={["From Date", "To Date"]}
+                  value={[
+                    reportStartDate ? dayjs(reportStartDate, "YYYY-MM-DD") : null,
+                    reportEndDate ? dayjs(reportEndDate, "YYYY-MM-DD") : null,
+                  ]}
+                  onChange={(dates) => {
+                    setReportStartDate(dates && dates[0] ? dates[0].format("YYYY-MM-DD") : "");
+                    setReportEndDate(dates && dates[1] ? dates[1].format("YYYY-MM-DD") : "");
+                  }}
+                  style={{ borderRadius: 10 }}
+                />
+                <Button
                   as={require('react-router-dom').Link}
                   to="/admin/upload-lna-quiz"
-                  bg="#D08F6B"
-                  color="white"
-                  borderRadius="full"
-                  fontSize="xs"
-                  fontWeight="800"
-                  h="46px"
-                  px={6}
-                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
-                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}
-                  transition="all 0.2s"
+                  size="sm"
+                  bg="white"
+                  color="#5546CC"
+                  fontWeight="700"
+                  _hover={{ bg: "whiteAlpha.900", transform: "translateY(-1px)" }}
+                  whiteSpace="nowrap"
                 >
                   Upload LNA Quiz
                 </Button>
-                <Button 
+                <Button
+                  size="sm"
                   bg="whiteAlpha.200"
                   color="white"
-                  borderRadius="full"
-                  fontSize="xs"
-                  fontWeight="700"
-                  h="46px"
-                  px={5}
-                  border="1px solid rgba(255,255,255,0.2)"
-                  _hover={{ bg: "whiteAlpha.300" }}
+                  border="1px solid"
+                  borderColor="whiteAlpha.300"
+                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
+                  whiteSpace="nowrap"
                   onClick={handleDownloadCSV}
                 >
                   Export CSV
                 </Button>
-                <Button 
-                  bg="white"
-                  color="#942F67"
-                  borderRadius="full"
-                  fontSize="xs"
-                  fontWeight="800"
-                  h="46px"
-                  px={6}
-                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
-                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)" }}
-                  transition="all 0.2s"
+                <Button
+                  size="sm"
+                  bg="whiteAlpha.200"
+                  color="white"
+                  border="1px solid"
+                  borderColor="whiteAlpha.300"
+                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
+                  whiteSpace="nowrap"
                   onClick={handleDownloadExcel}
                 >
                   Export Excel
                 </Button>
-                <Button 
-                  leftIcon={<FiDownload />} 
-                  bg="#D08F6B"
+                <Button
+                  leftIcon={<FiDownload />}
+                  size="sm"
+                  bg="whiteAlpha.200"
                   color="white"
-                  borderRadius="full"
-                  fontSize="xs"
-                  fontWeight="800"
-                  h="46px"
-                  px={6}
-                  boxShadow="0 4px 15px rgba(0,0,0,0.1)"
-                  _hover={{ transform: "translateY(-2px)", boxShadow: "0 6px 20px rgba(0,0,0,0.15)", bg: "#b57855" }}
-                  transition="all 0.2s"
+                  border="1px solid"
+                  borderColor="whiteAlpha.300"
+                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
+                  whiteSpace="nowrap"
                   onClick={handleDownloadPDF}
                 >
                   Export PDF
@@ -226,66 +216,91 @@ const DashBoard = () => {
         </Box>
 
         {/* ── Metric Cards Row ── */}
-        <Grid templateColumns={{ base: "1fr", md: "repeat(3, 1fr)", xl: "repeat(5, 1fr)" }} gap={4} mb={4}>
-          <Box bg="#7c3aed" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={BiMale} boxSize={4} /> Total employees
+        <Grid templateColumns={{ base: "1fr", md: "repeat(3, 1fr)", xl: "repeat(5, 1fr)" }} gap={4} mb={6}>
+          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
+            <Flex justify="space-between" align="center">
+              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
+                Total Employees
+              </Text>
+              <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary">
+                <Users size={16} />
+              </Box>
             </Flex>
-            <Box fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
+            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
               {loading ? <Spinner size="sm" /> : stats?.totalStudents || 0}
             </Box>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">{stats?.activeStudents || 0} active</Text>
+            <Text fontSize="xs" color={textColor} fontWeight="500">{stats?.activeStudents || 0} active</Text>
           </Box>
 
-          <Box bg="#0ea5e9" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaGraduationCap} boxSize={4} /> Total courses
+          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
+            <Flex justify="space-between" align="center">
+              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
+                Total Courses
+              </Text>
+              <Box p={2} borderRadius="xl" bg="rgba(59, 130, 246, 0.12)" color="#3B82F6">
+                <BookOpen size={16} />
+              </Box>
             </Flex>
-            <Box fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
+            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
               {loading ? <Spinner size="sm" /> : stats?.totalCourses || 0}
             </Box>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Across all depts</Text>
+            <Text fontSize="xs" color={textColor} fontWeight="500">Across all depts</Text>
           </Box>
 
-          <Box bg="#10b981" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FiCheckCircle} boxSize={4} /> Avg learning time
+          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
+            <Flex justify="space-between" align="center">
+              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
+                Avg Learning Time
+              </Text>
+              <Box p={2} borderRadius="xl" bg="rgba(16, 185, 129, 0.12)" color="#10B981">
+                <Clock size={16} />
+              </Box>
             </Flex>
-            <Box fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
+            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
               {loading ? <Spinner size="sm" /> : stats?.avgLearningTime || "0h"}
             </Box>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Per employee</Text>
+            <Text fontSize="xs" color={textColor} fontWeight="500">Per employee</Text>
           </Box>
 
-          <Box bg="#f59e0b" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaGraduationCap} boxSize={4} /> Completion rate
+          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
+            <Flex justify="space-between" align="center">
+              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
+                Completion Rate
+              </Text>
+              <Box p={2} borderRadius="xl" bg="rgba(245, 158, 11, 0.12)" color="#F59E0B">
+                <CheckCircle2 size={16} />
+              </Box>
             </Flex>
-            <Box fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
+            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
               {loading ? <Spinner size="sm" /> : `${stats?.completionRate || 0}%`}
             </Box>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Needs attention</Text>
+            <Text fontSize="xs" color={textColor} fontWeight="500">Needs attention</Text>
           </Box>
 
           {/* Top Employee Snippet */}
-          <Box bg={cardBg} borderRadius="2xl" p="14px 16px" border="1px solid" borderColor={cardBorder}>
-            <Flex fontSize="11px" color={textColor} align="center" gap={2} mb={3} fontWeight="700">
-              <Icon as={FaGraduationCap} color="#fbbf24" boxSize={4} /> Top employee
+          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
+            <Flex justify="space-between" align="center">
+              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
+                Top Employee
+              </Text>
+              <Box p={2} borderRadius="xl" bg="rgba(234, 179, 8, 0.12)" color="#EAB308">
+                <Award size={16} />
+              </Box>
             </Flex>
             {loading ? <Spinner size="sm" /> : stats?.topStudents?.length > 0 ? (
-              <Flex align="center" gap={3}>
-                <Avatar size="sm" name={stats.topStudents[0].name} bg="#7c3aed" color="white" />
+              <Flex align="center" gap={3} mt={1}>
+                <Avatar size="sm" name={stats.topStudents[0].name} bg="#7C6FF7" color="white" />
                 <Box flex={1} minW={0}>
                   <Text fontSize="13px" fontWeight="700" color={headingColor} isTruncated>{stats.topStudents[0].name}</Text>
                   <Text fontSize="10px" color={textColor} fontWeight="600" isTruncated>{stats.topStudents[0].email}</Text>
                 </Box>
                 <Box textAlign="right" flexShrink={0}>
-                  <Text fontSize="14px" fontWeight="800" color="#10b981">{stats.topStudents[0].score}%</Text>
+                  <Text fontSize="14px" fontWeight="800" color="#10B981">{stats.topStudents[0].score}%</Text>
                   <Text fontSize="10px" color={textColor} fontWeight="600">{stats.topStudents[0].completedCourses} courses</Text>
                 </Box>
               </Flex>
             ) : (
-              <Text fontSize="xs" color={textColor}>No data</Text>
+              <Text fontSize="sm" color={textColor} fontWeight="500" mt={1}>No data</Text>
             )}
           </Box>
         </Grid>
@@ -301,23 +316,22 @@ const DashBoard = () => {
             direction="column"
           >
             <Flex justify="space-between" align="center" mb={6}>
-              <Text fontSize="lg" fontWeight="800" color={headingColor}>
-                📈 System Engagement
-              </Text>
-              <Select 
-                w="150px" 
-                size="sm" 
-                borderRadius="xl" 
-                bg={selectBg} 
-                color={headingColor}
+              <Flex align="center" gap={2} fontSize="lg" fontWeight="800" color={headingColor}>
+                <Icon as={TrendingUp} boxSize={5} color="app.primary" />
+                <span>System Engagement</span>
+              </Flex>
+              <AntSelect
+                size="middle"
+                style={{ width: 150 }}
                 value={engagementPeriod}
-                onChange={(e) => setEngagementPeriod(e.target.value)}
-              >
-                <option value="day">This Day</option>
-                <option value="week">This Week</option>
-                <option value="month">This Month</option>
-                <option value="year">This Year</option>
-              </Select>
+                onChange={(val) => setEngagementPeriod(val)}
+                options={[
+                  { value: "day", label: "This Day" },
+                  { value: "week", label: "This Week" },
+                  { value: "month", label: "This Month" },
+                  { value: "year", label: "This Year" },
+                ]}
+              />
             </Flex>
             
             <Box h="220px" w="full">
@@ -356,9 +370,10 @@ const DashBoard = () => {
             >
               <Flex justify="space-between" align="center" mb={6}>
                 <Box>
-                  <Text fontSize="lg" fontWeight="800" color={headingColor}>
-                    🧠 Global Learning Needs Analysis
-                  </Text>
+                  <Flex align="center" gap={2} fontSize="lg" fontWeight="800" color={headingColor}>
+                    <Icon as={Brain} boxSize={5} color="app.primary" />
+                    <span>Global Learning Needs Analysis</span>
+                  </Flex>
                   <Text fontSize="xs" color={textColor} fontWeight="600">
                     Difficulty Scores Across Organization
                   </Text>

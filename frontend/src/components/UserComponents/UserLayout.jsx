@@ -9,7 +9,8 @@ import {
 } from "@chakra-ui/react";
 import {
   FaSearch, FaBell, FaBrain, FaThLarge, FaBookOpen, FaVideo,
-  FaCheckCircle, FaCertificate, FaCog, FaSignOutAlt, FaTags, FaUsers, FaChartBar, FaUserShield, FaEnvelope, FaChartLine
+  FaCheckCircle, FaCertificate, FaCog, FaSignOutAlt, FaTags, FaUsers, FaChartBar, FaUserShield, FaEnvelope, FaChartLine,
+  FaMoon, FaSun
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
@@ -17,6 +18,46 @@ import axios from "axios";
 import EmailOutboxDrawer from "./EmailOutboxDrawer";
 import { useLanguage } from "../../context/LanguageContext";
 import { Select } from "@chakra-ui/react";
+import { Home, ChevronRight } from "lucide-react";
+
+const getBreadcrumbs = (pathname, userRole) => {
+  const isStaff = userRole === "admin" || userRole === "super_admin";
+  const isTeacher = userRole === "instructor" || userRole === "teacher";
+  const homePath = isStaff ? "/admin/dashboard" : isTeacher ? "/teacher-dashboard" : "/home";
+
+  const routes = [
+    { match: /^\/home$/, items: [{ label: "Dashboard" }, { label: "Employee Dashboard" }] },
+    { match: /^\/admin\/dashboard$/, items: [{ label: "Dashboard" }, { label: "Admin Dashboard" }] },
+    { match: /^\/admin\/categories$/, items: [{ label: "Management" }, { label: "Categories" }] },
+    { match: /^\/admin\/courses$/, items: [{ label: "Management" }, { label: "Courses" }] },
+    { match: /^\/admin\/addCourse$/, items: [{ label: "Management" }, { label: "Courses", path: "/admin/courses" }, { label: "Create Course" }] },
+    { match: /^\/admin\/edit\//, items: [{ label: "Management" }, { label: "Courses", path: "/admin/courses" }, { label: "Edit Course" }] },
+    { match: /^\/admin\/users$/, items: [{ label: "Management" }, { label: "Users" }] },
+    { match: /^\/admin\/users\/add$/, items: [{ label: "Management" }, { label: "Users", path: "/admin/users" }, { label: "Add Employee" }] },
+    { match: /^\/admin\/users\/edit\//, items: [{ label: "Management" }, { label: "Users", path: "/admin/users" }, { label: "Edit Employee" }] },
+    { match: /^\/admin\/groups$/, items: [{ label: "Management" }, { label: "Project Groups" }] },
+    { match: /^\/admin\/teacher-insights$/, items: [{ label: "Management" }, { label: "Instructor Insights" }] },
+    { match: /^\/admin\/employee-insights$/, items: [{ label: "Management" }, { label: "Employee Insights" }] },
+    { match: /^\/admin\/upload-lna-quiz$/, items: [{ label: "Management" }, { label: "LNA Quiz Admin" }] },
+    { match: /^\/admin\/setting$/, items: [{ label: "Account" }, { label: "Settings" }] },
+    { match: /^\/admin\/certificates$/, items: [{ label: "Account" }, { label: "Certificate Generator" }] },
+    { match: /^\/profile$/, items: [{ label: "Account" }, { label: "Settings" }] },
+    { match: /^\/lna-quizzes$/, items: [{ label: "Learning" }, { label: "LNA Quizzes" }] },
+    { match: /^\/lna-quiz\/[^/]+\/result$/, items: [{ label: "Learning" }, { label: "LNA Quizzes", path: "/lna-quizzes" }, { label: "Quiz Results" }] },
+    { match: /^\/lna-quiz\//, items: [{ label: "Learning" }, { label: "LNA Quizzes", path: "/lna-quizzes" }, { label: "Assessment" }] },
+    { match: /^\/my-insights$/, items: [{ label: "Achievements" }, { label: "My Insights" }] },
+    { match: /^\/course\//, items: [{ label: "Learning", path: "/home" }, { label: "Course Player" }] },
+    { match: /^\/teacher-dashboard$/, items: [{ label: "Dashboard" }, { label: "Instructor Dashboard" }] },
+    { match: /^\/manager\/dashboard$/, items: [{ label: "Dashboard", path: "/teacher-dashboard" }, { label: "Team Progress" }] },
+    { match: /^\/Teacher\/courses$/, items: [{ label: "Management" }, { label: "Courses" }] },
+    { match: /^\/Teacher\/addCourse$/, items: [{ label: "Management" }, { label: "Courses", path: "/Teacher/courses" }, { label: "Create Course" }] },
+    { match: /^\/Teacher\/edit\//, items: [{ label: "Management" }, { label: "Courses", path: "/Teacher/courses" }, { label: "Edit Course" }] },
+    { match: /^\/Teacher\/users$/, items: [{ label: "Management" }, { label: "Users" }] },
+  ];
+
+  const found = routes.find((r) => r.match.test(pathname));
+  return { homePath, items: found ? found.items : [] };
+};
 
 const UserLayout = ({ children }) => {
   const navigate = useNavigate();
@@ -35,20 +76,21 @@ const UserLayout = ({ children }) => {
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
 
-  // Theme Colors
-  const bgMain = isDark ? "var(--bg-page, #0D0B1A)" : "#ffffff";
-  const sidebarBg = isDark ? "var(--bg-surface, #161428)" : "white";
-  const sidebarBorder = isDark ? "var(--border-soft, rgba(255, 255, 255, 0.08))" : "#eef2f0";
-  const textDark = isDark ? "var(--text-main, #EDE9FF)" : "#0a2628";
-  const textMuted = isDark ? "var(--text-muted, #9B98BC)" : "#7a9c9f";
+  // Theme Colors (aligned with theme.js semantic tokens)
+  const bgMain = "app.bg";
+  const sidebarBg = "app.surface";
+  const raisedBg = "app.raised";
+  const sidebarBorder = "app.border";
+  const textDark = "app.text";
+  const textMuted = "app.textMuted";
 
-  const drawerBg = isDark ? "gray.900" : "white";
-  const drawerBodyBg = isDark ? "gray.800" : "gray.50";
-  const aiMessageBg = isDark ? "gray.700" : "white";
-  const aiMessageColor = isDark ? "gray.100" : "gray.800";
-  const aiMessageBorder = isDark ? "gray.600" : "gray.150";
-  const inputBg = isDark ? "gray.900" : "white";
-  const inputBorder = isDark ? "gray.700" : "gray.100";
+  const drawerBg = "app.surface";
+  const drawerBodyBg = "app.bg";
+  const aiMessageBg = "app.raised";
+  const aiMessageColor = "app.text";
+  const aiMessageBorder = "app.border";
+  const inputBg = "app.surface";
+  const inputBorder = "app.border";
 
   const localUser = JSON.parse(localStorage.getItem("user")) || {};
   const userRole = localUser.role || "user";
@@ -88,9 +130,9 @@ const UserLayout = ({ children }) => {
 
   const SidebarItem = ({ icon, label, path, targetId, onClick, exact = false }) => {
     const active = location.pathname === path && (path !== "/home" || label === "Dashboard" || label === "User Dashboard");
-    const activeBg = isDark ? "var(--primary, #9D94F8)" : textDark;
-    const activeColor = isDark ? "white" : "white";
-    const hoverBg = isDark ? "var(--bg-raised, #1E1B35)" : "gray.50";
+    const activeBg = isDark ? "linear-gradient(135deg, #7C6FF7 0%, #9D94F8 100%)" : "linear-gradient(135deg, #6B5CE7 0%, #7C6FF7 100%)";
+    const activeColor = "white";
+    const hoverBg = "app.raised";
 
     const handleClick = () => {
       if (onClick) {
@@ -115,21 +157,22 @@ const UserLayout = ({ children }) => {
 
     return (
       <Flex
-        align="center" p={3} mb={2} borderRadius="full" cursor="pointer"
+        align="center" px={3.5} py={2.5} mb={1.5} borderRadius="xl" cursor="pointer"
         bg={active ? activeBg : "transparent"}
+        boxShadow={active ? (isDark ? "0 4px 16px rgba(124, 111, 247, 0.30)" : "0 4px 14px rgba(107, 92, 231, 0.25)") : "none"}
         color={active ? activeColor : textMuted}
         _hover={{ bg: active ? activeBg : hoverBg, color: active ? activeColor : textDark }}
         onClick={handleClick}
-        transition="all 0.2s"
+        transition="all 0.2s ease"
       >
-        <Icon as={icon} mr={4} boxSize={4} />
-        <Text fontSize="sm" fontWeight={active ? "800" : "700"} color={active ? activeColor : "inherit"}>{label}</Text>
+        <Icon as={icon} mr={3.5} boxSize={4} />
+        <Text fontSize="sm" fontWeight={active ? "700" : "600"} color={active ? activeColor : "inherit"}>{label}</Text>
       </Flex>
     );
   };
 
   return (
-    <Flex h="100vh" bg={bgMain} overflow="hidden" fontFamily="Outfit, Poppins, sans-serif">
+    <Flex h="100vh" bg={bgMain} overflow="hidden" fontFamily="'Outfit', sans-serif">
       {/* ── SIDEBAR ── */}
       <Box 
         w="250px" 
@@ -214,56 +257,104 @@ const UserLayout = ({ children }) => {
       {/* ── MAIN CONTENT AREA ── */}
       <Flex flex="1" direction="column" h="100%" overflow="hidden">
         {/* Top Header */}
-        <Flex h="80px" align="center" justify="space-between" px={{ base: 4, md: 8 }} flexShrink={0} borderBottom={colorMode === 'dark' ? "1px solid var(--border-soft)" : "none"}>
-          <InputGroup maxW="300px" bg={sidebarBg} borderRadius="full" display={{ base: "none", md: "block" }}>
-            <InputLeftElement pointerEvents="none" top="-1px" left="2px">
+        <Flex
+          h="72px"
+          align="center"
+          justify="space-between"
+          px={{ base: 4, md: 8 }}
+          flexShrink={0}
+          bg={sidebarBg}
+          borderBottom="1px solid"
+          borderColor={sidebarBorder}
+        >
+          <InputGroup maxW="320px" display={{ base: "none", md: "block" }}>
+            <InputLeftElement pointerEvents="none" h="full">
               <Icon as={FaSearch} color={textMuted} boxSize={3.5} />
             </InputLeftElement>
             <Input
-              border="1px solid" borderColor={sidebarBorder} borderRadius="full" placeholder="Search courses..."
-              fontSize="xs" fontWeight="700" bg={sidebarBg} color={textDark}
+              border="1px solid"
+              borderColor={sidebarBorder}
+              borderRadius="full"
+              placeholder="Search courses..."
+              fontSize="sm"
+              fontWeight="500"
+              bg={raisedBg}
+              color={textDark}
               _placeholder={{ color: textMuted }}
             />
           </InputGroup>
 
-          <HStack spacing={5} ml="auto">
+          <HStack spacing={4} ml="auto">
             {/* Language Toggle */}
-            <Select 
-              value={language} 
-              onChange={toggleLanguage} 
-              size="sm" 
-              width="80px" 
-              borderRadius="md"
-              bg="purple.50"
-              borderColor="purple.300"
-              color="purple.800"
-              fontWeight="bold"
+            <Select
+              value={language}
+              onChange={toggleLanguage}
+              size="sm"
+              width="76px"
+              borderRadius="lg"
+              bg={raisedBg}
+              borderColor={sidebarBorder}
+              color={textDark}
+              fontWeight="700"
+              cursor="pointer"
             >
               <option value="en">EN</option>
               <option value="ar">AR</option>
             </Select>
 
-            {/* Dark Mode Toggle */}
-            <Flex align="center">
-              <FormLabel htmlFor="dark-mode-toggle" mb="0" mr={2} fontSize="sm" fontWeight="800" cursor="pointer">
-                {colorMode === "light" ? "🌙" : "☀️"}
-              </FormLabel>
-              <Switch id="dark-mode-toggle" colorScheme="teal" isChecked={colorMode === "dark"} onChange={toggleColorMode} />
+            {/* Dark / Light Mode Toggle */}
+            <Flex
+              align="center"
+              bg={raisedBg}
+              border="1px solid"
+              borderColor={sidebarBorder}
+              borderRadius="full"
+              px={3}
+              py={1.5}
+              gap={2}
+              cursor="pointer"
+              onClick={toggleColorMode}
+              title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+              _hover={{ borderColor: "app.borderStrong" }}
+              transition="all 0.2s"
+            >
+              <Icon as={FaSun} boxSize={3.5} color={isDark ? textMuted : "orange.400"} />
+              <Switch
+                id="dark-mode-toggle"
+                size="sm"
+                colorScheme="purple"
+                isChecked={isDark}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  toggleColorMode();
+                }}
+                pointerEvents="none"
+              />
+              <Icon as={FaMoon} boxSize={3.5} color={isDark ? "purple.300" : textMuted} />
             </Flex>
 
             <Menu>
               <MenuButton>
-                <Flex align="center" cursor="pointer">
-                  <Avatar size="sm" name={uName} src="" mr={3} border="2px solid" borderColor={sidebarBg} boxShadow="0 2px 10px rgba(0,0,0,0.05)" />
+                <Flex align="center" cursor="pointer" pl={1}>
+                  <Avatar
+                    size="sm"
+                    name={uName}
+                    src=""
+                    mr={3}
+                    bg="purple.500"
+                    color="white"
+                    border="2px solid"
+                    borderColor={sidebarBorder}
+                  />
                   <VStack align="start" spacing={0} display={{ base: "none", lg: "flex" }}>
-                    <Text fontSize="xs" fontWeight="800" color={textDark}>{uName}</Text>
-                    <Text fontSize="10px" fontWeight="600" color={textMuted} textTransform="capitalize">{userRole.replace('_', ' ')}</Text>
+                    <Text fontSize="xs" fontWeight="700" color={textDark}>{uName}</Text>
+                    <Text fontSize="10px" fontWeight="500" color={textMuted} textTransform="capitalize">{userRole.replace('_', ' ')}</Text>
                   </VStack>
                 </Flex>
               </MenuButton>
               <MenuList>
                 <MenuItem icon={<FaCog />} onClick={() => navigate((userRole === 'user' || userRole === 'employee') ? "/profile" : "/admin/setting")}>Settings</MenuItem>
-                <MenuItem icon={<FaSignOutAlt />} color="red.500" onClick={handleLogout}>Logout</MenuItem>
+                <MenuItem icon={<FaSignOutAlt />} color="red.400" onClick={handleLogout}>Logout</MenuItem>
               </MenuList>
             </Menu>
           </HStack>
@@ -271,7 +362,65 @@ const UserLayout = ({ children }) => {
 
         {/* Scrollable Children Body */}
         <Box flex="1" overflowY="auto" p={{ base: 4, md: 8 }}>
-          {children}
+          {(() => {
+            const { homePath, items } = getBreadcrumbs(location.pathname, userRole);
+            if (!items.length) return null;
+            return (
+              <Flex
+                align="center"
+                gap={2}
+                mb={5}
+                fontSize="xs"
+                fontWeight="600"
+                color={textMuted}
+                flexWrap="wrap"
+              >
+                <Flex
+                  as="button"
+                  align="center"
+                  gap={1.5}
+                  onClick={() => navigate(homePath)}
+                  color={textMuted}
+                  _hover={{ color: "app.primary" }}
+                  transition="color 0.15s ease"
+                  cursor="pointer"
+                >
+                  <Home size={13} />
+                  <span>Home</span>
+                </Flex>
+                {items.map((item, idx) => {
+                  const isLast = idx === items.length - 1;
+                  return (
+                    <Flex key={idx} align="center" gap={2}>
+                      <ChevronRight size={13} />
+                      {item.path && !isLast ? (
+                        <Text
+                          as="button"
+                          onClick={() => navigate(item.path)}
+                          color={textMuted}
+                          _hover={{ color: "app.primary" }}
+                          transition="color 0.15s ease"
+                          cursor="pointer"
+                        >
+                          {item.label}
+                        </Text>
+                      ) : (
+                        <Text
+                          color={isLast ? textDark : textMuted}
+                          fontWeight={isLast ? "700" : "600"}
+                        >
+                          {item.label}
+                        </Text>
+                      )}
+                    </Flex>
+                  );
+                })}
+              </Flex>
+            );
+          })()}
+          <Box w="100%" textAlign="left">
+            {children}
+          </Box>
         </Box>
       </Flex>
 
@@ -280,21 +429,25 @@ const UserLayout = ({ children }) => {
         <>
           <Button
             position="fixed"
-            bottom={8}
-            right={8}
-            bg="#e7f9d5"
-            color="#0a2628"
-            _hover={{ bg: "#d4f0b9", transform: "translateY(-3px)", boxShadow: "0 12px 28px rgba(0,0,0,0.15)" }}
+            bottom={6}
+            right={6}
+            bgGradient={isDark ? "linear(to-r, #7C6FF7, #9D94F8)" : "linear(to-r, #6B5CE7, #7C6FF7)"}
+            color="white"
+            _hover={{
+              bgGradient: isDark ? "linear(to-r, #6B5CE7, #8B80F5)" : "linear(to-r, #5546CC, #6B5CE7)",
+              transform: "translateY(-2px)",
+              boxShadow: "0 12px 28px rgba(124, 111, 247, 0.35)"
+            }}
             transition="all 0.25s cubic-bezier(0.16,1,0.3,1)"
             borderRadius="full"
-            h="54px"
-            px={7}
-            boxShadow="0 6px 20px rgba(0,0,0,0.1)"
+            h="48px"
+            px={6}
+            boxShadow="0 8px 24px rgba(124, 111, 247, 0.28)"
             zIndex={1000}
             leftIcon={<Icon as={FaBrain} />}
             onClick={onAiOpen}
             fontSize="sm"
-            fontWeight="800"
+            fontWeight="700"
           >
             Ask Eram Pilot
           </Button>
