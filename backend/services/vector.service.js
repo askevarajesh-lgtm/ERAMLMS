@@ -95,33 +95,54 @@ const searchVectorDB = async (courseId, queryText, k = 3) => {
 const File = require('../models/File');
 const pdfParse = require('pdf-parse');
 const mammoth = require('mammoth');
+const axios = require('axios');
 
 /**
  * Process a file (PDF or DOCX): extract text, chunk it, embed it, and store in MongoDB.
  */
 const processAndStoreFile = async (courseId, sectionId, contentUrl) => {
-  if (!contentUrl || !contentUrl.includes('/api/uploads/')) return;
-  
+  if (!contentUrl) return;
+
   try {
-    const fileId = contentUrl.split('/api/uploads/')[1].split('?')[0];
-    const file = await File.findById(fileId);
-    if (!file || !file.data) return;
+    let buffer = null;
+    let filename = '';
+    let contentType = '';
+
+    if (contentUrl.includes('/api/uploads/')) {
+      const fileId = contentUrl.split('/api/uploads/')[1].split('?')[0];
+      const file = await File.findById(fileId);
+      if (!file || !file.data) return;
+      buffer = file.data;
+      filename = file.filename || '';
+      contentType = file.contentType || '';
+    } else if (contentUrl.startsWith('http://') || contentUrl.startsWith('https://')) {
+      const cleanPath = contentUrl.split('?')[0].toLowerCase();
+      if (!cleanPath.endsWith('.pdf') && !cleanPath.endsWith('.docx')) {
+        return;
+      }
+      const response = await axios.get(contentUrl, { responseType: 'arraybuffer' });
+      buffer = Buffer.from(response.data);
+      filename = cleanPath;
+      contentType = response.headers['content-type'] || '';
+    } else {
+      return;
+    }
 
     let extractedText = "";
 
-    if (file.filename.toLowerCase().endsWith('.pdf') || file.contentType === 'application/pdf') {
-      const pdfData = await pdfParse(file.data);
+    if (filename.toLowerCase().endsWith('.pdf') || contentType === 'application/pdf') {
+      const pdfData = await pdfParse(buffer);
       extractedText = pdfData.text;
-    } else if (file.filename.toLowerCase().endsWith('.docx') || file.contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
-      const result = await mammoth.extractRawText({ buffer: file.data });
+    } else if (filename.toLowerCase().endsWith('.docx') || contentType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+      const result = await mammoth.extractRawText({ buffer });
       extractedText = result.value;
     } else {
-      console.log(`Unsupported file type for vectorization: ${file.filename}`);
+      console.log(`Unsupported file type for vectorization: ${filename}`);
       return;
     }
 
     if (extractedText && extractedText.trim().length > 0) {
-      console.log(`Extracted text from ${file.filename}, proceeding to vectorize...`);
+      console.log(`Extracted text from ${filename}, proceeding to vectorize...`);
       await processAndStoreTranscript(courseId, sectionId, extractedText);
     }
   } catch (err) {

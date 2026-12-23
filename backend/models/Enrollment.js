@@ -29,6 +29,20 @@ const enrollmentSchema = new mongoose.Schema({
     {
       score: Number,
       passed: Boolean,
+      correctCount: Number,
+      totalQuestions: Number,
+      detailedAnswers: [
+        {
+          questionText: String,
+          options: [String],
+          userAnswerIndex: Number,
+          userAnswer: String,
+          correctAnswerIndex: Number,
+          correctAnswer: String,
+          explanation: String,
+          isCorrect: Boolean
+        }
+      ],
       attemptDate: { type: Date, default: Date.now }
     }
   ],

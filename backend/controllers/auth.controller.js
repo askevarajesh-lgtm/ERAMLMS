@@ -41,8 +41,11 @@ exports.register = async (req, res) => {
     if (!email) return res.status(400).json({ message: 'Email is required' });
     if (!password) return res.status(400).json({ message: 'Password is required' });
     
-    const existingUser = await User.findOne({ email: new RegExp('^' + email + '$', 'i') });
-    if (existingUser) return res.status(400).json({ message: 'Email already exists' });
+    const escapedEmail = email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const existingUser = await User.findOne({ email: new RegExp('^' + escapedEmail + '$', 'i') });
+    if (existingUser && existingUser.lmsStatus !== 'inactive') {
+      return res.status(400).json({ message: 'Email already exists' });
+    }
 
     let creatorCompanyId = null;
     let creatorCompanyName = null;
@@ -66,18 +69,34 @@ exports.register = async (req, res) => {
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
-    const user = new User({ 
-      fullName: fullName || name, 
-      email, 
-      password: hashedPassword, 
-      role: role || 'employee',
-      nationality: nationality || 'Global',
-      department: department || undefined,
-      gender: gender || '',
-      companyId: req.body.companyId || creatorCompanyId || null,
-      companyName: req.body.companyName || creatorCompanyName || null
-    });
-    await user.save();
+    let user;
+    if (existingUser) {
+      // Reactivate previously archived (inactive) user account with the new registration details
+      existingUser.fullName = fullName || name;
+      existingUser.email = email;
+      existingUser.password = hashedPassword;
+      existingUser.role = role || 'employee';
+      existingUser.nationality = nationality || 'Global';
+      existingUser.department = department || undefined;
+      existingUser.gender = gender || '';
+      existingUser.companyId = req.body.companyId || creatorCompanyId || null;
+      existingUser.companyName = req.body.companyName || creatorCompanyName || null;
+      existingUser.lmsStatus = 'active';
+      user = await existingUser.save();
+    } else {
+      user = new User({ 
+        fullName: fullName || name, 
+        email, 
+        password: hashedPassword, 
+        role: role || 'employee',
+        nationality: nationality || 'Global',
+        department: department || undefined,
+        gender: gender || '',
+        companyId: req.body.companyId || creatorCompanyId || null,
+        companyName: req.body.companyName || creatorCompanyName || null
+      });
+      await user.save();
+    }
     await autoEnrollPendingInvites(user);
 
     res.status(201).json({ message: 'User registered successfully' });
@@ -115,7 +134,13 @@ exports.getAllUsers = async (req, res) => {
     }
 
     if (req.query.role && req.query.role !== 'All') {
-      query.role = req.query.role; // Filtering by role (employee, instructor, admin)
+      if (req.query.role === 'instructor') {
+        query.role = { $in: ['instructor', 'teacher'] };
+      } else if (req.query.role === 'employee') {
+        query.role = { $in: ['employee', 'student'] };
+      } else {
+        query.role = req.query.role; // Filtering by role (admin, super_admin, etc.)
+      }
     }
 
     if (req.query.q) {
@@ -130,7 +155,11 @@ exports.getAllUsers = async (req, res) => {
     const sortOrder = req.query.sortOrder === 'desc' ? -1 : (req.query.sortOrder === 'asc' ? 1 : 0);
     const sortOption = sortOrder ? { fullName: sortOrder } : {};
     
-    const users = await User.find(query).sort(sortOption);
+    let userQuery = User.find(query).sort(sortOption);
+    if (sortOrder) {
+      userQuery = userQuery.collation({ locale: 'en', strength: 2 });
+    }
+    const users = await userQuery;
     
     const Enrollment = require('../models/Enrollment');
     const usersWithCompletion = await Promise.all(users.map(async (u) => {
@@ -705,26 +734,13 @@ exports.deleteUser = async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    // ── FREEZE ACCOUNT (instead of hard delete) ─────────────────────────────
-    // We NEVER permanently delete users from the database.
-    // Instead, we set lmsStatus = 'inactive' which:
-    //   - Blocks them from logging in
-    //   - Freezes their account
-    //   - Preserves their Name, Course records, and Certificate data permanently
-    //
-    // The frontend can still fetch them to see if they are active or inactive.
-
-    await User.findByIdAndUpdate(userIdToDelete, { 
-      $set: { lmsStatus: 'inactive' },
-      $unset: { hcmId: 1 }
-    });
+    await User.findByIdAndDelete(userIdToDelete);
 
     res.status(200).json({ 
-      message: 'User account has been frozen (set to inactive). Their work and certificate records are preserved.',
-      inactive: true
+      message: 'User deleted permanently from database.'
     });
   } catch (err) {
-    console.error('Archive user error:', err);
+    console.error('Delete user error:', err);
     res.status(500).json({ error: err.message });
   }
 };

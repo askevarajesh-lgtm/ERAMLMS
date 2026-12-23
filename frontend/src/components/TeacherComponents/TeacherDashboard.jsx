@@ -51,11 +51,12 @@ import {
   Grid,
   Icon
 } from "@chakra-ui/react";
-import TeacherNavTop from "./TeacherNavTop"; 
 import { useDispatch, useSelector } from "react-redux";
 import { getTeacherCourses } from "../../Redux/TeacherReducer/action";
 import Card from "../../Pages/LandingPageComponents/Card";
 import { useNavigate } from "react-router-dom";
+import KPICard from "../shared/KPICard";
+import { BookOpen, Users as LucideUsers, Award as LucideAward, Video } from "lucide-react";
 import axios from "axios";
 import { FaPlus, FaVideo, FaGraduationCap, FaAward, FaCalendarAlt, FaEllipsisV, FaChartBar, FaUsers } from "react-icons/fa";
 import { Bar, Doughnut } from "react-chartjs-2";
@@ -271,9 +272,7 @@ const TeacherDashboard = () => {
 
   return (
     <Box mt={{ base: -4, md: -8 }} mx={{ base: -4, md: -8 }} w="auto" bg={bgMain} minH="100vh" pb={10} px={{ base: 4, md: 8, lg: 10 }}>
-      <TeacherNavTop />
-      
-      <Box pt={2}>
+      <Box pt={6}>
         
         {/* Top Header Row */}
         <Flex 
@@ -363,42 +362,47 @@ const TeacherDashboard = () => {
         </Flex>
 
         {/* ── Metric Cards Row ── */}
-        <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", xl: "repeat(4, 1fr)" }} gap={4} mb={4}>
-          <Box bg="#0ea5e9" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaGraduationCap} boxSize={4} /> Total courses
-            </Flex>
-            <Text fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
-              {isLoading ? <Spinner size="sm" /> : courses?.length || 0}
-            </Text>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Active Modules</Text>
-          </Box>
-
-          <Box bg="#7c3aed" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaUsers} boxSize={4} /> Total Enrollments
-            </Flex>
-            <Text fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">
-              {isLoading ? <Spinner size="sm" /> : totalEnrollments}
-            </Text>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Employees Certified</Text>
-          </Box>
-
-          <Box bg="#f59e0b" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaAward} boxSize={4} /> Expert Rating
-            </Flex>
-            <Text fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">4.8</Text>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Based on user evaluation</Text>
-          </Box>
-
-          <Box bg="#10b981" borderRadius="2xl" p="14px 16px" display="flex" flexDirection="column" gap={1}>
-            <Flex fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color="whiteAlpha.800" align="center" gap={2}>
-              <Icon as={FaVideo} boxSize={4} /> Live Sessions
-            </Flex>
-            <Text fontSize="28px" fontWeight="800" color="white" lineHeight="1.1">{sessions?.length || 0}</Text>
-            <Text fontSize="11px" color="whiteAlpha.600" fontWeight="600">Active Broadcasts</Text>
-          </Box>
+        <Grid templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", xl: "repeat(4, 1fr)" }} gap={5} mb={6}>
+          <KPICard
+            accent="#3B82F6"
+            glowColor="#3B82F6"
+            iconBgColor="rgba(59, 130, 246, 0.14)"
+            iconColor="#3B82F6"
+            icon={BookOpen}
+            title="Total Courses"
+            value={isLoading ? <Spinner size="sm" /> : courses?.length || 0}
+            subtext="Active modules"
+          />
+          <KPICard
+            accent="#7C6FF7"
+            glowColor="#7C6FF7"
+            iconBgColor="rgba(124, 111, 247, 0.14)"
+            iconColor="#7C6FF7"
+            icon={LucideUsers}
+            title="Total Enrollments"
+            value={isLoading ? <Spinner size="sm" /> : totalEnrollments}
+            subtext="Employees certified"
+          />
+          <KPICard
+            accent="#F59E0B"
+            glowColor="#F59E0B"
+            iconBgColor="rgba(245, 158, 11, 0.14)"
+            iconColor="#F59E0B"
+            icon={LucideAward}
+            title="Expert Rating"
+            value="4.8"
+            subtext="Based on user evaluation"
+          />
+          <KPICard
+            accent="#10B981"
+            glowColor="#10B981"
+            iconBgColor="rgba(16, 185, 129, 0.14)"
+            iconColor="#10B981"
+            icon={Video}
+            title="Live Sessions"
+            value={sessions?.length || 0}
+            subtext="Active broadcasts"
+          />
         </Grid>
 
         <Grid templateColumns={{ base: "1fr", lg: "1.35fr 1fr" }} gap={4} mb={6}>
@@ -416,20 +420,18 @@ const TeacherDashboard = () => {
               <Text fontSize="lg" fontWeight="800" color={headingColor}>
                 <Flex align="center" gap={2}><TrendingUp size={18} /><span>Employee Engagement Ratio</span></Flex>
               </Text>
-              <Select 
-                w="150px" 
-                size="sm" 
-                borderRadius="xl" 
-                bg={selectBg} 
-                color={headingColor}
+              <AntSelect
+                size="small"
+                style={{ width: 150 }}
                 value={engagementPeriod}
-                onChange={(e) => setEngagementPeriod(e.target.value)}
-              >
-                <option value="day">This Day</option>
-                <option value="week">This Week</option>
-                <option value="month">This Month</option>
-                <option value="year">This Year</option>
-              </Select>
+                onChange={(val) => setEngagementPeriod(val)}
+                options={[
+                  { value: "day", label: "This Day" },
+                  { value: "week", label: "This Week" },
+                  { value: "month", label: "This Month" },
+                  { value: "year", label: "This Year" },
+                ]}
+              />
             </Flex>
             
             <Box h="220px" w="full">

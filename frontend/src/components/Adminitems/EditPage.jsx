@@ -1,5 +1,6 @@
 /* eslint-disable */
 /* eslint-disable no-restricted-globals, no-undef */
+import BackButton from "../shared/BackButton";
 import {
   Box,
   Button,
@@ -9,7 +10,6 @@ import {
   Grid,
   Input,
   Textarea,
-  Select,
   useToast,
   Switch,
   Checkbox,
@@ -43,9 +43,11 @@ import {
 } from "@chakra-ui/react";
 import { FaPlayCircle, FaFilePdf, FaBrain } from "react-icons/fa";
 import React, { useState, useEffect } from "react";
+import { Select as AntSelect, Upload as AntUpload } from "antd";
 import { DEPARTMENTS } from "../../constants/departments";
 import { ArrowUpIcon, ArrowDownIcon, DeleteIcon, EditIcon, AddIcon } from "@chakra-ui/icons";
-import { Settings, Sparkles, Upload, Link2, FileText, HelpCircle } from "lucide-react";
+import { Settings, Sparkles, Upload, Link2, FileText, HelpCircle, Presentation } from "lucide-react";
+import ModuleFilePreview from "../common/ModuleFilePreview";
 import axios from "axios";
 import "./edit.css";
 import AdminNavTop from "../AdminNavTop";
@@ -93,6 +95,19 @@ const EditPage = () => {
     transcript: "",
     isVideoUpload: false});
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [isUploadingThumbnail, setIsUploadingThumbnail] = useState(false);
+
+  const getDisplayFileName = (url) => {
+    if (!url || typeof url !== "string") return "";
+    if (!url.startsWith("http") && !url.startsWith("/")) return url;
+    try {
+      const raw = decodeURIComponent(url.split("/").pop().split("?")[0]);
+      return raw.replace(/^\d+-/, "").replace(/_[a-z0-9]{6}(?=\.[^.]+$)/i, "");
+    } catch {
+      return "Uploaded file";
+    }
+  };
   const [isSaving, setIsSaving] = useState(false);
 
   // Fetch course details, sections, categories, and teachers on mount
@@ -184,10 +199,49 @@ const EditPage = () => {
     setSectionForm((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Upload handler for replacement video/PDFs
-  const handleFileUpload = async (e) => {
+  const handleThumbnailUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    setIsUploadingThumbnail(true);
+    try {
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/upload`, formData, {
+        headers: { "Content-Type": "multipart/form-data" }
+      });
+      setDetail((prev) => ({
+        ...prev,
+        img: res.data.url,
+        thumbnail: res.data.url
+      }));
+      toast({ title: "Thumbnail uploaded successfully!", status: "success", duration: 3000 });
+    } catch (err) {
+      console.error(err);
+      toast({ title: "Thumbnail upload failed. Please try again.", status: "error", duration: 3000 });
+    } finally {
+      setIsUploadingThumbnail(false);
+      e.target.value = "";
+    }
+  };
+
+  // Upload handler for replacement video/PDFs/PPTX (supports AntD Upload customRequest & standard input)
+  const handleFileUpload = async (inputOrOptions) => {
+    const file = inputOrOptions?.file || inputOrOptions?.target?.files?.[0];
+    if (!file) return;
+
+    const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+    if (file.type.startsWith('video/') && file.size > MAX_VIDEO_BYTES) {
+      toast({
+        title: "Video file too large",
+        description: "Maximum allowed video size is 100 MB.",
+        status: "warning",
+        duration: 4000
+      });
+      inputOrOptions?.onError?.(new Error("Video exceeds 100 MB limit"));
+      return;
+    }
 
     const formData = new FormData();
     formData.append("file", file);
@@ -199,15 +253,18 @@ const EditPage = () => {
       
       const fileName = file.name.toLowerCase();
       const isPdf = file.type === 'application/pdf' || fileName.endsWith('.pdf');
+      const isPpt = fileName.endsWith('.pptx') || fileName.endsWith('.ppt') || file.type.includes('presentation') || file.type.includes('powerpoint');
       const isVideo = file.type.startsWith('video/');
 
+      setUploadedFileName(file.name);
       setSectionForm((prev) => ({
         ...prev,
         content: res.data.url,
         transcript: res.data.transcript || prev.transcript || "",
-        type: isPdf ? 'documentation' : (isVideo ? 'video' : prev.type),
+        type: isPpt ? 'powerpoint' : (isPdf ? 'documentation' : (isVideo ? 'video' : prev.type)),
         isVideoUpload: isVideo
       }));
+      inputOrOptions?.onSuccess?.(res.data);
       if (isVideo && !res.data.transcript) {
         toast({
           title: "Video uploaded, but no transcript was generated",
@@ -220,6 +277,7 @@ const EditPage = () => {
       }
     } catch (err) {
       console.error(err);
+      inputOrOptions?.onError?.(err);
       toast({ title: "Upload failed. Please try again.", status: "error", duration: 3000 });
     } finally {
       setIsUploading(false);
@@ -231,6 +289,7 @@ const EditPage = () => {
     setEditingIndex(index);
     if (index >= 0) {
       setSectionForm({ ...sections[index] });
+      setUploadedFileName(getDisplayFileName(sections[index]?.content));
     } else {
       setSectionForm({
         title: "",
@@ -238,6 +297,7 @@ const EditPage = () => {
         content: "",
         transcript: "",
         isVideoUpload: false});
+      setUploadedFileName("");
     }
     onOpen();
   };
@@ -264,9 +324,14 @@ const EditPage = () => {
       if (contentLower.endsWith('.pdf') || contentLower.includes('.pdf?') || updatedForm.content.includes('/api/uploads/pdf')) {
         updatedForm.type = 'documentation';
         updatedForm.isVideoUpload = false;
-      } else if (updatedForm.content.includes('/api/uploads/') || updatedForm.content.includes('res.cloudinary.com/')) {
-        // If it's a Cloudinary link or local upload and not a PDF, assume video upload
-        if (!contentLower.endsWith('.jpg') && !contentLower.endsWith('.png')) {
+      } else if (
+        updatedForm.content.includes('/api/uploads/') ||
+        updatedForm.content.includes('res.cloudinary.com/') ||
+        updatedForm.content.includes('digitaloceanspaces.com/') ||
+        /\.(mp4|webm|mov|m4v)(\?|$)/i.test(contentLower)
+      ) {
+        // If it's a hosted upload link (Spaces, Cloudinary, or local) and not a PDF/image, assume video upload
+        if (!contentLower.endsWith('.jpg') && !contentLower.endsWith('.jpeg') && !contentLower.endsWith('.png') && !contentLower.endsWith('.webp')) {
            updatedForm.type = 'video';
            updatedForm.isVideoUpload = true;
         }
@@ -383,6 +448,7 @@ const EditPage = () => {
   return (
     <Box bg={bgMain} pb={10} w="100%">
       <Box w="100%">
+        <BackButton mb={4} />
         <Flex align="center" gap={2.5} mb={6}>
           <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
             <Settings size={20} />
@@ -392,7 +458,7 @@ const EditPage = () => {
           </Heading>
         </Flex>
 
-        <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={8} alignItems="start">
+        <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={{ base: 5, md: 8 }} alignItems="start">
           {/* Metadata Card */}
           <Card borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm" bg={cardBg}>
             <CardBody p={6}>
@@ -423,25 +489,26 @@ const EditPage = () => {
 
                 <FormControl isRequired>
                   <FormLabel fontSize="sm" fontWeight="bold">Category</FormLabel>
-                  <Select
+                  <AntSelect
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
                     placeholder="Select Course Category"
-                    name="category"
-                    value={detail.category}
-                    onChange={(e) => {
-                      if (e.target.value === "custom") {
+                    value={showCustomInput ? "custom" : (detail.category || undefined)}
+                    onChange={(val) => {
+                      if (val === "custom") {
                         setShowCustomInput(true);
                         setDetail(prev => ({ ...prev, category: "" }));
                       } else {
                         setShowCustomInput(false);
-                        handleChange(e);
+                        setDetail(prev => ({ ...prev, category: val || "" }));
                       }
                     }}
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat._id} value={cat.name}>{cat.name}</option>
-                    ))}
-                    <option value="custom">+ Add Custom Category...</option>
-                  </Select>
+                    options={[
+                      ...categories.map((cat) => ({ value: cat.name, label: cat.name })),
+                      { value: "custom", label: "+ Add Custom Category..." },
+                    ]}
+                  />
 
                   {showCustomInput && (
                     <Flex mt={2} gap={2}>
@@ -457,37 +524,35 @@ const EditPage = () => {
 
                 <FormControl isRequired>
                   <FormLabel fontSize="sm" fontWeight="bold">Department</FormLabel>
-                  <Select
+                  <AntSelect
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
                     placeholder="Select Department"
-                    name="department"
-                    value={detail.department}
-                    onChange={handleChange}
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </Select>
+                    value={detail.department || undefined}
+                    onChange={(val) => setDetail(prev => ({ ...prev, department: val || "" }))}
+                    options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                  />
                 </FormControl>
 
                 <FormControl isRequired>
                   <FormLabel fontSize="sm" fontWeight="bold">Instructor</FormLabel>
-                  <Select
+                  <AntSelect
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
                     placeholder="Select Instructor"
-                    name="teacherId"
-                    value={detail.teacherId || ""}
-                    onChange={(e) => {
-                      const selected = teachers.find(t => t._id === e.target.value);
+                    value={detail.teacherId || undefined}
+                    onChange={(val) => {
+                      const selected = teachers.find(t => t._id === val);
                       setDetail(prev => ({
                         ...prev,
-                        teacherId: e.target.value,
+                        teacherId: val || "",
                         teacher: selected ? selected.fullName : ""
                       }));
                     }}
-                  >
-                    {teachers.map((t) => (
-                      <option key={t._id} value={t._id}>{t.fullName} ({t.email})</option>
-                    ))}
-                  </Select>
+                    options={teachers.map((t) => ({ value: t._id, label: `${t.fullName} (${t.email})` }))}
+                  />
                 </FormControl>
 
                 <FormControl display="flex" alignItems="center">
@@ -524,29 +589,71 @@ const EditPage = () => {
                   </FormControl>
                 )}
 
-                <FormControl isRequired>
-                  <FormLabel fontSize="sm" fontWeight="bold">Course Thumbnail Image URL</FormLabel>
-                  <Input
-                    type="text"
-                    name="img"
-                    value={detail.img}
-                    onChange={handleChange}
-                    placeholder="Paste image URL here"
-                  />
+                <FormControl>
+                  <FormLabel fontSize="sm" fontWeight="bold">Course Thumbnail Image</FormLabel>
+                  <Box
+                    border="1px dashed"
+                    borderColor={cardBorder}
+                    borderRadius="xl"
+                    p={4}
+                    textAlign="center"
+                  >
+                    {detail.img && (
+                      <Box mb={3} position="relative" borderRadius="lg" overflow="hidden" maxH="180px">
+                        <img
+                          src={detail.img}
+                          alt="Course Thumbnail"
+                          style={{ width: "100%", maxHeight: "180px", objectFit: "cover", borderRadius: "8px" }}
+                        />
+                      </Box>
+                    )}
+                    <HStack justify="center" spacing={3}>
+                      <Button
+                        as="label"
+                        htmlFor="admin-thumbnail-upload"
+                        size="sm"
+                        colorScheme="purple"
+                        variant="outline"
+                        leftIcon={<Upload size={14} />}
+                        isLoading={isUploadingThumbnail}
+                        cursor="pointer"
+                      >
+                        {detail.img ? "Change Image" : "Upload Image"}
+                      </Button>
+                      {detail.img && (
+                        <Button
+                          size="sm"
+                          colorScheme="red"
+                          variant="ghost"
+                          onClick={() => setDetail((prev) => ({ ...prev, img: "", thumbnail: "" }))}
+                        >
+                          Remove
+                        </Button>
+                      )}
+                    </HStack>
+                    <Input
+                      id="admin-thumbnail-upload"
+                      type="file"
+                      accept="image/*"
+                      display="none"
+                      onChange={handleThumbnailUpload}
+                      disabled={isUploadingThumbnail}
+                    />
+                  </Box>
                 </FormControl>
               </VStack>
             </CardBody>
           </Card>
 
           {/* Curriculum Card */}
-          <Card borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm" bg={cardBg}>
-            <CardBody p={6}>
-              <Flex justify="space-between" align="center" mb={4}>
+          <Card borderRadius="2xl" border="1px solid" borderColor={cardBorder} boxShadow="sm" bg={cardBg} minW={0}>
+            <CardBody p={{ base: 4, md: 6 }}>
+              <Flex justify="space-between" align={{ base: "flex-start", sm: "center" }} direction={{ base: "column", sm: "row" }} flexWrap="wrap" gap={3} mb={4}>
                 <Box>
                   <Heading size="sm" color={textMain}>Curriculum & Modules</Heading>
                   <Text fontSize="xs" color={textSub} mt={1}>Reorder, replace, or delete lesson materials</Text>
                 </Box>
-                <HStack spacing={2}>
+                <Flex gap={2} flexWrap="wrap">
                   <Button 
                     size="sm" 
                     colorScheme="teal" 
@@ -566,7 +673,7 @@ const EditPage = () => {
                   >
                     Add Module
                   </Button>
-                </HStack>
+                </Flex>
               </Flex>
 
               {sections.length === 0 ? (
@@ -612,9 +719,9 @@ const EditPage = () => {
                             {sec.title}
                           </Td>
                           <Td>
-                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : "orange"} borderRadius="full" fontSize="10px" px={2.5} py={0.5}>
+                            <Badge colorScheme={sec.type === "video" ? "blue" : sec.type === "quiz" ? "purple" : sec.type === "powerpoint" ? "pink" : "orange"} borderRadius="full" fontSize="10px" px={2.5} py={0.5}>
                               <Flex align="center" gap={1} display="inline-flex">
-                                {sec.type === "video" ? (sec.isVideoUpload ? <><Upload size={11} /><span>Uploaded</span></> : <><Link2 size={11} /><span>YouTube</span></>) : sec.type === "quiz" ? <><HelpCircle size={11} /><span>Quiz</span></> : <><FileText size={11} /><span>PDF</span></>}
+                                {sec.type === "video" ? (sec.isVideoUpload ? <><Upload size={11} /><span>Uploaded</span></> : <><Link2 size={11} /><span>YouTube</span></>) : sec.type === "quiz" ? <><HelpCircle size={11} /><span>Quiz</span></> : sec.type === "powerpoint" ? <><Presentation size={11} /><span>PPTX</span></> : <><FileText size={11} /><span>PDF</span></>}
                               </Flex>
                             </Badge>
                           </Td>
@@ -664,9 +771,9 @@ const EditPage = () => {
       </Box>
 
       {/* Edit Section Modal */}
-      <Modal isOpen={isOpen} onClose={onClose} size="xl" motionPreset="slideInBottom">
+      <Modal isOpen={isOpen} onClose={onClose} size="2xl" motionPreset="slideInBottom">
         <ModalOverlay backdropFilter="blur(10px)" bg="blackAlpha.300" />
-        <ModalContent borderRadius="3xl" overflow="hidden" boxShadow="2xl" border="1px solid" borderColor={cardBorder} bg={modalBg} color={textMain}>
+        <ModalContent maxW="760px" borderRadius="3xl" overflow="hidden" boxShadow="2xl" border="1px solid" borderColor={cardBorder} bg={modalBg} color={textMain}>
           <ModalHeader 
             bgGradient="linear(to-r, purple.600, blue.500)" 
             color="white" 
@@ -698,7 +805,7 @@ const EditPage = () => {
 
               <FormControl isRequired>
                 <FormLabel fontSize="sm" fontWeight="bold" color={textMain}>Select Module Type</FormLabel>
-                <Grid templateColumns="repeat(3, 1fr)" gap={4}>
+                <Grid templateColumns={{ base: "repeat(2, 1fr)", sm: "repeat(4, 1fr)" }} gap={3}>
                   <Box 
                     as="button" p={4} borderRadius="xl" border="2px solid" 
                     borderColor={sectionForm.type === 'video' ? 'purple.500' : cardBorder} 
@@ -723,6 +830,19 @@ const EditPage = () => {
                     <VStack spacing={2}>
                       <Icon as={FaFilePdf} w={6} h={6} color={sectionForm.type === 'documentation' ? 'purple.600' : textSub} />
                       <Text fontSize="sm" fontWeight="bold" color={sectionForm.type === 'documentation' ? headerText : textSub}>PDF Document</Text>
+                    </VStack>
+                  </Box>
+                  <Box 
+                    as="button" p={4} borderRadius="xl" border="2px solid" 
+                    borderColor={sectionForm.type === 'powerpoint' ? 'purple.500' : cardBorder} 
+                    bg={sectionForm.type === 'powerpoint' ? activeSectionBg : inputBg}
+                    _hover={{ borderColor: 'purple.300', bg: hoverBg, transform: 'translateY(-2px)' }}
+                    transition="all 0.2s"
+                    onClick={() => setSectionForm(prev => ({ ...prev, type: 'powerpoint', isVideoUpload: false, content: "", transcript: "" }))}
+                  >
+                    <VStack spacing={2}>
+                      <Presentation size={22} color={sectionForm.type === 'powerpoint' ? '#7C3AED' : '#718096'} />
+                      <Text fontSize="sm" fontWeight="bold" color={sectionForm.type === 'powerpoint' ? headerText : textSub}>PowerPoint</Text>
                     </VStack>
                   </Box>
                   <Box 
@@ -779,31 +899,33 @@ const EditPage = () => {
                     <Box>
                       <FormControl isRequired>
                         <FormLabel fontSize="sm" fontWeight="bold">Upload Video File</FormLabel>
-                        <HStack>
-                          <Input
-                            value={sectionForm.content}
-                            placeholder="Upload path will appear here"
-                            readOnly
-                          />
-                          <Box position="relative">
-                            <Button colorScheme="purple" variant="solid" isLoading={isUploading}>
-                              Browse
-                            </Button>
-                            <Input
-                              type="file"
-                              accept="video/*"
-                              position="absolute"
-                              top={0}
-                              left={0}
-                              w="full"
-                              h="full"
-                              opacity={0}
-                              cursor="pointer"
-                              onChange={handleFileUpload}
-                              disabled={isUploading}
-                            />
-                          </Box>
-                        </HStack>
+                        <AntUpload.Dragger
+                          name="file"
+                          accept="video/*"
+                          showUploadList={false}
+                          disabled={isUploading}
+                          customRequest={handleFileUpload}
+                          style={{ borderRadius: "14px", padding: "12px 16px" }}
+                        >
+                          <VStack spacing={1.5} py={2}>
+                            <Upload size={22} color="#7C3AED" />
+                            <Text fontSize="sm" fontWeight="bold" color={textMain}>
+                              {isUploading ? "Uploading & transcribing video..." : "Click or drag video file to this area to upload"}
+                            </Text>
+                            <Text fontSize="xs" color={textSub}>
+                              Supports MP4, WebM, MOV (up to 100MB)
+                            </Text>
+                          </VStack>
+                        </AntUpload.Dragger>
+                        <ModuleFilePreview
+                          url={sectionForm.content}
+                          type="video"
+                          fileName={uploadedFileName || getDisplayFileName(sectionForm.content)}
+                          onRemove={() => { setSectionForm(prev => ({ ...prev, content: "" })); setUploadedFileName(""); }}
+                          inputBg={inputBg}
+                          textMain={textMain}
+                          cardBorder={cardBorder}
+                        />
                       </FormControl>
                       {isUploading && (
                         <HStack spacing={2} mt={2}>
@@ -822,6 +944,14 @@ const EditPage = () => {
                         onChange={handleSectionFormChange}
                         placeholder="Paste YouTube video link"
                       />
+                      <ModuleFilePreview
+                        url={sectionForm.content}
+                        type="youtube"
+                        fileName="YouTube video detected"
+                        inputBg={inputBg}
+                        textMain={textMain}
+                        cardBorder={cardBorder}
+                      />
                     </FormControl>
                   )}
 
@@ -839,38 +969,78 @@ const EditPage = () => {
                 </Box>
               )}
 
-              {sectionForm.type === "documentation" && (
-                <Box p={5} bg={sectionBg} borderRadius="2xl" border="1px dashed" borderColor={cardBorder}>
+              {sectionForm.type === "powerpoint" && (
+                <Box p={5} bg={sectionBg} borderRadius="2xl" border="1px solid" borderColor={cardBorder}>
                   <FormControl isRequired>
-                    <FormLabel fontSize="sm" fontWeight="bold" color={textMain}>PDF Source Link</FormLabel>
-                    <HStack>
-                      <Input
-                        type="text"
-                        name="content"
-                        value={sectionForm.content}
-                        onChange={handleSectionFormChange}
-                        placeholder="Paste PDF link or upload a file"
-                        _focus={{ borderColor: "purple.500", boxShadow: "0 0 0 1px purple.500" }}
-                      />
-                      <Box position="relative">
-                        <Button colorScheme="purple" variant="outline" isLoading={isUploading}>
-                          Upload PDF
-                        </Button>
-                        <Input
-                          type="file"
-                          accept=".pdf"
-                          position="absolute"
-                          top={0}
-                          left={0}
-                          w="full"
-                          h="full"
-                          opacity={0}
-                          cursor="pointer"
-                          onChange={handleFileUpload}
-                          disabled={isUploading}
-                        />
-                      </Box>
+                    <FormLabel fontSize="sm" fontWeight="bold" color={textMain}>Upload PowerPoint Presentation (PPTX / PPT)</FormLabel>
+                    <AntUpload.Dragger
+                      name="file"
+                      accept=".ppt,.pptx,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                      showUploadList={false}
+                      disabled={isUploading}
+                      customRequest={handleFileUpload}
+                      style={{ borderRadius: "14px", padding: "12px 16px" }}
+                    >
+                      <VStack spacing={1.5} py={2}>
+                        <Presentation size={24} color="#7C3AED" />
+                        <Text fontSize="sm" fontWeight="bold" color={textMain}>
+                          {isUploading ? "Uploading PowerPoint presentation..." : "Click or drag PPTX / PPT file to this area to upload"}
+                        </Text>
+                        <Text fontSize="xs" color={textSub}>
+                          Supports .pptx and .ppt presentation decks
+                        </Text>
+                      </VStack>
+                    </AntUpload.Dragger>
+                    <ModuleFilePreview
+                      url={sectionForm.content}
+                      type="powerpoint"
+                      fileName={uploadedFileName || getDisplayFileName(sectionForm.content)}
+                      onRemove={() => { setSectionForm(prev => ({ ...prev, content: "" })); setUploadedFileName(""); }}
+                      inputBg={inputBg}
+                      textMain={textMain}
+                      cardBorder={cardBorder}
+                    />
+                  </FormControl>
+                  {isUploading && (
+                    <HStack spacing={2} mt={3}>
+                      <Spinner size="xs" color="purple.500" />
+                      <Text fontSize="xs" color="purple.500" fontWeight="bold">Uploading PowerPoint presentation...</Text>
                     </HStack>
+                  )}
+                </Box>
+              )}
+
+              {sectionForm.type === "documentation" && (
+                <Box p={5} bg={sectionBg} borderRadius="2xl" border="1px solid" borderColor={cardBorder}>
+                  <FormControl isRequired>
+                    <FormLabel fontSize="sm" fontWeight="bold" color={textMain}>Upload PDF Document</FormLabel>
+                    <AntUpload.Dragger
+                      name="file"
+                      accept=".pdf,application/pdf"
+                      showUploadList={false}
+                      disabled={isUploading}
+                      customRequest={handleFileUpload}
+                      style={{ borderRadius: "14px", padding: "12px 16px" }}
+                    >
+                      <VStack spacing={1.5} py={2}>
+                        <FileText size={24} color="#7C3AED" />
+                        <Text fontSize="sm" fontWeight="bold" color={textMain}>
+                          {isUploading ? "Uploading PDF document..." : "Click or drag PDF file to this area to upload"}
+                        </Text>
+                        <Text fontSize="xs" color={textSub}>
+                          Supports .pdf documents
+                        </Text>
+                      </VStack>
+                    </AntUpload.Dragger>
+                    <ModuleFilePreview
+                      url={sectionForm.content}
+                      type="documentation"
+                      fileName={uploadedFileName || getDisplayFileName(sectionForm.content)}
+                      onRemove={() => { setSectionForm(prev => ({ ...prev, content: "" })); setUploadedFileName(""); }}
+                      inputBg={inputBg}
+                      textMain={textMain}
+                      cardBorder={cardBorder}
+                    />
                   </FormControl>
                   {isUploading && (
                     <HStack spacing={2} mt={3}>

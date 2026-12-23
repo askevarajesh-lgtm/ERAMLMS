@@ -18,6 +18,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { actionUserLogout } from "../../Redux/UserReducer/actionType";
 import { BiUserCircle } from "react-icons/bi";
 import { FaUserShield } from "react-icons/fa";
+import { Tag, Users } from "lucide-react";
 import { FiMoreVertical } from "react-icons/fi";
 import { capitalizeFirstLetter } from "../../Redux/UserReducer/action";
 const Dropdown = () => {
@@ -44,7 +45,7 @@ const Dropdown = () => {
       .then((res) => {
         localStorage.removeItem("user");
         dispatch({ type: "USER_LOGOUT" });
-        navigate("/");
+        navigate("/login");
       })
       .catch((err) => console.log(err));
   };
@@ -169,8 +170,9 @@ const Dropdown = () => {
                     p="0.7rem 0"
                     fontWeight="500"
                     borderTop="1px solid #D7DBDD"
+                    gap={2}
                   >
-                    🏷️ Categories
+                    <Tag size={14} /> Categories
                   </MenuItem>
                 </Link>
                 <Link to="/admin/courses">
@@ -197,8 +199,9 @@ const Dropdown = () => {
                     fontWeight="600"
                     color="purple.600"
                     borderTop="1px solid #D7DBDD"
+                    gap={2}
                   >
-                    👥 Project Groups
+                    <Users size={14} /> Project Groups
                   </MenuItem>
                 </Link>
 

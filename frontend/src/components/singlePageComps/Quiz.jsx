@@ -4,13 +4,17 @@ import {
   Box,
   Button,
   VStack,
+  HStack,
   Heading,
   Text,
   Radio,
   RadioGroup,
   Stack,
-  useToast,
-  useColorModeValue} from '@chakra-ui/react';
+  Badge,
+  Flex,
+  useColorModeValue
+} from '@chakra-ui/react';
+import { ChevronLeft, ChevronRight, CheckCircle2 } from 'lucide-react';
 import axios from 'axios';
 import { useModalToast } from "../../context/GlobalModalToast";
 
@@ -20,8 +24,8 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
   const [selectedOption, setSelectedOption] = useState(null);
   const { toast } = useModalToast();
 
-  const bgColor = useColorModeValue("white", "gray.800");
-  const borderColor = useColorModeValue("gray.200", "gray.700");
+  const bgColor = useColorModeValue("white", "#1A202E");
+  const borderColor = useColorModeValue("gray.200", "whiteAlpha.200");
 
   const [randomizedQuestions, setRandomizedQuestions] = useState([]);
 
@@ -48,15 +52,60 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
 
+  const handleSelectOption = (val) => {
+    const parsed = parseInt(val, 10);
+    setSelectedOption(parsed);
+    setAnswers((prev) => {
+      const updated = [...prev];
+      updated[currentQuestion] = parsed;
+      return updated;
+    });
+  };
+
+  const handlePrevious = () => {
+    if (currentQuestion <= 0) return;
+    const newAnswers = [...answers];
+    if (selectedOption !== null && selectedOption !== undefined) {
+      newAnswers[currentQuestion] = selectedOption;
+      setAnswers(newAnswers);
+    }
+    const prevIdx = currentQuestion - 1;
+    setCurrentQuestion(prevIdx);
+    const saved = newAnswers[prevIdx];
+    setSelectedOption(saved !== undefined && saved !== null ? saved : null);
+  };
+
   const handleNext = () => {
     const newAnswers = [...answers];
-    newAnswers[currentQuestion] = selectedOption;
-    setAnswers(newAnswers);
+    if (selectedOption !== null && selectedOption !== undefined) {
+      newAnswers[currentQuestion] = selectedOption;
+      setAnswers(newAnswers);
+    }
 
     if (currentQuestion < randomizedQuestions.length - 1) {
-      setCurrentQuestion(currentQuestion + 1);
-      setSelectedOption(null);
+      const nextIdx = currentQuestion + 1;
+      setCurrentQuestion(nextIdx);
+      const saved = newAnswers[nextIdx];
+      setSelectedOption(saved !== undefined && saved !== null ? saved : null);
     } else {
+      const unansweredIndices = randomizedQuestions
+        .map((_, idx) => idx)
+        .filter((idx) => newAnswers[idx] === null || newAnswers[idx] === undefined);
+
+      if (unansweredIndices.length > 0) {
+        const missingList = unansweredIndices.map((idx) => idx + 1).join(', ');
+        toast({
+          title: 'Incomplete Quiz',
+          description: `Please answer all questions before submitting. Unanswered: Question ${missingList}`,
+          status: 'warning',
+          duration: 4500
+        });
+        const firstMissing = unansweredIndices[0];
+        setCurrentQuestion(firstMissing);
+        setSelectedOption(null);
+        return;
+      }
+
       submitQuiz(newAnswers);
     }
   };
@@ -140,17 +189,27 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
     return <Box p={8} textAlign="center">Error loading question data. Please refresh.</Box>;
   }
 
+  const answeredCount = randomizedQuestions.filter(
+    (_, idx) => answers[idx] !== null && answers[idx] !== undefined
+  ).length;
+  const isLastQuestion = currentQuestion === randomizedQuestions.length - 1;
+
   return (
-    <Box p={8} borderWidth={1} borderColor={borderColor} borderRadius="lg" bg={bgColor} shadow="md">
+    <Box py={2}>
       <VStack spacing={6} align="stretch">
-        <Heading size="md">Question {currentQuestion + 1} of {randomizedQuestions.length}</Heading>
+        <Flex justify="space-between" align="center" flexWrap="wrap" gap={2}>
+          <Heading size="md">Question {currentQuestion + 1} of {randomizedQuestions.length}</Heading>
+          <Badge colorScheme={answeredCount === randomizedQuestions.length ? "green" : "purple"} px={3} py={1} borderRadius="full" fontSize="xs">
+            {answeredCount} / {randomizedQuestions.length} Answered
+          </Badge>
+        </Flex>
         <Text fontSize="lg" fontWeight="bold">{currentQuizData.question}</Text>
         
         {/* value must never be undefined (that makes RadioGroup uncontrolled and it keeps the
             previous question's choice); the key also gives each question a fresh group */}
         <RadioGroup
           key={currentQuestion}
-          onChange={(val) => setSelectedOption(parseInt(val))}
+          onChange={handleSelectOption}
           value={selectedOption === null ? "" : String(selectedOption)}
         >
           <Stack spacing={4}>
@@ -160,15 +219,28 @@ const Quiz = ({ courseId, quizContent, onComplete, onClose }) => {
           </Stack>
         </RadioGroup>
 
-        <Button 
-          colorScheme="blue" 
-          onClick={handleNext} 
-          isDisabled={selectedOption === null}
-          isLoading={isSubmitting}
-          loadingText="Submitting..."
-        >
-          {currentQuestion < randomizedQuestions.length - 1 ? 'Next Question' : 'Submit Quiz'}
-        </Button>
+        <HStack spacing={4} pt={2}>
+          <Button
+            variant="outline"
+            colorScheme="purple"
+            leftIcon={<ChevronLeft size={16} />}
+            onClick={handlePrevious}
+            isDisabled={currentQuestion === 0 || isSubmitting}
+            flex={1}
+          >
+            Previous
+          </Button>
+          <Button 
+            colorScheme="blue" 
+            onClick={handleNext} 
+            isLoading={isSubmitting}
+            loadingText="Submitting..."
+            rightIcon={isLastQuestion ? <CheckCircle2 size={16} /> : <ChevronRight size={16} />}
+            flex={2}
+          >
+            {isLastQuestion ? 'Submit Quiz' : 'Next Question'}
+          </Button>
+        </HStack>
       </VStack>
     </Box>
   );

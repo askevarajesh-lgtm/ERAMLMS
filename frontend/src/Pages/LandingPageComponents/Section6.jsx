@@ -3,6 +3,7 @@ import { Button, Flex, Text, Box, Grid, Badge } from "@chakra-ui/react";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { FaAward, FaUsers, FaArrowRight } from "react-icons/fa";
+import { TrendingUp } from "lucide-react";
 
 const Section6 = () => {
   const navigate = useNavigate();
@@ -95,8 +96,11 @@ const Section6 = () => {
             letterSpacing="0.5px"
             textTransform="uppercase"
             mb={4}
+            display="inline-flex"
+            alignItems="center"
+            gap={1.5}
           >
-            📈 Proven Impact
+            <TrendingUp size={12} /> Proven Impact
           </Badge>
           <Text
             fontSize={{ base: "3xl", md: "4xl" }}

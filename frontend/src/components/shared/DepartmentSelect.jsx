@@ -1,5 +1,6 @@
 import React from 'react';
-import { Select, CheckboxGroup, Checkbox, Wrap, WrapItem } from '@chakra-ui/react';
+import { CheckboxGroup, Checkbox, Wrap, WrapItem } from '@chakra-ui/react';
+import { Select as AntSelect } from 'antd';
 import { DEPARTMENTS } from '../../constants/departments';
 
 /**
@@ -7,7 +8,7 @@ import { DEPARTMENTS } from '../../constants/departments';
  *
  * Single-select (default):
  *   <DepartmentSelect name="department" value={val} onChange={handler} includeAll />
- *   onChange receives the native Select change event.
+ *   onChange receives a synthetic event { target: { name, value } }.
  *
  * Multi-select (isMulti):
  *   <DepartmentSelect isMulti value={arrayOfNames} onChange={setArrayOfNames} />
@@ -36,14 +37,21 @@ const DepartmentSelect = ({
     );
   }
 
+  const options = [
+    ...(includeAll ? [{ value: 'All', label: 'All Departments' }] : []),
+    ...DEPARTMENTS.map(dept => ({ value: dept, label: dept })),
+  ];
+
   return (
-    <Select name={name} value={value} onChange={onChange} {...rest}>
-      {includeAll && <option value="All">All Departments</option>}
-      {placeholder && !includeAll && <option value="">{placeholder}</option>}
-      {DEPARTMENTS.map(dept => (
-        <option key={dept} value={dept}>{dept}</option>
-      ))}
-    </Select>
+    <AntSelect
+      showSearch
+      optionFilterProp="label"
+      style={{ width: '100%' }}
+      placeholder={placeholder || (includeAll ? 'All Departments' : 'Select Department')}
+      value={value || undefined}
+      onChange={(val) => onChange?.({ target: { name, value: val ?? '' } })}
+      options={options}
+    />
   );
 };
 

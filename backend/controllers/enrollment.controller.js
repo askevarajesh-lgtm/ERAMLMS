@@ -143,6 +143,40 @@ exports.submitQuiz = async (req, res) => {
 
     let correctCount = 0;
     let totalQuestions = 0;
+    const detailedAnswers = [];
+
+    const evaluateQuestion = (q, userAns) => {
+      const options = Array.isArray(q.options) ? q.options : [];
+      const userAnswerIndex = typeof userAns === 'number' ? userAns : options.indexOf(userAns);
+      const userAnswer = typeof userAns === 'number' ? (options[userAns] ?? '') : (userAns || '');
+
+      let correctAnswerIndex = -1;
+      let correctAnswer = '';
+      let isCorrect = false;
+
+      if (typeof q.correctIndex === 'number') {
+        correctAnswerIndex = q.correctIndex;
+        correctAnswer = options[q.correctIndex] ?? '';
+        isCorrect = userAnswerIndex === q.correctIndex;
+      } else if (q.answer !== undefined) {
+        correctAnswer = q.answer;
+        correctAnswerIndex = options.indexOf(q.answer);
+        isCorrect = userAnswer === q.answer;
+      }
+
+      if (isCorrect) correctCount++;
+
+      detailedAnswers.push({
+        questionText: q.question,
+        options,
+        userAnswerIndex,
+        userAnswer,
+        correctAnswerIndex,
+        correctAnswer,
+        explanation: q.explanation || '',
+        isCorrect
+      });
+    };
 
     if (answers && answers.length > 0 && typeof answers[0] === 'object' && answers[0].questionText) {
       // Robust matching: frontend sends { questionText, answerIndex }
@@ -150,12 +184,7 @@ exports.submitQuiz = async (req, res) => {
       answers.forEach(userAnsObj => {
         const q = bank.find(item => item.question === userAnsObj.questionText);
         if (q) {
-          if (typeof q.correctIndex === 'number') {
-            if (userAnsObj.answerIndex === q.correctIndex) correctCount++;
-          } else if (q.answer) {
-            const selectedOption = typeof userAnsObj.answerIndex === 'number' ? q.options[userAnsObj.answerIndex] : userAnsObj.answerIndex;
-            if (selectedOption === q.answer) correctCount++;
-          }
+          evaluateQuestion(q, userAnsObj.answerIndex);
         }
       });
     } else {
@@ -172,20 +201,14 @@ exports.submitQuiz = async (req, res) => {
       }
       totalQuestions = questions.length;
       questions.forEach((q, idx) => {
-        const userAns = answers[idx];
-        if (typeof q.correctIndex === 'number') {
-          if (userAns === q.correctIndex) correctCount++;
-        } else if (q.answer) {
-          const selectedOption = typeof userAns === 'number' ? q.options[userAns] : userAns;
-          if (selectedOption === q.answer) correctCount++;
-        }
+        evaluateQuestion(q, answers[idx]);
       });
     }
 
     const score = Math.round((correctCount / totalQuestions) * 100);
     const passed = score >= (course.passingScore || 80);
 
-    enrollment.quizAttempts.push({ score, passed });
+    enrollment.quizAttempts.push({ score, passed, correctCount, totalQuestions, detailedAnswers });
     
     // Automatically log LNA event on quiz submission
     try {
@@ -207,24 +230,41 @@ exports.submitQuiz = async (req, res) => {
       console.warn("LNA Quiz Hook Error:", lnaErr.message);
     }
     
-    if (passed && enrollment.status !== 'Completed') {
-      enrollment.status = 'Completed';
-      enrollment.progress = 100;
-      enrollment.completionDate = new Date();
-      
-      // Generate Certificate Record
-      const certId = `CERT-${uuidv4().slice(0, 8).toUpperCase()}`;
-      const certificate = new Certificate({
-        certificateId: certId,
-        userId,
-        courseId,
-        issueDate: enrollment.completionDate
+    if (passed) {
+      // Ensure quiz section(s) are marked in completedSections so curriculum shows 100% (e.g. 4/4 Done)
+      const quizSections = (course.sections || []).filter(s => s.type === 'quiz');
+      quizSections.forEach(qs => {
+        if (!enrollment.completedSections.some(sid => sid.toString() === qs._id.toString())) {
+          enrollment.completedSections.push(qs._id);
+        }
       });
-      await certificate.save();
+
+      if (enrollment.status !== 'Completed') {
+        enrollment.status = 'Completed';
+        enrollment.progress = 100;
+        enrollment.completionDate = new Date();
+        
+        // Generate Certificate Record
+        const certId = `CERT-${uuidv4().slice(0, 8).toUpperCase()}`;
+        const certificate = new Certificate({
+          certificateId: certId,
+          userId,
+          courseId,
+          issueDate: enrollment.completionDate
+        });
+        await certificate.save();
+      }
     }
 
     await enrollment.save();
-    res.status(200).json({ score, passed, message: passed ? 'Congratulations! You passed.' : 'Keep trying!' });
+    res.status(200).json({
+      score,
+      passed,
+      correctCount,
+      totalQuestions,
+      detailedAnswers,
+      message: passed ? 'Congratulations! You passed.' : 'Keep trying!'
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -276,8 +316,8 @@ exports.saveVideoProgress = async (req, res) => {
       enrollment.videoPositions.push({ sectionId, position, duration });
     }
 
-    // Auto-complete section if watched >= 90% or close to end (within 10 seconds)
-    if (duration > 0 && (position >= duration - 10 || position >= duration * 0.9)) {
+    // Auto-complete section only when at most 2 seconds remain
+    if (duration > 0 && (duration <= 2 ? position >= duration : position >= duration - 2)) {
       if (!enrollment.completedSections.includes(sectionId)) {
         enrollment.completedSections.push(sectionId);
         const course = await Course.findById(courseId);

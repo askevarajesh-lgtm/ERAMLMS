@@ -8,21 +8,21 @@ import {
   Text,
   Textarea,
   Flex,
-  Select,
   Switch,
   CheckboxGroup,
   Checkbox,
   Stack,
 } from "@chakra-ui/react";
 import React, { useState, useEffect } from "react";
+import { Select as AntSelect } from "antd";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
 
-import TeacherNavTop from "./TeacherNavTop";
 import { useDispatch } from "react-redux";
 import { addProduct } from "../../Redux/TeacherReducer/action";
 import { useNavigate } from "react-router-dom";
 import { useModalToast } from "../../context/GlobalModalToast";
+import BackButton from "../shared/BackButton";
 
 const AddTeacherCourse = () => {
   const dispatch = useDispatch();
@@ -99,8 +99,7 @@ const AddTeacherCourse = () => {
   return (
     <Grid className="Nav" h={"99vh"} w="94%" gap={10}>
       <Box mt='80px'>
-        <TeacherNavTop />
-
+        <BackButton mb={4} />
         <Box border={"2px solid gray"} borderRadius={10} p={10} h="90%">
           {errorMsg && <Text color="red.500" mb={4} fontWeight="bold">{errorMsg}</Text>}
           <FormControl isRequired>
@@ -124,34 +123,27 @@ const AddTeacherCourse = () => {
           </FormControl>
           <FormControl mt={4} isRequired>
             <FormLabel>Category</FormLabel>
-            <Box as="select" 
-              name="category" 
-              value={detail.category} 
-              onChange={handleChange} 
-              w="100%" 
-              p={2} 
-              border="1px solid" 
-              borderColor="inherit" 
-              borderRadius="md"
-            >
-              <option value="">Select a Category</option>
-              {categories.map((cat) => (
-                <option key={cat._id} value={cat.name}>{cat.name}</option>
-              ))}
-            </Box>
+            <AntSelect
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
+              placeholder="Select a Category"
+              value={detail.category || undefined}
+              onChange={(val) => setDetail(prev => ({ ...prev, category: val || "" }))}
+              options={categories.map((cat) => ({ value: cat.name, label: cat.name }))}
+            />
           </FormControl>
           <FormControl mt={4} isRequired>
             <FormLabel>Department</FormLabel>
-            <Select
+            <AntSelect
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
               placeholder="Select Department"
-              name="department"
-              value={detail.department}
-              onChange={handleChange}
-            >
-              {DEPARTMENTS.map((dept) => (
-                <option key={dept} value={dept}>{dept}</option>
-              ))}
-            </Select>
+              value={detail.department || undefined}
+              onChange={(val) => setDetail(prev => ({ ...prev, department: val || "" }))}
+              options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+            />
           </FormControl>
           <FormControl mt={4} display="flex" alignItems="center">
             <FormLabel mb="0">Global Training Module (Available to all departments)?</FormLabel>

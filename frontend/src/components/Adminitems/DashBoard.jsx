@@ -7,8 +7,10 @@ import "chart.js/auto";
 import { BiMale } from "react-icons/bi";
 import { FaGraduationCap } from "react-icons/fa";
 import { FiCheckCircle, FiDownload } from "react-icons/fi";
-import { Star, TrendingUp, Brain, Users, BookOpen, Clock, CheckCircle2, Award } from "lucide-react";
-import { DatePicker, Select as AntSelect } from "antd";
+import { TrendingUp, Brain, Users, BookOpen, Clock, CheckCircle2, Award, ChevronDown, FileSpreadsheet, FileText, BarChart3 } from "lucide-react";
+import { DatePicker, Select as AntSelect, Dropdown as AntDropdown } from "antd";
+import PageHeader from "../shared/PageHeader";
+import KPICard from "../shared/KPICard";
 import dayjs from "dayjs";
 import { useDispatch } from "react-redux";
 import { getStats } from "../../Redux/AdminReducer/action";
@@ -119,203 +121,206 @@ const DashBoard = () => {
 
   return (
     <Box w="100%" bg={bgMain} pb={10}>
-        {/* PREMIUM CORPORATE SUPERADMIN BANNER */}
-        <Box mb={6}>
-          <Box
-            bgGradient={useColorModeValue("linear(to-r, #5546CC, #7C6FF7)", "linear(to-r, #3E3399, #6B5CE7)")}
-            p={{ base: 5, md: 6 }}
-            borderRadius="2xl"
-            position="relative"
-            overflow="hidden"
-            boxShadow="0 12px 30px -10px rgba(107, 92, 231, 0.35)"
-          >
-            {/* Subtle Ambient Orbs */}
-            <Box position="absolute" top="-30px" right="-20px" w="180px" h="180px" bg="whiteAlpha.200" borderRadius="50%" filter="blur(40px)" zIndex={0} />
-            <Box position="absolute" bottom="-30px" left="15%" w="140px" h="140px" bg="whiteAlpha.100" borderRadius="50%" filter="blur(35px)" zIndex={0} />
-
-            <Flex position="relative" zIndex={1} justify="space-between" align="center" direction={{ base: "column", lg: "row" }} gap={6}>
-              <Box color="white">
-                <Flex align="center" gap={1.5} fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="1px" mb={1.5} color="whiteAlpha.900">
-                  <Star size={13} />
-                  <span>Administrator Command Center</span>
-                </Flex>
-                <Heading size="md" fontWeight="800" mb={1} letterSpacing="-0.5px" color="white">
-                  Employee Statistics & Telemetry
-                </Heading>
-                <Text fontSize="xs" color="whiteAlpha.800" fontWeight="500">
-                  Real-time metric counters and operational telemetry for your academy
-                </Text>
-              </Box>
-              <HStack spacing={2.5} flexWrap="wrap" justify={{ base: "flex-start", lg: "flex-end" }}>
-                <DatePicker.RangePicker
-                  size="middle"
-                  format="DD-MM-YYYY"
-                  placeholder={["From Date", "To Date"]}
-                  value={[
-                    reportStartDate ? dayjs(reportStartDate, "YYYY-MM-DD") : null,
-                    reportEndDate ? dayjs(reportEndDate, "YYYY-MM-DD") : null,
-                  ]}
-                  onChange={(dates) => {
-                    setReportStartDate(dates && dates[0] ? dates[0].format("YYYY-MM-DD") : "");
-                    setReportEndDate(dates && dates[1] ? dates[1].format("YYYY-MM-DD") : "");
-                  }}
-                  style={{ borderRadius: 10 }}
-                />
-                <Button
-                  as={require('react-router-dom').Link}
-                  to="/admin/upload-lna-quiz"
-                  size="sm"
-                  bg="white"
-                  color="#5546CC"
-                  fontWeight="700"
-                  _hover={{ bg: "whiteAlpha.900", transform: "translateY(-1px)" }}
-                  whiteSpace="nowrap"
-                >
-                  Upload LNA Quiz
-                </Button>
-                <Button
-                  size="sm"
-                  bg="whiteAlpha.200"
-                  color="white"
-                  border="1px solid"
-                  borderColor="whiteAlpha.300"
-                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
-                  whiteSpace="nowrap"
-                  onClick={handleDownloadCSV}
-                >
-                  Export CSV
-                </Button>
-                <Button
-                  size="sm"
-                  bg="whiteAlpha.200"
-                  color="white"
-                  border="1px solid"
-                  borderColor="whiteAlpha.300"
-                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
-                  whiteSpace="nowrap"
-                  onClick={handleDownloadExcel}
-                >
-                  Export Excel
-                </Button>
+        <PageHeader
+          icon={<BarChart3 size={22} />}
+          title="Employee Statistics & Telemetry"
+          subtitle="Real-time metric counters and operational telemetry for your academy"
+          mb={6}
+          actions={
+            <Flex gap={2.5} flexWrap="wrap" align="center" justify={{ base: "flex-start", lg: "flex-end" }} w={{ base: "100%", lg: "auto" }}>
+              <DatePicker.RangePicker
+                size="middle"
+                format="DD-MM-YYYY"
+                placeholder={["From Date", "To Date"]}
+                value={[
+                  reportStartDate ? dayjs(reportStartDate, "YYYY-MM-DD") : null,
+                  reportEndDate ? dayjs(reportEndDate, "YYYY-MM-DD") : null,
+                ]}
+                onChange={(dates) => {
+                  setReportStartDate(dates && dates[0] ? dates[0].format("YYYY-MM-DD") : "");
+                  setReportEndDate(dates && dates[1] ? dates[1].format("YYYY-MM-DD") : "");
+                }}
+                style={{ borderRadius: 10, maxWidth: "100%" }}
+              />
+              <Button
+                as={require('react-router-dom').Link}
+                to="/admin/upload-lna-quiz"
+                size="sm"
+                variant="crmPrimary"
+                borderRadius="xl"
+                whiteSpace="nowrap"
+              >
+                Upload LNA Quiz
+              </Button>
+              <AntDropdown
+                trigger={["click"]}
+                placement="bottomRight"
+                menu={{
+                  items: [
+                    {
+                      key: "csv",
+                      icon: <FileText size={14} />,
+                      label: "Export CSV",
+                      onClick: handleDownloadCSV,
+                    },
+                    {
+                      key: "excel",
+                      icon: <FileSpreadsheet size={14} />,
+                      label: "Export Excel",
+                      onClick: handleDownloadExcel,
+                    },
+                    {
+                      key: "pdf",
+                      icon: <FiDownload size={14} />,
+                      label: "Export PDF",
+                      onClick: handleDownloadPDF,
+                    },
+                  ],
+                }}
+              >
                 <Button
                   leftIcon={<FiDownload />}
+                  rightIcon={<ChevronDown size={14} />}
                   size="sm"
-                  bg="whiteAlpha.200"
-                  color="white"
-                  border="1px solid"
-                  borderColor="whiteAlpha.300"
-                  _hover={{ bg: "whiteAlpha.300", transform: "translateY(-1px)" }}
+                  variant="crmSecondary"
+                  borderRadius="xl"
                   whiteSpace="nowrap"
-                  onClick={handleDownloadPDF}
                 >
-                  Export PDF
+                  Export
                 </Button>
-              </HStack>
+              </AntDropdown>
             </Flex>
-          </Box>
-        </Box>
+          }
+        />
 
         {/* ── Metric Cards Row ── */}
-        <Grid templateColumns={{ base: "1fr", md: "repeat(3, 1fr)", xl: "repeat(5, 1fr)" }} gap={4} mb={6}>
-          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
-            <Flex justify="space-between" align="center">
-              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
-                Total Employees
-              </Text>
-              <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary">
-                <Users size={16} />
-              </Box>
-            </Flex>
-            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
-              {loading ? <Spinner size="sm" /> : stats?.totalStudents || 0}
-            </Box>
-            <Text fontSize="xs" color={textColor} fontWeight="500">{stats?.activeStudents || 0} active</Text>
-          </Box>
+        <Grid templateColumns={{ base: "1fr", sm: "repeat(2, 1fr)", lg: "repeat(3, 1fr)", "2xl": "repeat(5, 1fr)" }} gap={5} mb={8}>
+          <KPICard
+            accent="#7C6FF7"
+            glowColor="#7C6FF7"
+            iconBgColor="rgba(124, 111, 247, 0.14)"
+            iconColor="#7C6FF7"
+            icon={Users}
+            title="Total Employees"
+            value={loading ? <Spinner size="sm" /> : stats?.totalStudents || 0}
+            subtext={`${stats?.activeStudents || 0} active`}
+          />
+          <KPICard
+            accent="#3B82F6"
+            glowColor="#3B82F6"
+            iconBgColor="rgba(59, 130, 246, 0.14)"
+            iconColor="#3B82F6"
+            icon={BookOpen}
+            title="Total Courses"
+            value={loading ? <Spinner size="sm" /> : stats?.totalCourses || 0}
+            subtext="Across all depts"
+          />
+          <KPICard
+            accent="#10B981"
+            glowColor="#10B981"
+            iconBgColor="rgba(16, 185, 129, 0.14)"
+            iconColor="#10B981"
+            icon={Clock}
+            title="Avg Learning Time"
+            value={loading ? <Spinner size="sm" /> : stats?.avgLearningTime || "0h"}
+            subtext="Per employee"
+          />
+          <KPICard
+            accent="#F59E0B"
+            glowColor="#F59E0B"
+            iconBgColor="rgba(245, 158, 11, 0.14)"
+            iconColor="#F59E0B"
+            icon={CheckCircle2}
+            title="Completion Rate"
+            value={loading ? <Spinner size="sm" /> : `${stats?.completionRate || 0}%`}
+            subtext={(stats?.completionRate || 0) >= 70 ? "On track" : "Needs attention"}
+            ringPercent={loading ? undefined : (stats?.completionRate || 0)}
+          />
 
-          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
-            <Flex justify="space-between" align="center">
-              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
-                Total Courses
-              </Text>
-              <Box p={2} borderRadius="xl" bg="rgba(59, 130, 246, 0.12)" color="#3B82F6">
-                <BookOpen size={16} />
-              </Box>
-            </Flex>
-            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
-              {loading ? <Spinner size="sm" /> : stats?.totalCourses || 0}
+          {/* Top Employee Card */}
+          <Box
+            bg={cardBg}
+            p={5}
+            borderRadius="2xl"
+            border="1px solid"
+            borderColor={cardBorder}
+            position="relative"
+            overflow="hidden"
+            boxShadow="0 4px 20px rgba(15, 23, 42, 0.04)"
+            _hover={{ transform: "translateY(-3px)", boxShadow: "0 14px 30px rgba(15, 23, 42, 0.08)", borderColor: "#EAB308" }}
+            transition="all 0.25s cubic-bezier(0.16, 1, 0.3, 1)"
+            fontFamily="'Outfit', sans-serif"
+            display="flex"
+            flexDirection="column"
+            justifyContent="space-between"
+          >
+            <Box
+              position="absolute"
+              top="-30px"
+              right="-30px"
+              w="110px"
+              h="110px"
+              borderRadius="full"
+              bg="rgba(234, 179, 8, 0.35)"
+              filter="blur(22px)"
+              opacity={0.45}
+              pointerEvents="none"
+            />
+            <Box
+              position="absolute"
+              bottom="-10px"
+              right="10px"
+              opacity={0.05}
+              color="#EAB308"
+              pointerEvents="none"
+            >
+              <Award size={72} />
             </Box>
-            <Text fontSize="xs" color={textColor} fontWeight="500">Across all depts</Text>
-          </Box>
-
-          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
-            <Flex justify="space-between" align="center">
-              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
-                Avg Learning Time
-              </Text>
-              <Box p={2} borderRadius="xl" bg="rgba(16, 185, 129, 0.12)" color="#10B981">
-                <Clock size={16} />
-              </Box>
+            <Flex justify="space-between" align="center" position="relative" zIndex={1} mb={3}>
+              <Flex align="center" gap={2}>
+                <Box w="8px" h="8px" borderRadius="full" bg="#EAB308" flexShrink={0} />
+                <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.7px" color={textColor}>
+                  Top Employee
+                </Text>
+              </Flex>
+              <Flex w="34px" h="34px" borderRadius="xl" bg="rgba(234, 179, 8, 0.14)" color="#EAB308" align="center" justify="center">
+                <Award size={17} />
+              </Flex>
             </Flex>
-            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
-              {loading ? <Spinner size="sm" /> : stats?.avgLearningTime || "0h"}
-            </Box>
-            <Text fontSize="xs" color={textColor} fontWeight="500">Per employee</Text>
-          </Box>
-
-          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
-            <Flex justify="space-between" align="center">
-              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
-                Completion Rate
-              </Text>
-              <Box p={2} borderRadius="xl" bg="rgba(245, 158, 11, 0.12)" color="#F59E0B">
-                <CheckCircle2 size={16} />
-              </Box>
-            </Flex>
-            <Box fontSize="28px" fontWeight="800" color={headingColor} lineHeight="1.1">
-              {loading ? <Spinner size="sm" /> : `${stats?.completionRate || 0}%`}
-            </Box>
-            <Text fontSize="xs" color={textColor} fontWeight="500">Needs attention</Text>
-          </Box>
-
-          {/* Top Employee Snippet */}
-          <Box bg={cardBg} border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={5} boxShadow="sm" display="flex" flexDirection="column" gap={2}>
-            <Flex justify="space-between" align="center">
-              <Text fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px" color={textColor}>
-                Top Employee
-              </Text>
-              <Box p={2} borderRadius="xl" bg="rgba(234, 179, 8, 0.12)" color="#EAB308">
-                <Award size={16} />
-              </Box>
-            </Flex>
-            {loading ? <Spinner size="sm" /> : stats?.topStudents?.length > 0 ? (
-              <Flex align="center" gap={3} mt={1}>
-                <Avatar size="sm" name={stats.topStudents[0].name} bg="#7C6FF7" color="white" />
+            {loading ? (
+              <Spinner size="sm" />
+            ) : stats?.topStudents?.length > 0 ? (
+              <Flex align="center" gap={3} position="relative" zIndex={1}>
+                <Avatar size="sm" name={stats.topStudents[0].name} bg="#7C6FF7" color="white" boxShadow="0 0 0 3px rgba(124, 111, 247, 0.18)" />
                 <Box flex={1} minW={0}>
                   <Text fontSize="13px" fontWeight="700" color={headingColor} isTruncated>{stats.topStudents[0].name}</Text>
                   <Text fontSize="10px" color={textColor} fontWeight="600" isTruncated>{stats.topStudents[0].email}</Text>
                 </Box>
-                <Box textAlign="right" flexShrink={0}>
-                  <Text fontSize="14px" fontWeight="800" color="#10B981">{stats.topStudents[0].score}%</Text>
-                  <Text fontSize="10px" color={textColor} fontWeight="600">{stats.topStudents[0].completedCourses} courses</Text>
+                <Box textAlign="right" flexShrink={0} bg="rgba(16, 185, 129, 0.12)" px={2.5} py={1} borderRadius="xl">
+                  <Text fontSize="13px" fontWeight="800" color="#10B981" lineHeight="1.1">{stats.topStudents[0].score}%</Text>
+                  <Text fontSize="9px" color={textColor} fontWeight="700">{stats.topStudents[0].completedCourses} courses</Text>
                 </Box>
               </Flex>
             ) : (
-              <Text fontSize="sm" color={textColor} fontWeight="500" mt={1}>No data</Text>
+              <Text fontSize="sm" color={textColor} fontWeight="500" position="relative" zIndex={1}>No data</Text>
             )}
           </Box>
         </Grid>
-        <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={8} mb={10}>
+        <Grid templateColumns={{ base: "1fr", xl: "1fr 1fr" }} gap={{ base: 5, md: 6 }} mb={10}>
           {/* Engagement Ratio Graph */}
           <Flex 
             bg={cardBg} 
-            p={6} 
+            p={{ base: 4, md: 6 }} 
             borderRadius="3xl" 
             boxShadow="sm" 
             border="1px solid" 
             borderColor={cardBorder}
             direction="column"
+            h={{ base: "auto", xl: "420px" }}
+            minW={0}
+            overflow="hidden"
           >
-            <Flex justify="space-between" align="center" mb={6}>
+            <Flex justify="space-between" align="center" mb={6} gap={3} flexWrap="wrap">
               <Flex align="center" gap={2} fontSize="lg" fontWeight="800" color={headingColor}>
                 <Icon as={TrendingUp} boxSize={5} color="app.primary" />
                 <span>System Engagement</span>
@@ -334,11 +339,12 @@ const DashBoard = () => {
               />
             </Flex>
             
-            <Box h="220px" w="full">
+            <Box h={{ base: "210px", xl: "280px" }} w="full" minW={0}>
               {engagementData ? (
                 <Bar 
                   data={engagementData} 
                   options={{ 
+                    responsive: true,
                     maintainAspectRatio: false,
                     scales: {
                       y: {
@@ -361,17 +367,20 @@ const DashBoard = () => {
           {lnaTelemetry && (
             <Flex 
               bg={cardBg} 
-              p={4} 
-              borderRadius="2xl" 
+              p={{ base: 4, md: 6 }} 
+              borderRadius="3xl" 
               boxShadow="sm" 
               border="1px solid" 
               borderColor={cardBorder}
               direction="column"
+              h={{ base: "auto", xl: "420px" }}
+              minW={0}
+              overflow="hidden"
             >
-              <Flex justify="space-between" align="center" mb={6}>
-                <Box>
+              <Flex justify="space-between" align="center" mb={4} flexShrink={0}>
+                <Box minW={0}>
                   <Flex align="center" gap={2} fontSize="lg" fontWeight="800" color={headingColor}>
-                    <Icon as={Brain} boxSize={5} color="app.primary" />
+                    <Icon as={Brain} boxSize={5} color="app.primary" flexShrink={0} />
                     <span>Global Learning Needs Analysis</span>
                   </Flex>
                   <Text fontSize="xs" color={textColor} fontWeight="600">
@@ -380,7 +389,7 @@ const DashBoard = () => {
                 </Box>
               </Flex>
               
-              <Flex align="center" gap={6} flex={1}>
+              <Flex direction={{ base: "column", sm: "row" }} align="center" gap={6} flex={1} minH={0} w="100%">
                 <Box position="relative" w="155px" h="155px" flexShrink={0}>
                   <Doughnut 
                     data={lnaTelemetry} 
@@ -417,7 +426,21 @@ const DashBoard = () => {
                     }]}
                   />
                 </Box>
-                <Flex direction="column" gap={3} flex={1}>
+                <Flex
+                  direction="column"
+                  gap={3}
+                  flex={1}
+                  w="100%"
+                  minW={0}
+                  h={{ base: "auto", xl: "100%" }}
+                  maxH={{ base: "240px", xl: "100%" }}
+                  overflowY="auto"
+                  pr={2}
+                  sx={{
+                    "&::-webkit-scrollbar": { width: "4px" },
+                    "&::-webkit-scrollbar-thumb": { background: "rgba(124, 111, 247, 0.35)", borderRadius: "full" },
+                  }}
+                >
                   {lnaTelemetry.labels.map((label, idx) => {
                     const score = lnaTelemetry.datasets[0].data[idx];
                     const color = lnaTelemetry.datasets[0].backgroundColor[idx];

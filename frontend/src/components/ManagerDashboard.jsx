@@ -21,6 +21,7 @@ import {
 import { useDispatch } from 'react-redux';
 import { getTeamReport } from '../Redux/AdminReducer/action';
 import { FaFileCsv, FaFileExcel, FaUsers, FaArrowRight } from "react-icons/fa";
+import { Users } from "lucide-react";
 
 const ManagerDashboard = () => {
   const [teamData, setTeamData] = useState([]);
@@ -61,8 +62,8 @@ const ManagerDashboard = () => {
           gap={6}
         >
           <Box>
-            <Badge colorScheme="blue" variant="subtle" px={3} py={1} borderRadius="full" fontSize="10px" fontWeight="800" mb={3} letterSpacing="0.5px">
-              👥 Supervisor Control Panel
+            <Badge colorScheme="blue" variant="subtle" px={3} py={1} borderRadius="full" fontSize="10px" fontWeight="800" mb={3} letterSpacing="0.5px" display="inline-flex" alignItems="center" gap={1.5}>
+              <Users size={12} /> Supervisor Control Panel
             </Badge>
             <Heading size="md" fontWeight="850" color="gray.800" letterSpacing="-0.5px">
               Team Training Progress Roster

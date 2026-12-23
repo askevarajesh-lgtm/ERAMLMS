@@ -1,10 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Box, Heading, Text, Grid, Button, Spinner, Flex, useToast, useColorModeValue, Icon, Badge } from '@chakra-ui/react';
+import { Box, Heading, Text, Grid, Button, Spinner, Flex, useToast, useColorModeValue, Badge } from '@chakra-ui/react';
 import { FaPlay, FaCheckCircle, FaBrain } from 'react-icons/fa';
 import axios from 'axios';
-import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
-import QuizLeaderboard from '../components/UserComponents/QuizLeaderboard';
 
 const LnaQuizzes = () => {
   const [quizzes, setQuizzes] = useState([]);
@@ -82,9 +80,6 @@ const LnaQuizzes = () => {
         </Grid>
       )}
 
-      <Box mt={10}>
-        <QuizLeaderboard />
-      </Box>
     </Box>
   );
 };

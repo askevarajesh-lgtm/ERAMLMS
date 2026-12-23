@@ -30,8 +30,9 @@ const { startMonthlyReports } = require('./services/report.service');
 
 const path = require('path');
 const fs = require('fs');
+const os = require('os');
 const multer = require('multer');
-const cloudinary = require('cloudinary').v2;
+const uploadService = require('./services/upload.service');
 
 const helmet = require('helmet');
 const mongoSanitize = require('express-mongo-sanitize');
@@ -57,45 +58,21 @@ const globalLimiter = rateLimit({
 });
 app.use('/api', globalLimiter);
 
-// Multer Setup (Increased size limit to 1GB for large video assets)
+// Multer Setup (Increased size limit to 1GB for large video assets; stage in OS temp dir)
+const tempUploadDir = path.join(os.tmpdir(), 'eram_lms_uploads');
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
-    // Ensure uploads directory exists
-    if (!fs.existsSync('uploads')) {
-      fs.mkdirSync('uploads');
+    if (!fs.existsSync(tempUploadDir)) {
+      fs.mkdirSync(tempUploadDir, { recursive: true });
     }
-    cb(null, 'uploads/');
+    cb(null, tempUploadDir);
   },
-  filename: (req, file, cb) => cb(null, Date.now() + '-' + file.originalname)
+  filename: (req, file, cb) => cb(null, `${Date.now()}-${file.originalname.replace(/\s+/g, '_')}`)
 });
 const upload = multer({
   storage,
-  limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE_BYTES) || 1000 * 1024 * 1024 } // 1GB default
+  limits: { fileSize: parseInt(process.env.MAX_FILE_SIZE_BYTES) || 100 * 1024 * 1024 } // 100MB default
 });
-
-// Configure Cloudinary
-if (process.env.CLOUDINARY_URL) {
-  try {
-    const urlStr = process.env.CLOUDINARY_URL;
-    const cleanUrl = urlStr.replace('cloudinary://', '');
-    const [credentials, cloudName] = cleanUrl.split('@');
-    const [apiKey, apiSecret] = credentials.split(':');
-    cloudinary.config({
-      cloud_name: cloudName,
-      api_key: apiKey,
-      api_secret: apiSecret
-    });
-    console.log("Cloudinary successfully configured using CLOUDINARY_URL");
-  } catch (err) {
-    console.error("Error parsing CLOUDINARY_URL:", err);
-  }
-} else {
-  cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME || "",
-    api_key: process.env.CLOUDINARY_API_KEY || "",
-    api_secret: process.env.CLOUDINARY_API_SECRET || ""
-  });
-}
 
 const allowedOrigins = [
   ...(process.env.FRONTEND_URL || '')
@@ -166,8 +143,6 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
   const isVideo = req.file.mimetype.startsWith('video/') || req.file.mimetype.startsWith('audio/');
 
   try {
-    let fileUrl = "";
-
     // 1. Transcribe video using Whisper while we have the local file!
     let transcriptText = "";
     if (isVideo) {
@@ -175,115 +150,19 @@ app.post('/api/upload', upload.single('file'), async (req, res) => {
       transcriptText = await transcribeVideo(tempFilePath);
     }
 
-    // 2. Upload Storage Routing: Local File System -> AWS S3 -> Cloudinary -> MongoDB
-    const uploadStorage = process.env.UPLOAD_STORAGE || 'local'; // Default to local server storage
-    const hasAWS = process.env.AWS_REGION && process.env.AWS_S3_BUCKET_NAME && process.env.AWS_ACCESS_KEY_ID && process.env.AWS_SECRET_ACCESS_KEY;
-    const hasCloudinary = process.env.CLOUDINARY_URL || (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_API_KEY && process.env.CLOUDINARY_API_SECRET);
-    const isPDF = req.file.mimetype === 'application/pdf' || req.file.originalname.toLowerCase().endsWith('.pdf');
-    let duration = 0;
-    let keepLocalFile = false;
+    // 2. Upload to configured storage provider (DigitalOcean Spaces / S3 / Cloudinary / MongoDB / Local)
+    const uploadResult = await uploadService.uploadFile(
+      tempFilePath,
+      req.file.originalname,
+      req.file.mimetype,
+      { folder: 'skillup_learning' }
+    );
+    const fileUrl = uploadResult.url;
+    const duration = uploadResult.duration || 0;
+    console.log('Upload successful. URL:', fileUrl);
 
-    // Explicit configurations take priority
-    if (uploadStorage === 'local') {
-      console.log('Using Local Filesystem Storage...', { isVideo, isPDF });
-      fileUrl = `${process.env.BASE_URL}/uploads/${req.file.filename}`;
-      keepLocalFile = true;
-      console.log('Local Filesystem Storage successful. URL:', fileUrl);
-    } else if (uploadStorage === 's3' && hasAWS) {
-      console.log('Uploading to AWS S3...', { isVideo, isPDF });
-      const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
-      const s3Client = new S3Client({
-        region: process.env.AWS_REGION,
-        credentials: {
-          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
-        }
-      });
-      
-      const fileStream = fs.createReadStream(tempFilePath);
-      const uniqueFileName = `${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
-      
-      await s3Client.send(new PutObjectCommand({
-        Bucket: process.env.AWS_S3_BUCKET_NAME,
-        Key: uniqueFileName,
-        Body: fileStream,
-        ContentType: req.file.mimetype,
-      }));
-      
-      fileUrl = `https://${process.env.AWS_S3_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${uniqueFileName}`;
-      console.log('AWS S3 Upload successful. URL:', fileUrl);
-    } else if (uploadStorage === 'cloudinary' && hasCloudinary) {
-      console.log('Uploading to Cloudinary...', { isVideo, isPDF });
-      const uploadResult = await cloudinary.uploader.upload(tempFilePath, {
-        resource_type: isVideo ? 'video' : (isPDF ? 'image' : 'auto'),
-        folder: 'skillup_learning',
-        flags: isPDF ? 'attachment:false' : undefined
-      });
-      fileUrl = uploadResult.secure_url;
-      if (uploadResult.duration) duration = uploadResult.duration;
-      if (isPDF && !fileUrl.toLowerCase().endsWith('.pdf')) {
-        fileUrl = `${fileUrl}.pdf`;
-      }
-      console.log('Cloudinary Upload successful. URL:', fileUrl);
-    } else if (uploadStorage === 'mongodb') {
-      console.log('Saving to MongoDB storage...');
-      const FileModel = require('./models/File');
-      const newFile = new FileModel({
-        filename: req.file.originalname,
-        contentType: req.file.mimetype,
-        data: fs.readFileSync(tempFilePath)
-      });
-      await newFile.save();
-      fileUrl = `${process.env.BASE_URL}/api/uploads/${newFile._id}`;
-      console.log('MongoDB File Upload successful. URL:', fileUrl);
-    } else {
-      // Waterfall fallback: S3 -> Cloudinary -> Local (Instead of MongoDB fallback, which crashes for >16MB files)
-      if (hasAWS) {
-        console.log('AWS credentials found. Uploading to AWS S3...', { isVideo, isPDF });
-        const { S3Client, PutObjectCommand } = require("@aws-sdk/client-s3");
-        const s3Client = new S3Client({
-          region: process.env.AWS_REGION,
-          credentials: {
-            accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-            secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY
-          }
-        });
-        
-        const fileStream = fs.createReadStream(tempFilePath);
-        const uniqueFileName = `${Date.now()}-${req.file.originalname.replace(/\s+/g, '_')}`;
-        
-        await s3Client.send(new PutObjectCommand({
-          Bucket: process.env.AWS_S3_BUCKET_NAME,
-          Key: uniqueFileName,
-          Body: fileStream,
-          ContentType: req.file.mimetype,
-        }));
-        
-        fileUrl = `https://${process.env.AWS_S3_BUCKET_NAME}.s3.${process.env.AWS_REGION}.amazonaws.com/${uniqueFileName}`;
-        console.log('AWS S3 Upload successful via waterfall. URL:', fileUrl);
-      } else if (hasCloudinary) {
-        console.log('Cloudinary credentials found. Uploading to Cloudinary...', { isVideo, isPDF });
-        const uploadResult = await cloudinary.uploader.upload(tempFilePath, {
-          resource_type: isVideo ? 'video' : (isPDF ? 'image' : 'auto'),
-          folder: 'skillup_learning',
-          flags: isPDF ? 'attachment:false' : undefined
-        });
-        fileUrl = uploadResult.secure_url;
-        if (uploadResult.duration) duration = uploadResult.duration;
-        if (isPDF && !fileUrl.toLowerCase().endsWith('.pdf')) {
-          fileUrl = `${fileUrl}.pdf`;
-        }
-        console.log('Cloudinary Upload successful via waterfall. URL:', fileUrl);
-      } else {
-        console.log('No AWS or Cloudinary keys found. Falling back to Local Filesystem Storage...');
-        fileUrl = `${process.env.BASE_URL}/uploads/${req.file.filename}`;
-        keepLocalFile = true;
-        console.log('Local Filesystem Storage successful. URL:', fileUrl);
-      }
-    }
-
-    // 3. Delete local temp file if not using local storage
-    if (!keepLocalFile && fs.existsSync(tempFilePath)) {
+    // 3. Always delete temporary staged file
+    if (fs.existsSync(tempFilePath)) {
       fs.unlinkSync(tempFilePath);
       console.log('Temporary local file deleted:', tempFilePath);
     }
@@ -346,6 +225,12 @@ app.get('/', (req, res) => {
 // Global Error Handler Middleware (Production Hardening)
 app.use((err, req, res, next) => {
   console.error("Unhandled Error Stack:", err.stack || err);
+
+  if (err.code === "LIMIT_FILE_SIZE") {
+    return res.status(413).json({
+      message: "File size exceeds the 100 MB upload limit."
+    });
+  }
   
   const statusCode = err.status || err.statusCode || 500;
   res.status(statusCode).json({

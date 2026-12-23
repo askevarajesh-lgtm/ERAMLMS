@@ -8,8 +8,8 @@ import {
   Input,
   Text,
   Textarea,
-  Select,
   Flex,
+  VStack,
   useToast,
   Switch,
   Checkbox,
@@ -17,6 +17,8 @@ import {
   Stack,
   useColorModeValue
 } from "@chakra-ui/react";
+import { Select as AntSelect, Upload as AntUpload } from "antd";
+import { UploadCloud } from "lucide-react";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
@@ -26,6 +28,7 @@ import { useDispatch, useSelector } from "react-redux";
 import { addProduct } from "../../Redux/AdminReducer/action";
 import { useNavigate } from "react-router-dom";
 import { useModalToast } from "../../context/GlobalModalToast";
+import BackButton from "../shared/BackButton";
 
 const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
   const dispatch = useDispatch();
@@ -50,7 +53,8 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
   const [showCustomInput, setShowCustomInput] = useState(false);
   const [customCategory, setCustomCategory] = useState("");
   const [teachers, setTeachers] = useState([]);
-  const [uploadType, setUploadType] = useState("link"); // 'link' or 'file'
+  const [uploadType, setUploadType] = useState("file"); // 'file' or 'link'
+  const [thumbFile, setThumbFile] = useState(null);
 
   useEffect(() => {
     fetchCategories();
@@ -105,19 +109,19 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
     setDetail((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) { // 2MB limit
-        toast({ title: "File too large. Max 2MB allowed.", status: "warning" });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setDetail((prev) => ({ ...prev, img: reader.result }));
-      };
-      reader.readAsDataURL(file);
+  const handleThumbnailFile = (file) => {
+    if (!file) return false;
+    if (file.size > 2 * 1024 * 1024) { // 2MB limit
+      toast({ title: "File too large. Max 2MB allowed.", status: "warning" });
+      return AntUpload.LIST_IGNORE;
     }
+    setThumbFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      setDetail((prev) => ({ ...prev, img: reader.result }));
+    };
+    reader.readAsDataURL(file);
+    return false;
   };
 
   const handleSubmit = async () => {
@@ -163,25 +167,26 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
           </FormControl>
           <FormControl mt={4} isRequired>
             <FormLabel>Category</FormLabel>
-            <Select
+            <AntSelect
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
               placeholder="Select Course Category"
-              name="category"
-              value={detail.category}
-              onChange={(e) => {
-                if (e.target.value === "custom") {
+              value={showCustomInput ? "custom" : (detail.category || undefined)}
+              onChange={(val) => {
+                if (val === "custom") {
                   setShowCustomInput(true);
                   setDetail(prev => ({ ...prev, category: "" }));
                 } else {
                   setShowCustomInput(false);
-                  handleChange(e);
+                  setDetail(prev => ({ ...prev, category: val || "" }));
                 }
               }}
-            >
-              {categories.map((cat) => (
-                <option key={cat._id} value={cat.name}>{cat.name}</option>
-              ))}
-              <option value="custom">+ Add Custom Category...</option>
-            </Select>
+              options={[
+                ...categories.map((cat) => ({ value: cat.name, label: cat.name })),
+                { value: "custom", label: "+ Add Custom Category..." },
+              ]}
+            />
 
             {showCustomInput && (
               <Flex mt={2} gap={2}>
@@ -196,36 +201,34 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
           </FormControl>
           <FormControl mt={4} isRequired>
             <FormLabel>Department</FormLabel>
-            <Select
+            <AntSelect
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
               placeholder="Select Department"
-              name="department"
-              value={detail.department}
-              onChange={handleChange}
-            >
-              {DEPARTMENTS.map((dept) => (
-                <option key={dept} value={dept}>{dept}</option>
-              ))}
-            </Select>
+              value={detail.department || undefined}
+              onChange={(val) => setDetail(prev => ({ ...prev, department: val || "" }))}
+              options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+            />
           </FormControl>
           <FormControl mt={4} isRequired>
             <FormLabel>Assign Instructor</FormLabel>
-            <Select
+            <AntSelect
+              showSearch
+              optionFilterProp="label"
+              style={{ width: "100%" }}
               placeholder="Select Instructor"
-              name="teacherId"
-              value={detail.teacherId || ""}
-              onChange={(e) => {
-                const selected = teachers.find(t => t._id === e.target.value);
+              value={detail.teacherId || undefined}
+              onChange={(val) => {
+                const selected = teachers.find(t => t._id === val);
                 setDetail(prev => ({
                   ...prev,
-                  teacherId: e.target.value,
+                  teacherId: val || "",
                   teacher: selected ? selected.fullName : ""
                 }));
               }}
-            >
-              {teachers.map((t) => (
-                <option key={t._id} value={t._id}>{t.fullName} ({t.email})</option>
-              ))}
-            </Select>
+              options={teachers.map((t) => ({ value: t._id, label: `${t.fullName} (${t.email})` }))}
+            />
           </FormControl>
           <FormControl mt={4} display="flex" alignItems="center">
             <FormLabel mb="0">Enable Discussion & Comments?</FormLabel>
@@ -262,9 +265,9 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
           )}
           <FormControl mt={4}>
             <FormLabel>Course Thumbnail (Optional)</FormLabel>
-            <Flex gap={4} mb={2}>
-              <Button size="sm" variant={uploadType === "link" ? "crmPrimary" : "crmSecondary"} onClick={() => setUploadType("link")}>Paste Link</Button>
+            <Flex gap={3} mb={3}>
               <Button size="sm" variant={uploadType === "file" ? "crmPrimary" : "crmSecondary"} onClick={() => setUploadType("file")}>Upload File</Button>
+              <Button size="sm" variant={uploadType === "link" ? "crmPrimary" : "crmSecondary"} onClick={() => setUploadType("link")}>Paste Link</Button>
             </Flex>
             {uploadType === "link" ? (
               <Input
@@ -275,17 +278,32 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
                 onChange={handleChange}
               />
             ) : (
-              <Box border="1px dashed" borderColor="gray.300" p={4} borderRadius="md" textAlign="center">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  p={1}
-                />
-                {detail.img && detail.img.startsWith("data:image") && (
-                  <Text mt={2} fontSize="xs" color="green.500">Image selected and ready.</Text>
-                )}
-              </Box>
+              <AntUpload.Dragger
+                accept="image/*"
+                maxCount={1}
+                fileList={thumbFile ? [{ uid: thumbFile.uid || thumbFile.name, name: thumbFile.name, status: "done" }] : []}
+                beforeUpload={handleThumbnailFile}
+                onRemove={() => {
+                  setThumbFile(null);
+                  setDetail((prev) => ({ ...prev, img: "" }));
+                }}
+                style={{
+                  borderRadius: 16,
+                  padding: "14px 12px",
+                }}
+              >
+                <VStack spacing={1.5}>
+                  <Box p={2.5} borderRadius="full" bg="app.primaryTint" color="app.primary" display="inline-flex">
+                    <UploadCloud size={20} />
+                  </Box>
+                  <Text fontSize="sm" fontWeight="700" color={textMain}>
+                    Click or drag thumbnail image to upload
+                  </Text>
+                  <Text fontSize="xs" color="app.textMuted">
+                    Supports PNG, JPG, WEBP (max 2MB)
+                  </Text>
+                </VStack>
+              </AntUpload.Dragger>
             )}
           </FormControl>
       <Button
@@ -305,6 +323,7 @@ const AddCourse = ({ isModal = false, onSuccess, onClose }) => {
   return (
     <Box w="100%" bg={bgMain} color={textMain} pb={10}>
       <Box>
+        {!isModal && <BackButton mb={4} />}
         <Box border="1px solid" borderColor={cardBorder} borderRadius="2xl" p={8} bg={cardBg} boxShadow="sm" w="100%">
           {formContent}
         </Box>

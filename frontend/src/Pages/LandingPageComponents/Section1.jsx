@@ -2,6 +2,7 @@
 import { Flex, Text, Button, Box, Heading, Icon } from "@chakra-ui/react";
 import { useNavigate } from "react-router-dom";
 import { FaHeart, FaStar, FaMagic } from "react-icons/fa";
+import { Clock } from "lucide-react";
 
 const Section1 = () => {
   const navigate = useNavigate();
@@ -104,7 +105,7 @@ const Section1 = () => {
           >
             <Flex justify="space-between" align="center" mb={3}>
               <Text fontSize="10px" fontWeight="700" color="gray.500">Course Completion</Text>
-              <Text fontSize="10px" fontWeight="700" color="gray.400">⏱ 12m 30s</Text>
+              <Flex align="center" gap={1} fontSize="10px" fontWeight="700" color="gray.400"><Clock size={11} /><Text>12m 30s</Text></Flex>
             </Flex>
             <Flex gap={2}>
               <Box flex={1} bg="#FF71E8" borderRadius="md" p={2} h="70px" display="flex" flexDir="column" justify="space-between">

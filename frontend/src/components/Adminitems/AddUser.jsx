@@ -9,10 +9,10 @@ import {
   Input,
   Text,
   VStack,
-  Select,
   Heading,
   useColorModeValue
 } from "@chakra-ui/react";
+import { Select as AntSelect } from "antd";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
@@ -23,6 +23,7 @@ import { useNavigate } from "react-router-dom";
 import { useModalToast } from "../../context/GlobalModalToast";
 import { UserPlus } from "lucide-react";
 import PasswordInput from "../shared/PasswordInput";
+import BackButton from "../shared/BackButton";
 
 const AddUser = ({ isModal = false, onSuccess, onClose }) => {
   const dispatch = useDispatch();
@@ -43,6 +44,7 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
 
   const [nationalities, setNationalities] = useState([]);
   const [companies, setCompanies] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const currentUser = JSON.parse(localStorage.getItem('user')) || {};
   const isSuperAdmin = currentUser.role === 'super_admin';
@@ -85,13 +87,27 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
       toast({ title: "Missing Fields", description: "Please fill in all required fields.", status: "warning" });
       return;
     }
-    await dispatch(addUser(detail));
-    toast({ title: "User Added Successfully", status: "success", duration: 2000 });
-    if (isModal) {
-      onSuccess?.();
-      onClose?.();
-    } else {
-      navigate("/admin/users");
+    setIsSubmitting(true);
+    try {
+      await dispatch(addUser(detail));
+      toast({ title: "User Added Successfully", status: "success", duration: 2000 });
+      if (isModal) {
+        onSuccess?.();
+        onClose?.();
+      } else {
+        navigate("/admin/users");
+      }
+    } catch (err) {
+      const errorMessage = err?.message || "Failed to add user. Please try again.";
+      toast({
+        title: errorMessage.toLowerCase().includes("already exists") ? "Email Already Exists" : "Failed to Add User",
+        description: errorMessage,
+        status: "error",
+        duration: 4000,
+        isClosable: true,
+      });
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -141,92 +157,82 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
 
             <FormControl isRequired>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Corporate Role</FormLabel>
-              <Select
-                name="role"
+              <AntSelect
+                style={{ width: "100%" }}
                 value={detail.role}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="employee">Employee</option>
-                <option value="instructor">Instructor</option>
-                <option value="admin">Administrator</option>
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, role: val }))}
+                options={[
+                  { value: "employee", label: "Employee" },
+                  { value: "instructor", label: "Instructor" },
+                  { value: "admin", label: "Administrator" },
+                ]}
+              />
             </FormControl>
-
-
 
             <FormControl isRequired>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Department / Sector</FormLabel>
-              <Select
-                name="department"
+              <AntSelect
+                showSearch
+                optionFilterProp="label"
+                style={{ width: "100%" }}
                 value={detail.department}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                {DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, department: val }))}
+                options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+              />
             </FormControl>
 
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Nationality</FormLabel>
-              <Select
-                name="nationality"
+              <AntSelect
+                showSearch
+                optionFilterProp="label"
+                style={{ width: "100%" }}
                 value={detail.nationality}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="Global">Global</option>
-                {nationalities.map((nat) => (
-                  <option key={nat._id} value={nat.name}>{nat.name}</option>
-                ))}
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, nationality: val }))}
+                options={[
+                  { value: "Global", label: "Global" },
+                  ...nationalities.map((nat) => ({ value: nat.name, label: nat.name })),
+                ]}
+              />
             </FormControl>
 
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Gender</FormLabel>
-              <Select
-                name="gender"
-                value={detail.gender}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="">Select Gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </Select>
+              <AntSelect
+                style={{ width: "100%" }}
+                placeholder="Select Gender"
+                value={detail.gender || undefined}
+                onChange={(val) => setDetail(prev => ({ ...prev, gender: val || "" }))}
+                allowClear
+                options={[
+                  { value: "male", label: "Male" },
+                  { value: "female", label: "Female" },
+                ]}
+              />
             </FormControl>
 
             {isSuperAdmin && (
               <FormControl isRequired>
                 <FormLabel fontWeight="600" color={textSub} fontSize="sm">Company / Branch</FormLabel>
-                <Select
-                  name="companyId"
-                  value={detail.companyId}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    const selectedComp = companies.find(c => c.companyId === selectedId);
+                <AntSelect
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
+                  placeholder="Select Corporate Branch"
+                  value={detail.companyId || undefined}
+                  onChange={(val) => {
+                    const selectedComp = companies.find(c => c.companyId === val);
                     setDetail(prev => ({
                       ...prev,
-                      companyId: selectedId,
+                      companyId: val || "",
                       companyName: selectedComp ? selectedComp.companyName : ""
                     }));
                   }}
-                  borderRadius="xl"
-                  bg={inputBg}
-                  placeholder="Select Corporate Branch"
-                >
-                  {companies.map((comp) => (
-                    <option key={comp.companyId} value={comp.companyId}>
-                      {comp.companyName} ({comp.companyId})
-                    </option>
-                  ))}
-                </Select>
+                  options={companies.map((comp) => ({
+                    value: comp.companyId,
+                    label: `${comp.companyName} (${comp.companyId})`,
+                  }))}
+                />
               </FormControl>
             )}
 
@@ -235,6 +241,7 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
         variant="crmPrimary"
         size="lg"
         w="full"
+        isLoading={isSubmitting}
         onClick={handleSubmit}
       >
         Add Employee
@@ -247,6 +254,7 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
   return (
     <Box w="100%" bg={bgMain} color={textMain} pb={10}>
       <Box>
+        {!isModal && <BackButton mb={4} />}
         <Box
           className="glass-card"
           borderRadius="2xl"

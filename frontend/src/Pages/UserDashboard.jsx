@@ -8,7 +8,7 @@ import {
 import {
   FaBrain, FaPlay, FaLayerGroup
 } from "react-icons/fa";
-import { BookOpen, CheckCircle2, TrendingDown, TrendingUp } from "lucide-react";
+import { BookOpen, CheckCircle2, TrendingDown, TrendingUp, Clock, Award, Play, ArrowRight, Layers } from "lucide-react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import CourseComponent from "../components/UserComponents/CourseComponent";
@@ -156,20 +156,123 @@ const UserDashboard = () => {
   const inProgress = totalCourses - completedCourses;
   const completionRate = totalCourses > 0 ? Math.round((completedCourses / totalCourses) * 100) : 0;
 
-  const KPICard = ({ bg, title, value, subtext }) => (
-    <Box bg={bg} p={5} borderRadius="3xl" position="relative" overflow="hidden" boxShadow="0 4px 15px rgba(0,0,0,0.02)">
-      <Text fontSize="xs" fontWeight="800" color={isDark ? "white" : "#0a2628"} opacity={0.7} mb={1}>{title}</Text>
-      <Heading size="lg" color={isDark ? "white" : "#0a2628"} letterSpacing="-0.5px" mb={1}>{value}</Heading>
-      <Text fontSize="10px" fontWeight="800" color={isDark ? "white" : "#0a2628"} opacity={0.6}>{subtext}</Text>
-    </Box>
-  );
+  const KPICard = ({ accent, glowColor, iconBgColor, iconColor, icon: IconComp, title, value, subtext, ringPercent }) => {
+    const r = 20;
+    const circ = 2 * Math.PI * r;
+    const offset = circ - ((ringPercent || 0) / 100) * circ;
+
+    return (
+      <Box
+        bg={cardBg}
+        p={5}
+        borderRadius="2xl"
+        border="1px solid"
+        borderColor={borderColor}
+        position="relative"
+        overflow="hidden"
+        boxShadow="0 4px 20px rgba(15, 23, 42, 0.04)"
+        _hover={{ transform: "translateY(-3px)", boxShadow: "0 14px 30px rgba(15, 23, 42, 0.08)", borderColor: accent }}
+        transition="all 0.25s cubic-bezier(0.16, 1, 0.3, 1)"
+        fontFamily="'Outfit', sans-serif"
+      >
+        {/* Soft radial corner glow */}
+        <Box
+          position="absolute"
+          top="-30px"
+          right="-30px"
+          w="110px"
+          h="110px"
+          borderRadius="full"
+          bg={glowColor}
+          filter="blur(22px)"
+          opacity={0.45}
+          pointerEvents="none"
+        />
+
+        {/* Subtle background watermark icon */}
+        <Box
+          position="absolute"
+          bottom="-10px"
+          right="10px"
+          opacity={0.045}
+          color={accent}
+          pointerEvents="none"
+        >
+          <IconComp size={72} />
+        </Box>
+
+        <Flex justify="space-between" align="center" position="relative" zIndex={1}>
+          <Box>
+            <Flex align="center" gap={2} mb={2.5}>
+              <Box w="8px" h="8px" borderRadius="full" bg={accent} />
+              <Text fontSize="11px" fontWeight="700" color={textMuted} textTransform="uppercase" letterSpacing="0.7px">
+                {title}
+              </Text>
+            </Flex>
+            <Heading
+              size="xl"
+              fontFamily="'Outfit', sans-serif"
+              fontWeight="800"
+              color={textDark}
+              letterSpacing="-0.8px"
+              lineHeight="1"
+              mb={1.5}
+            >
+              {value}
+            </Heading>
+            <Text fontSize="xs" fontWeight="600" color={textMuted}>
+              {subtext}
+            </Text>
+          </Box>
+
+          {typeof ringPercent === "number" ? (
+            <Box position="relative" w="52px" h="52px" flexShrink={0}>
+              <svg width="52" height="52" viewBox="0 0 52 52" style={{ transform: "rotate(-90deg)" }}>
+                <circle cx="26" cy="26" r={r} fill="none" stroke={isDark ? "rgba(255,255,255,0.08)" : "#EEF2F6"} strokeWidth="5" />
+                <circle
+                  cx="26"
+                  cy="26"
+                  r={r}
+                  fill="none"
+                  stroke={accent}
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  strokeDasharray={circ}
+                  strokeDashoffset={offset}
+                  style={{ transition: "stroke-dashoffset 0.6s ease" }}
+                />
+              </svg>
+              <Flex position="absolute" inset={0} align="center" justify="center" color={iconColor}>
+                <IconComp size={16} />
+              </Flex>
+            </Box>
+          ) : (
+            <Flex
+              w="46px"
+              h="46px"
+              borderRadius="2xl"
+              bg={iconBgColor}
+              color={iconColor}
+              align="center"
+              justify="center"
+              flexShrink={0}
+              border="1px solid"
+              borderColor={isDark ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.03)"}
+            >
+              <IconComp size={20} />
+            </Flex>
+          )}
+        </Flex>
+      </Box>
+    );
+  };
 
   const allGroups = buildGrouped();
   const activeTasks = allGroups.filter(g => g.isBundle ? g.overallProgress < 100 : g.item.status !== "Completed");
   const completedTasks = allGroups.filter(g => g.isBundle ? g.overallProgress === 100 : g.item.status === "Completed");
 
   return (
-    <Box id="dashboard-top">
+    <Box id="dashboard-top" fontFamily="'Outfit', sans-serif" pb={16}>
       {/* Hero Banner */}
       <Box mb={8}>
         <HeroBannerGSAP userData={userData} />
@@ -177,53 +280,95 @@ const UserDashboard = () => {
 
       <Flex justify="space-between" align="end" mb={6}>
         <Box>
-          <Heading size="lg" color={textDark} fontWeight="900" letterSpacing="-0.5px">Welcome {userData?.fullName?.split(" ")[0]}!</Heading>
-          <Text fontSize="sm" color={textMuted} fontWeight="600" mt={1}>Here is your learning summary.</Text>
+          <Heading size="lg" fontFamily="'Outfit', sans-serif" color={textDark} fontWeight="800" letterSpacing="-0.5px">Welcome {userData?.fullName?.split(" ")[0]}!</Heading>
+          <Text fontSize="sm" color={textMuted} fontWeight="500" mt={1}>Here is your learning summary.</Text>
         </Box>
       </Flex>
 
       {/* Personal KPIs */}
       <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", xl: "repeat(4, 1fr)" }} gap={5} mb={8}>
-        <KPICard bg={PALETTE[0].bg} title="Total Enrolled" value={totalCourses} subtext="Courses on your roster" />
-        <KPICard bg={PALETTE[1].bg} title="In Progress" value={inProgress} subtext="Keep going!" />
-        <KPICard bg={PALETTE[3].bg} title="Completed" value={completedCourses} subtext="Great job!" />
-        <KPICard bg={PALETTE[2].bg} title="Completion Rate" value={completionRate + "%"} subtext="Overall progress" />
+        <KPICard accent="#7C6FF7" glowColor="#7C6FF7" iconBgColor="rgba(124, 111, 247, 0.14)" iconColor="#7C6FF7" icon={BookOpen} title="Total Enrolled" value={totalCourses} subtext="Courses on your roster" />
+        <KPICard accent="#F59E0B" glowColor="#F59E0B" iconBgColor="rgba(245, 158, 11, 0.14)" iconColor="#F59E0B" icon={Clock} title="In Progress" value={inProgress} subtext="Active modules" />
+        <KPICard accent="#10B981" glowColor="#10B981" iconBgColor="rgba(16, 185, 129, 0.14)" iconColor="#10B981" icon={CheckCircle2} title="Completed" value={completedCourses} subtext="Finished courses" />
+        <KPICard accent="#3B82F6" glowColor="#3B82F6" iconBgColor="rgba(59, 130, 246, 0.14)" iconColor="#3B82F6" icon={Award} title="Completion Rate" value={completionRate + "%"} subtext="Overall progress" ringPercent={completionRate} />
       </Grid>
 
-      {/* Continue Learning Strip */}
+      {/* Continue Learning Spotlight Card */}
       {lastActive?.courseId && (
-        <Box mb={8} bg={cardBg} p={6} borderRadius="3xl" boxShadow="0 4px 20px rgba(0,0,0,0.02)">
-          <Flex direction={{ base: "column", md: "row" }} justify="space-between" align={{ base: "flex-start", md: "center" }} gap={5}>
-            <Flex align="center" gap={4} flex={1}>
-              <Box w="80px" h="80px" bg={iconBg} borderRadius="2xl" display="flex" alignItems="center" justifyContent="center">
-                <Icon as={FaPlay} color={textDark} boxSize={6} opacity={0.6} />
-              </Box>
-              <Box>
+        <Box
+          mb={8}
+          bg="linear-gradient(135deg, #1A1438 0%, #2D2266 55%, #3B2D82 100%)"
+          p={{ base: 5, md: 6 }}
+          borderRadius="2xl"
+          color="white"
+          boxShadow="0 16px 36px rgba(45, 34, 102, 0.25)"
+          position="relative"
+          overflow="hidden"
+        >
+          <Box
+            position="absolute"
+            top="-40px"
+            right="-20px"
+            w="200px"
+            h="200px"
+            borderRadius="full"
+            bg="radial-gradient(circle, rgba(167,139,250,0.28) 0%, transparent 70%)"
+            pointerEvents="none"
+          />
+          <Flex position="relative" zIndex={1} direction={{ base: "column", md: "row" }} justify="space-between" align={{ base: "flex-start", md: "center" }} gap={5}>
+            <Flex align="center" gap={4} flex={1} minW={0}>
+              <Flex
+                w="58px"
+                h="58px"
+                borderRadius="2xl"
+                bg="rgba(255,255,255,0.12)"
+                border="1px solid rgba(255,255,255,0.22)"
+                backdropFilter="blur(8px)"
+                color="white"
+                align="center"
+                justify="center"
+                flexShrink={0}
+              >
+                <Play size={22} fill="white" />
+              </Flex>
+              <Box minW={0}>
                 <Flex align="center" gap={2} mb={1}>
-                  <Box w={2} h={2} bg={PALETTE[2].bg} borderRadius="full" />
-                  <Text fontSize="10px" fontWeight="800" color={textMuted} letterSpacing="0.5px">CONTINUE WHERE YOU LEFT OFF</Text>
+                  <Box w={2} h={2} bg="#34D399" borderRadius="full" boxShadow="0 0 0 4px rgba(52,211,153,0.22)" />
+                  <Text fontSize="10px" fontWeight="800" color="#C4B5FD" letterSpacing="0.9px" textTransform="uppercase">
+                    Continue Where You Left Off
+                  </Text>
                 </Flex>
-                <Heading size="md" fontWeight="900" color={textDark} letterSpacing="-0.5px">
+                <Heading size="md" fontFamily="'Outfit', sans-serif" fontWeight="800" color="white" letterSpacing="-0.3px" noOfLines={1}>
                   {lastActive.courseId.title}
                 </Heading>
-                <Text fontSize="xs" color={textMuted} fontWeight="600" mt={1}>
-                  {lastActive.courseId.category || "General"}
+                <Text fontSize="xs" color="rgba(226,232,240,0.75)" fontWeight="600" mt={0.5}>
+                  Category: {lastActive.courseId.category || "General"}
                 </Text>
               </Box>
             </Flex>
 
-            <Flex direction="column" gap={3} align={{ base: "stretch", md: "flex-end" }} w={{ base: "full", md: "250px" }}>
-              <Flex justify="space-between" fontSize="11px" fontWeight="800" color={textDark} w="full">
-                <Text>Progress</Text><Text>{lastActive.progress || 0}%</Text>
-              </Flex>
-              <Progress value={lastActive.progress || 0} size="sm" w="full" colorScheme="teal" bg={iconBg} borderRadius="full" />
+            <Flex direction={{ base: "column", sm: "row" }} gap={5} align={{ base: "stretch", sm: "center" }} w={{ base: "full", md: "auto" }}>
+              <Box w={{ base: "full", sm: "200px" }}>
+                <Flex justify="space-between" fontSize="xs" fontWeight="700" mb={1.5}>
+                  <Text color="rgba(226,232,240,0.75)">Course Progress</Text>
+                  <Text color="#34D399">{lastActive.progress || 0}%</Text>
+                </Flex>
+                <Progress value={lastActive.progress || 0} size="xs" colorScheme="green" bg="rgba(255,255,255,0.14)" borderRadius="full" />
+              </Box>
               <Button
-                bg={textDark} color={btnColor} h="40px" borderRadius="full" fontWeight="800" fontSize="sm"
+                bg="white"
+                color="#1A1438"
+                h="42px"
+                px={6}
+                borderRadius="xl"
+                fontWeight="800"
+                fontSize="sm"
+                rightIcon={<ArrowRight size={15} />}
+                _hover={{ bg: "#EDE9FE", transform: "translateY(-1px)" }}
                 onClick={() => navigate(`/course/${lastActive.courseId._id}`)}
-                _hover={{ opacity: 0.9, transform: "translateY(-2px)" }}
-                transition="all 0.2s" mt={2}
+                flexShrink={0}
               >
-                Resume Course →
+                Resume Course
               </Button>
             </Flex>
           </Flex>
@@ -231,18 +376,25 @@ const UserDashboard = () => {
       )}
 
       {/* Assigned Tasks & Targets */}
-      <Box mb={8} id="my-courses">
+      <Box mb={10} id="my-courses">
         <Flex align="center" justify="space-between" mb={5}>
-          <Heading size="md" fontWeight="900" color={textDark} letterSpacing="-0.5px">
-            Assigned Tasks & Targets
-          </Heading>
-          <Button size="sm" variant="ghost" color={textDark} fontWeight="800" fontSize="xs">View All</Button>
+          <Box>
+            <Heading size="md" fontFamily="'Outfit', sans-serif" fontWeight="800" color={textDark} letterSpacing="-0.3px">
+              Assigned Tasks & Targets
+            </Heading>
+            <Text fontSize="xs" color={textMuted} mt={0.5}>
+              Active courses and learning bundles assigned to your profile.
+            </Text>
+          </Box>
+          <Button size="sm" variant="ghost" color="purple.500" fontWeight="700" fontSize="xs" rightIcon={<ArrowRight size={13} />}>
+            View All
+          </Button>
         </Flex>
 
         {isLoading ? (
           <Flex justify="center" py={10}><Spinner size="lg" color={textDark} thickness="3px" /></Flex>
         ) : enrollments.filter(i => i.courseId).length === 0 ? (
-          <Box bg={cardBg} borderRadius="3xl" p={10} textAlign="center">
+          <Box bg={cardBg} border="1px solid" borderColor={borderColor} borderRadius="2xl" p={10} textAlign="center">
             <Flex justify="center" mb={3}>
               <Box p={3.5} borderRadius="2xl" bg="app.primaryTint" color="app.primary">
                 <BookOpen size={28} />
@@ -251,37 +403,89 @@ const UserDashboard = () => {
             <Text color={textMuted} fontSize="sm" fontWeight="600">No courses currently assigned.</Text>
           </Box>
         ) : (
-          <Grid templateColumns={{ base: "1fr", md: "repeat(2,1fr)", lg: "repeat(3,1fr)" }} gap={5}>
+          <Grid templateColumns={{ base: "1fr", md: "repeat(2, 1fr)", xl: "repeat(3, 1fr)" }} gap={6}>
             {activeTasks.map((group, idx) => {
-              const pal = PALETTE[idx % PALETTE.length];
+              const accentColors = ["#7C6FF7", "#10B981", "#F59E0B", "#3B82F6", "#EC4899"];
+              const accentColor = accentColors[idx % accentColors.length];
               
               if (group.isBundle) {
                 const { bundleObj, overallProgress, totalCourses, completedCourses, isOverdue } = group;
                 const stBadge = getStatusBadge(overallProgress === 100 ? "Completed" : overallProgress > 0 ? "In Progress" : "Not Started", isOverdue);
                 return (
-                  <Box key={idx} bg={pal.bg} p={6} borderRadius="3xl" transition="all 0.2s" _hover={{ transform: "translateY(-4px)" }}>
-                    <Flex justify="space-between" align="center" mb={4}>
-                      <Box bg={cardBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color={textDark}><Icon as={FaLayerGroup} mr={1}/> Bundle</Text>
-                      </Box>
-                      <Box bg={isDark ? stBadge.darkBg : stBadge.lightBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color="white">{stBadge.label}</Text>
-                      </Box>
-                    </Flex>
-                    <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
-                      {bundleObj.title || "Corporate Bundle"}
-                    </Heading>
-                    <Flex justify="space-between" fontSize="10px" fontWeight="800" color={pal.text} mb={2} opacity={0.8}>
-                      <Text>{completedCourses}/{totalCourses} courses</Text>
-                      <Text>{overallProgress}%</Text>
-                    </Flex>
-                    <Progress value={overallProgress} size="xs" bg="rgba(0,0,0,0.06)" colorScheme="blackAlpha" borderRadius="full" mb={5} />
-                    <Button 
-                      w="full" size="sm" bg={cardBg} color={pal.text} borderRadius="full" fontWeight="800"
-                      onClick={() => { setSelectedBundle(group); onOpen(); }}
+                  <Box key={idx} position="relative" pb="6px">
+                    {/* Stacked deck shadow layer */}
+                    <Box
+                      position="absolute"
+                      bottom="0"
+                      left="12px"
+                      right="12px"
+                      h="20px"
+                      borderRadius="2xl"
+                      bg={isDark ? "rgba(124,111,247,0.18)" : "#EDE9FE"}
+                      border="1px solid"
+                      borderColor={borderColor}
+                    />
+                    <Flex
+                      position="relative"
+                      direction="column"
+                      justify="space-between"
+                      h="full"
+                      bg={cardBg}
+                      border="1px solid"
+                      borderColor={borderColor}
+                      borderRadius="2xl"
+                      overflow="hidden"
+                      boxShadow="0 4px 20px rgba(15, 23, 42, 0.05)"
+                      transition="all 0.25s cubic-bezier(0.16, 1, 0.3, 1)"
+                      _hover={{ transform: "translateY(-4px)", boxShadow: "0 16px 32px rgba(107, 92, 231, 0.14)", borderColor: accentColor }}
                     >
-                      Open Bundle →
-                    </Button>
+                      <Box bg={isDark ? "rgba(124,111,247,0.14)" : "#F5F3FF"} px={5} py={3} borderBottom="1px solid" borderColor={borderColor}>
+                        <Flex justify="space-between" align="center">
+                          <Flex align="center" gap={2}>
+                            <Flex w="24px" h="24px" borderRadius="lg" bg="purple.500" color="white" align="center" justify="center">
+                              <Layers size={13} />
+                            </Flex>
+                            <Text fontSize="11px" fontWeight="800" color="purple.500" textTransform="uppercase" letterSpacing="0.5px">
+                              Learning Bundle
+                            </Text>
+                          </Flex>
+                          <Box bg={isDark ? stBadge.darkBg : stBadge.lightBg} px={2.5} py={0.5} borderRadius="full">
+                            <Text fontSize="10px" fontWeight="700" color="white">{stBadge.label}</Text>
+                          </Box>
+                        </Flex>
+                      </Box>
+
+                      <Flex p={5} flex={1} direction="column" justify="space-between">
+                        <Box mb={5}>
+                          <Heading size="sm" fontFamily="'Outfit', sans-serif" fontWeight="800" color={textDark} mb={2} lineHeight="1.4" noOfLines={2}>
+                            {bundleObj.title || "Corporate Bundle"}
+                          </Heading>
+                          <Text fontSize="xs" color={textMuted} fontWeight="600">
+                            {completedCourses} of {totalCourses} courses completed
+                          </Text>
+                        </Box>
+
+                        <Box>
+                          <Flex justify="space-between" fontSize="xs" fontWeight="700" color={textMuted} mb={1.5}>
+                            <Text>Bundle Progress</Text>
+                            <Text color="purple.500">{overallProgress}%</Text>
+                          </Flex>
+                          <Progress value={overallProgress} size="xs" bg={iconBg} colorScheme="purple" borderRadius="full" mb={4} />
+                          <Button 
+                            w="full"
+                            size="sm"
+                            h="38px"
+                            variant="crmPrimary"
+                            borderRadius="xl"
+                            fontWeight="700"
+                            rightIcon={<ArrowRight size={14} />}
+                            onClick={() => { setSelectedBundle(group); onOpen(); }}
+                          >
+                            Open Bundle
+                          </Button>
+                        </Box>
+                      </Flex>
+                    </Flex>
                   </Box>
                 );
               } else {
@@ -289,33 +493,87 @@ const UserDashboard = () => {
                 const isOverdue = item.dueDate && new Date() > new Date(item.dueDate) && item.status !== "Completed";
                 const stBadge = getStatusBadge(item.status, isOverdue);
                 const courseObj = item.courseId || {};
+                const initials = (courseObj.title || "CO").slice(0, 2).toUpperCase();
                 return (
-                  <Box key={idx} bg={pal.bg} p={6} borderRadius="3xl" transition="all 0.2s" _hover={{ transform: "translateY(-4px)" }}>
-                    <Flex justify="space-between" align="center" mb={4}>
-                      <Box bg={cardBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color={textDark}>{courseObj.category || "General"}</Text>
-                      </Box>
-                      <Box bg={isDark ? stBadge.darkBg : stBadge.lightBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color="white">{stBadge.label}</Text>
-                      </Box>
-                    </Flex>
-                    <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
-                      {courseObj.title || "Untitled Course"}
-                    </Heading>
-                    <Flex justify="space-between" fontSize="10px" fontWeight="800" color={pal.text} mb={2} opacity={0.8}>
-                      <Text>Progress</Text>
-                      <Text>{item.progress || 0}%</Text>
-                    </Flex>
-                    <Progress value={item.progress || 0} size="xs" bg="rgba(0,0,0,0.06)" colorScheme="blackAlpha" borderRadius="full" mb={5} />
-                    <Button 
-                      w="full" size="sm" bg={item.status === "Completed" ? "transparent" : cardBg} 
-                      color={pal.text} border={item.status === "Completed" ? "2px solid" : "none"} borderColor={cardBg}
-                      borderRadius="full" fontWeight="800"
-                      onClick={() => navigate(`/course/${courseObj._id || item.courseId}`)}
-                    >
-                      {item.status === "Completed" ? "Review Course" : "Start Course →"}
-                    </Button>
-                  </Box>
+                  <Flex
+                    key={idx}
+                    direction="column"
+                    justify="space-between"
+                    bg={cardBg}
+                    border="1px solid"
+                    borderColor={borderColor}
+                    borderRadius="2xl"
+                    p={5}
+                    position="relative"
+                    overflow="hidden"
+                    boxShadow="0 4px 20px rgba(15, 23, 42, 0.04)"
+                    transition="all 0.25s cubic-bezier(0.16, 1, 0.3, 1)"
+                    _hover={{ transform: "translateY(-4px)", boxShadow: "0 16px 32px rgba(15, 23, 42, 0.08)", borderColor: accentColor }}
+                  >
+                    <Box>
+                      <Flex justify="space-between" align="flex-start" mb={4}>
+                        <Flex align="center" gap={3}>
+                          <Flex
+                            w="42px"
+                            h="42px"
+                            borderRadius="xl"
+                            bg={`${accentColor}1A`}
+                            color={accentColor}
+                            fontWeight="800"
+                            fontSize="sm"
+                            align="center"
+                            justify="center"
+                            border="1px solid"
+                            borderColor={`${accentColor}33`}
+                            flexShrink={0}
+                          >
+                            {initials}
+                          </Flex>
+                          <Box>
+                            <Text fontSize="10px" fontWeight="800" color={textMuted} textTransform="uppercase" letterSpacing="0.6px">
+                              {courseObj.category || "General"}
+                            </Text>
+                            {item.dueDate ? (
+                              <Text fontSize="11px" fontWeight="600" color={isOverdue ? "red.500" : textMuted}>
+                                Due {new Date(item.dueDate).toLocaleDateString()}
+                              </Text>
+                            ) : (
+                              <Text fontSize="11px" fontWeight="600" color={textMuted}>Self-paced</Text>
+                            )}
+                          </Box>
+                        </Flex>
+
+                        <Box bg={`${stBadge.lightBg}20`} border="1px solid" borderColor={`${stBadge.lightBg}55`} px={2.5} py={0.5} borderRadius="full">
+                          <Text fontSize="10px" fontWeight="800" color={stBadge.lightBg}>{stBadge.label}</Text>
+                        </Box>
+                      </Flex>
+
+                      <Heading size="sm" fontFamily="'Outfit', sans-serif" fontWeight="800" color={textDark} mb={4} lineHeight="1.4" noOfLines={2}>
+                        {courseObj.title || "Untitled Course"}
+                      </Heading>
+                    </Box>
+
+                    <Box pt={3} borderTop="1px solid" borderColor={borderColor}>
+                      <Flex justify="space-between" align="center" mb={2}>
+                        <Text fontSize="11px" fontWeight="700" color={textMuted}>Completion</Text>
+                        <Text fontSize="xs" fontWeight="800" color={accentColor}>{item.progress || 0}%</Text>
+                      </Flex>
+                      <Progress value={item.progress || 0} size="xs" bg={iconBg} colorScheme="purple" borderRadius="full" mb={4} />
+                      <Button 
+                        w="full"
+                        size="sm"
+                        h="38px"
+                        variant={item.status === "Completed" ? "outline" : "crmPrimary"}
+                        colorScheme="purple"
+                        borderRadius="xl"
+                        fontWeight="700"
+                        rightIcon={<ArrowRight size={14} />}
+                        onClick={() => navigate(`/course/${courseObj._id || item.courseId}`)}
+                      >
+                        {item.status === "Completed" ? "Review Course" : (item.progress > 0 ? "Continue Course" : "Start Course")}
+                      </Button>
+                    </Box>
+                  </Flex>
                 );
               }
             })}
@@ -333,29 +591,40 @@ const UserDashboard = () => {
           </Flex>
           <Grid templateColumns={{ base: "1fr", md: "repeat(2,1fr)", lg: "repeat(3,1fr)" }} gap={5}>
             {completedTasks.map((group, idx) => {
-              const pal = PALETTE[(idx + activeTasks.length) % PALETTE.length];
-              
               if (group.isBundle) {
                 const { bundleObj, totalCourses } = group;
                 return (
-                  <Box key={`comp-b-${idx}`} bg={pal.bg} p={6} borderRadius="3xl" transition="all 0.2s" _hover={{ transform: "translateY(-4px)" }}>
-                    <Flex justify="space-between" align="center" mb={4}>
-                      <Box bg={cardBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color={textDark}><Icon as={FaLayerGroup} mr={1}/> Bundle</Text>
-                      </Box>
-                      <Box bg={isDark ? "#38A169" : "#38A169"} px={3} py={1} borderRadius="full">
-                        <Flex align="center" gap={1} fontSize="9px" fontWeight="800" color="white">
-                          <CheckCircle2 size={11} />
-                          <span>Completed</span>
-                        </Flex>
-                      </Box>
+                  <Box
+                    key={`comp-b-${idx}`}
+                    bg={cardBg}
+                    p={5}
+                    borderRadius="2xl"
+                    border="1px solid"
+                    borderColor={isDark ? "rgba(16,185,129,0.28)" : "#A7F3D0"}
+                    position="relative"
+                    overflow="hidden"
+                    boxShadow="0 4px 20px rgba(16, 185, 129, 0.06)"
+                    transition="all 0.25s"
+                    _hover={{ transform: "translateY(-4px)", boxShadow: "0 14px 28px rgba(16, 185, 129, 0.14)" }}
+                  >
+                    <Box position="absolute" top="-25px" right="-25px" w="90px" h="90px" borderRadius="full" bg="rgba(16,185,129,0.12)" />
+                    <Flex justify="space-between" align="center" mb={4} position="relative">
+                      <Flex align="center" gap={1.5} bg={iconBg} px={2.5} py={1} borderRadius="lg">
+                        <Icon as={FaLayerGroup} color="emerald.500" />
+                        <Text fontSize="11px" fontWeight="700" color={textDark}>Bundle</Text>
+                      </Flex>
+                      <Flex align="center" gap={1} bg="rgba(16,185,129,0.14)" color="#10B981" px={2.5} py={1} borderRadius="full" fontSize="10px" fontWeight="800">
+                        <CheckCircle2 size={12} />
+                        <span>Certified</span>
+                      </Flex>
                     </Flex>
-                    <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
+                    <Heading size="sm" fontWeight="800" color={textDark} mb={1.5} lineHeight="1.4" noOfLines={2}>
                       {bundleObj.title || "Corporate Bundle"}
                     </Heading>
-                    <Text fontSize="10px" fontWeight="800" color={pal.text} mb={5} opacity={0.8}>{totalCourses} courses finished</Text>
+                    <Text fontSize="xs" fontWeight="600" color={textMuted} mb={5}>{totalCourses} courses finished</Text>
                     <Button 
-                      w="full" size="sm" bg="transparent" border="2px solid" borderColor={cardBg} color={pal.text} borderRadius="full" fontWeight="800"
+                      w="full" size="sm" h="38px" variant="outline" colorScheme="green" borderRadius="xl" fontWeight="700"
+                      leftIcon={<Award size={14} />}
                       onClick={() => { setSelectedBundle(group); onOpen(); }}
                     >
                       View Certificates
@@ -366,24 +635,36 @@ const UserDashboard = () => {
                 const { item } = group;
                 const courseObj = item.courseId || {};
                 return (
-                  <Box key={`comp-c-${idx}`} bg={pal.bg} p={6} borderRadius="3xl" transition="all 0.2s" _hover={{ transform: "translateY(-4px)" }}>
-                    <Flex justify="space-between" align="center" mb={4}>
-                      <Box bg={cardBg} px={3} py={1} borderRadius="full">
-                        <Text fontSize="9px" fontWeight="800" color={textDark}>{courseObj.category || "General"}</Text>
+                  <Box
+                    key={`comp-c-${idx}`}
+                    bg={cardBg}
+                    p={5}
+                    borderRadius="2xl"
+                    border="1px solid"
+                    borderColor={isDark ? "rgba(16,185,129,0.28)" : "#A7F3D0"}
+                    position="relative"
+                    overflow="hidden"
+                    boxShadow="0 4px 20px rgba(16, 185, 129, 0.06)"
+                    transition="all 0.25s"
+                    _hover={{ transform: "translateY(-4px)", boxShadow: "0 14px 28px rgba(16, 185, 129, 0.14)" }}
+                  >
+                    <Box position="absolute" top="-25px" right="-25px" w="90px" h="90px" borderRadius="full" bg="rgba(16,185,129,0.12)" />
+                    <Flex justify="space-between" align="center" mb={4} position="relative">
+                      <Box bg={iconBg} px={2.5} py={1} borderRadius="lg">
+                        <Text fontSize="11px" fontWeight="700" color={textDark}>{courseObj.category || "General"}</Text>
                       </Box>
-                      <Box bg={isDark ? "#3a5c1a" : "#e7f9d5"} px={3} py={1} borderRadius="full">
-                        <Flex align="center" gap={1} fontSize="9px" fontWeight="800" color={isDark ? "white" : textDark}>
-                          <CheckCircle2 size={11} />
-                          <span>Completed</span>
-                        </Flex>
-                      </Box>
+                      <Flex align="center" gap={1} bg="rgba(16,185,129,0.14)" color="#10B981" px={2.5} py={1} borderRadius="full" fontSize="10px" fontWeight="800">
+                        <CheckCircle2 size={12} />
+                        <span>Completed</span>
+                      </Flex>
                     </Flex>
-                    <Heading size="sm" fontWeight="900" color={pal.text} mb={4} lineHeight="1.4" minH="40px">
+                    <Heading size="sm" fontWeight="800" color={textDark} mb={1.5} lineHeight="1.4" noOfLines={2}>
                       {courseObj.title || "Untitled Course"}
                     </Heading>
-                    <Text fontSize="10px" fontWeight="800" color={pal.text} mb={5} opacity={0.8}>Finished</Text>
+                    <Text fontSize="xs" fontWeight="600" color={textMuted} mb={5}>Certificate Ready</Text>
                     <Button 
-                      w="full" size="sm" bg="transparent" border="2px solid" borderColor={cardBg} color={pal.text} borderRadius="full" fontWeight="800"
+                      w="full" size="sm" h="38px" variant="outline" colorScheme="green" borderRadius="xl" fontWeight="700"
+                      leftIcon={<Award size={14} />}
                       onClick={() => {
                         const token = JSON.parse(localStorage.getItem("user"))?.token || "";
                         window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${item._id}?token=${token}`, '_blank');

@@ -2,11 +2,8 @@
 import {
     Box,
     Button,
-    ButtonGroup,
     Flex,
-    Grid,
     IconButton,
-    Select,
     Text,
     useBreakpointValue,
     HStack,
@@ -22,31 +19,50 @@ import {
     FormControl,
     FormLabel,
     Input,
+    InputGroup,
+    InputLeftElement,
     RadioGroup,
     Radio,
-    CheckboxGroup,
-    Checkbox,
-    Stack,
     Progress,
     Badge,
     Heading,
     Spinner,
+    useColorModeValue,
 } from "@chakra-ui/react";
-import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import React, { useEffect, useState, useMemo } from "react";
+import { Select as AntSelect, DatePicker, Table as AntTable, Dropdown as AntDropdown, Tag as AntTag } from "antd";
+import dayjs from "dayjs";
+import { Link } from "react-router-dom";
 import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
-import { AddIcon, EditIcon } from "@chakra-ui/icons";
+import {
+  BookOpen,
+  Ban,
+  Lock,
+  Unlock,
+  CheckCircle2,
+  BarChart2,
+  BarChart3,
+  Target,
+  Globe,
+  User,
+  Users as UsersIcon,
+  Download,
+  Clock,
+  MoreVertical,
+  Edit3,
+  Trash2,
+  UserPlus,
+  Search,
+} from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import convertDateFormat, {
   deleteProduct,
   getTeacherCourses,
 } from "../../Redux/TeacherReducer/action";
-import Pagination from "../Adminitems/Pagination";
-import TeacherNavTop from "./TeacherNavTop";
-import Navbar from "../UserComponents/UserNavbar";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
 import { useModalToast } from "../../context/GlobalModalToast";
+import PageHeader from "../shared/PageHeader";
 
 
 export default function TeacherCourses() {
@@ -54,12 +70,11 @@ export default function TeacherCourses() {
     const dispatch = useDispatch();
   const { toast, confirm } = useModalToast();
     const [coursesList, setCoursesList] = useState([]);
-    const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
-    const [order, setOrder] = useState("");
-    const limit = 4;
-    const tableSize = useBreakpointValue({ base: "sm", sm: "md", md: "lg" });
+    const [selectedCategory, setSelectedCategory] = useState("");
+    const [sortOrder, setSortOrder] = useState("createdAt_desc");
     const courseSize = useBreakpointValue({ base: "md", sm: "lg", md: "xl" });
+    const headingColor = useColorModeValue("gray.800", "white");
   
     const { isOpen: isAssignOpen, onOpen: onAssignOpen, onClose: onAssignClose } = useDisclosure();
     const { isOpen: isReportOpen, onOpen: onReportOpen, onClose: onReportClose } = useDisclosure();
@@ -73,14 +88,6 @@ export default function TeacherCourses() {
     const [enrollmentReport, setEnrollmentReport] = useState([]);
     const [isReportLoading, setIsReportLoading] = useState(false);
 
-    const handleSearch = (e) => {
-      setSearch(e.target.value);
-    };
-    const handleSelect = (e) => {
-      const { value } = e.target;
-      setOrder(value);
-    };
-  
     useEffect(() => {
       dispatch(getTeacherCourses());
     }, [dispatch]);
@@ -195,167 +202,273 @@ export default function TeacherCourses() {
       }
     };
   
-    const handlePageChange = (page) => {
-      setPage(page);
-    };
-    const count = 4;
-  
-    const handlePageButton = (val) => {
-      setPage((prev) => prev + val);
-    };
-  
-    return (
-      <Grid className="Nav" h={"99vh"} w="94%" gap={10}>
-        {/* <AdminSidebar/>  */}
-        <Box mt='90px'>
-            <TeacherNavTop handleSearch={handleSearch} />
-          {/*  */}
-          <Box className={`course ${courseSize}`}>
-            <Grid
-              templateColumns={{
-                xl: "repeat(3,20% 60% 20%)",
-                lg: "repeat(3,20% 60% 20%)",
-                base: "repeat(1,1fr)",
-              }}
-              gap={{ xl: 0, lg: 0, base: 7 }}
-            >
-              <Text fontWeight={"bold"}>Welcome To Course</Text>
-              <Box></Box>
-              <Flex justify="flex-end" gap={4} fontWeight={"bold"}>
-                <Button 
-                  size="sm" 
-                  colorScheme="blue" 
-                  onClick={() => {
-                    const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-                    window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/excel?token=${token}`, '_blank');
-                  }}
-                >
-                  All Courses Excel
-                </Button>
-                <Link to="/Teacher/addCourse">
-                  <Button size="sm" colorScheme="purple">Create Course</Button>
-                </Link>
-              </Flex>
-            </Grid>
-            <Box
-              w={{ xl: "100%", lg: "90%", md: "80%", base: "80%" }}
-              overflowX="auto"
-            >
-              <Table
-                variant="striped"
-                borderRadius="md"
-                w="100%"
-                size={tableSize}
-              >
-                <Thead>
-                  <Tr>
-                    <Th>Title</Th>
-                    <Th>Date</Th>
-                    <Th>Category</Th>
-                    <Th>Description</Th>
-                    <Th>Instructor</Th>
-                    <Th>Actions & Privacy</Th>
-                  </Tr>
-                </Thead>
-                {coursesList?.length > 0 &&
-                  coursesList?.map((el, i) => {
-                    return (
-                      <Tbody key={i}>
-                        <Tr>
-                          <Td fontWeight="semibold">
-                            {el.title}
-                            {el.isDisabled && (
-                              <Badge ml={2} colorScheme="red" variant="solid" borderRadius="full" px={2} py={0.5} fontSize="9px" fontWeight="800">
-                                🛑 DISABLED
-                              </Badge>
-                            )}
-                          </Td>
-                          <Td>{convertDateFormat(el.createdAt)}</Td>
-                          <Td>{el.category}</Td>
-                          <Td maxW="200px" isTruncated>{el.description}</Td>
-                          <Td>{el.teacher}</Td>
-                          <Td>
-                            <VStack align="stretch" spacing={2}>
-                              <HStack spacing={2}>
-                                <Button
-                                  size="sm"
-                                  colorScheme="red"
-                                  variant="ghost"
-                                  onClick={() => handleDelete(el._id, el.title)}
-                                >
-                                  Delete
-                                </Button>
-                                <Link to={`/Teacher/edit/${el._id}`}>
-                                  <Button size="sm" colorScheme="blue" variant="outline">
-                                    Edit Course
-                                  </Button>
-                                </Link>
+    const filteredCourses = useMemo(() => {
+      const q = search.trim().toLowerCase();
+      let list = (coursesList || []).filter((c) => {
+        if (selectedCategory && c.category !== selectedCategory) return false;
+        if (!q) return true;
+        return (
+          (c.title || "").toLowerCase().includes(q) ||
+          (c.category || "").toLowerCase().includes(q) ||
+          (c.description || "").toLowerCase().includes(q) ||
+          (c.teacher || "").toLowerCase().includes(q)
+        );
+      });
+      list = [...list].sort((a, b) => {
+        if (sortOrder === "createdAt_asc") return new Date(a.createdAt) - new Date(b.createdAt);
+        if (sortOrder === "title_asc") return (a.title || "").localeCompare(b.title || "");
+        if (sortOrder === "title_desc") return (b.title || "").localeCompare(a.title || "");
+        return new Date(b.createdAt) - new Date(a.createdAt);
+      });
+      return list;
+    }, [coursesList, search, selectedCategory, sortOrder]);
 
-                              </HStack>
-                              
-                              <HStack spacing={2} wrap="wrap">
-                                <Button
-                                  size="xs"
-                                  colorScheme={el.isInviteOnly ? "orange" : "green"}
-                                  onClick={() => handleToggleInviteOnly(el._id)}
-                                >
-                                  {el.isInviteOnly ? "🔒 Private" : "🔓 Public"}
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme={el.isDisabled ? "green" : "red"}
-                                  onClick={() => handleToggleStatus(el._id)}
-                                >
-                                  {el.isDisabled ? "✅ Enable" : "🛑 Disable"}
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme="purple"
-                                  onClick={() => handleOpenAssignModal(el._id, el.title)}
-                                >
-                                  + Assign Training
-                                </Button>
-                                <Button
-                                  size="xs"
-                                  colorScheme="blue"
-                                  onClick={() => handleOpenProgressReport(el._id, el.title)}
-                                >
-                                  📊 Compliance
-                                </Button>
-                              </HStack>
-                            </VStack>
-                          </Td>
-                        </Tr>
-                      </Tbody>
-                    );
-                  })}
-              </Table>
-            </Box>
-            <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
-              <Button 
-                colorScheme="purple" 
-                variant="outline" 
+    return (
+      <Box w="100%">
+        <PageHeader
+          icon={<BookOpen size={22} />}
+          title="Course Management"
+          subtitle="Create, organize, and assign your training courses."
+          mb={5}
+        />
+
+        <Box className={`course ${courseSize}`}>
+          <Flex
+            align="center"
+            justify="space-between"
+            flexWrap="wrap"
+            gap={3}
+            mb={4}
+          >
+            <InputGroup maxW={{ base: "100%", md: "300px" }} size="sm">
+              <InputLeftElement pointerEvents="none">
+                <Search size={14} color="gray" />
+              </InputLeftElement>
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search courses..."
                 borderRadius="xl"
-                isDisabled={page <= 1} 
-                onClick={() => handlePageButton(-1)}
-              >
-                Prev
-              </Button>
-              <Pagination
-                totalCount={count}
-                current_page={page}
-                handlePageChange={handlePageChange}
+                bg="app.surface"
+                borderColor="app.border"
+              />
+            </InputGroup>
+
+            <Flex gap={3} flexWrap="wrap" align="center">
+              <AntSelect
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="All Departments"
+                style={{ width: 175 }}
+                value={selectedCategory || undefined}
+                onChange={(val) => setSelectedCategory(val || "")}
+                options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+              />
+              <AntSelect
+                style={{ width: 195 }}
+                value={sortOrder}
+                onChange={(val) => setSortOrder(val)}
+                options={[
+                  { value: "createdAt_desc", label: "Latest First (Default)" },
+                  { value: "createdAt_asc", label: "Oldest First" },
+                  { value: "title_asc", label: "Title A → Z" },
+                  { value: "title_desc", label: "Title Z → A" },
+                ]}
               />
               <Button
-                colorScheme="purple" 
-                variant="outline" 
-                borderRadius="xl"
-                isDisabled={page >= count}
-                onClick={() => handlePageButton(1)}
+                variant="crmSecondary"
+                size="sm"
+                leftIcon={<Download size={14} />}
+                whiteSpace="nowrap"
+                onClick={() => {
+                  const token = JSON.parse(localStorage.getItem('user'))?.token || "";
+                  window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/excel?token=${token}`, '_blank');
+                }}
               >
-                Next
+                All Courses Excel
               </Button>
-            </Box>
+              <Link to="/Teacher/addCourse">
+                <Button variant="crmPrimary" size="sm" whiteSpace="nowrap">
+                  + Create Course
+                </Button>
+              </Link>
+            </Flex>
+          </Flex>
+
+          <Box
+            w="100%"
+            minW={0}
+            bg="app.surface"
+            border="1px solid"
+            borderColor="app.border"
+            borderRadius="2xl"
+            overflowX="auto"
+            boxShadow="sm"
+            mb={4}
+          >
+            <AntTable
+              rowKey="_id"
+              dataSource={filteredCourses}
+              pagination={{
+                pageSize: 10,
+                showSizeChanger: false,
+              }}
+              scroll={{ x: 900 }}
+              locale={{ emptyText: "No courses found." }}
+              columns={[
+                {
+                  title: "Title",
+                  dataIndex: "title",
+                  key: "title",
+                  render: (_, el) => (
+                    <VStack align="flex-start" spacing={1.5}>
+                      <Text fontWeight="700" fontSize="sm" color={headingColor}>{el?.title}</Text>
+                      <Flex gap={1.5} wrap="wrap" align="center">
+                        {el?.isInviteOnly ? (
+                          <AntTag
+                            color="orange"
+                            icon={<Lock size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            Private
+                          </AntTag>
+                        ) : (
+                          <AntTag
+                            color="green"
+                            icon={<Unlock size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            Public
+                          </AntTag>
+                        )}
+                        {el?.isInviteOnly ? (
+                          <AntTag
+                            color="purple"
+                            icon={<Target size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            Compliance
+                          </AntTag>
+                        ) : (
+                          <AntTag
+                            color="default"
+                            icon={<Globe size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            Standard
+                          </AntTag>
+                        )}
+                        {el?.isDisabled && (
+                          <AntTag
+                            color="red"
+                            icon={<Ban size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            Disabled
+                          </AntTag>
+                        )}
+                        {el?.targetSectors?.length > 0 && (
+                          <AntTag
+                            color="geekblue"
+                            icon={<UsersIcon size={11} />}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 5, borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                          >
+                            {el.targetSectors.join(", ")}
+                          </AntTag>
+                        )}
+                      </Flex>
+                    </VStack>
+                  ),
+                },
+                {
+                  title: "Date",
+                  dataIndex: "createdAt",
+                  key: "createdAt",
+                  width: 120,
+                  render: (val) => convertDateFormat(val),
+                },
+                {
+                  title: "Category",
+                  dataIndex: "category",
+                  key: "category",
+                  width: 140,
+                  render: (val) => val || "N/A",
+                },
+                {
+                  title: "Description",
+                  dataIndex: "description",
+                  key: "description",
+                  ellipsis: true,
+                  render: (val) => <Text maxW="220px" isTruncated fontSize="sm">{val}</Text>,
+                },
+                {
+                  title: "Instructor",
+                  key: "instructor",
+                  width: 160,
+                  render: (_, el) => el?.teacher || el?.createdBy?.fullName || "Instructor",
+                },
+                {
+                  title: "Actions",
+                  key: "actions",
+                  align: "right",
+                  width: 80,
+                  render: (_, el) => {
+                    const items = [
+                      {
+                        key: "edit",
+                        icon: <Edit3 size={14} />,
+                        label: <Link to={`/Teacher/edit/${el?._id}`}>Edit Course</Link>,
+                      },
+                      {
+                        key: "privacy",
+                        icon: el.isInviteOnly ? <Unlock size={14} /> : <Lock size={14} />,
+                        label: el.isInviteOnly ? "Make Public" : "Make Private",
+                        onClick: () => handleToggleInviteOnly(el._id),
+                      },
+                      {
+                        key: "status",
+                        icon: el.isDisabled ? <CheckCircle2 size={14} /> : <Ban size={14} />,
+                        label: el.isDisabled ? "Enable Course" : "Disable Course",
+                        onClick: () => handleToggleStatus(el._id),
+                      },
+                      {
+                        key: "assign",
+                        icon: <UserPlus size={14} />,
+                        label: "Assign Training",
+                        onClick: () => handleOpenAssignModal(el._id, el.title),
+                      },
+                      {
+                        key: "compliance",
+                        icon: <BarChart3 size={14} />,
+                        label: "Compliance Report",
+                        onClick: () => handleOpenProgressReport(el._id, el.title),
+                      },
+                      { type: "divider" },
+                      {
+                        key: "delete",
+                        danger: true,
+                        icon: <Trash2 size={14} />,
+                        label: "Delete Course",
+                        onClick: () => handleDelete(el?._id, el?.title),
+                      },
+                    ];
+                    return (
+                      <AntDropdown menu={{ items }} trigger={["click"]} placement="bottomRight">
+                        <IconButton
+                          icon={<MoreVertical size={16} />}
+                          variant="ghost"
+                          size="sm"
+                          aria-label="Course actions"
+                          color="app.textMuted"
+                          _hover={{ bg: "app.raised", color: "app.text" }}
+                        />
+                      </AntDropdown>
+                    );
+                  },
+                },
+              ]}
+            />
           </Box>
         </Box>
 
@@ -365,7 +478,7 @@ export default function TeacherCourses() {
           <ModalContent borderRadius="2xl" overflow="hidden" boxShadow="2xl">
             <ModalHeader className="premium-gradient" color="white" py={5}>
               <VStack align="flex-start" spacing={1}>
-                <Text fontSize="lg" fontWeight="800">🎯 Assign Corporate Training</Text>
+                <HStack spacing={2}><Target size={18} /><Text fontSize="lg" fontWeight="800">Assign Corporate Training</Text></HStack>
                 <Text fontSize="xs" opacity={0.9} fontWeight="semibold">Course: {activeCourseTitle}</Text>
               </VStack>
             </ModalHeader>
@@ -376,8 +489,8 @@ export default function TeacherCourses() {
                   <FormLabel fontWeight="700" color="gray.700" fontSize="sm">Assignment Mode</FormLabel>
                   <RadioGroup value={assignMode} onChange={setAssignMode} colorScheme="purple">
                     <HStack spacing={6}>
-                      <Radio value="individual">👤 Individual Employee</Radio>
-                      <Radio value="group">👥 Group / Department</Radio>
+                      <Radio value="individual"><HStack spacing={1.5}><User size={14} /><Text>Individual Employee</Text></HStack></Radio>
+                      <Radio value="group"><HStack spacing={1.5}><UsersIcon size={14} /><Text>Group / Department</Text></HStack></Radio>
                     </HStack>
                   </RadioGroup>
                 </FormControl>
@@ -396,28 +509,28 @@ export default function TeacherCourses() {
                 ) : (
                   <FormControl isRequired>
                     <FormLabel fontWeight="700" color="gray.700" fontSize="sm">Select Target Department / Sector</FormLabel>
-                    <Select 
-                      bg="white" 
-                      borderRadius="xl" 
-                      value={assignDept} 
-                      onChange={(e) => setAssignDept(e.target.value)}
-                    >
-                      <option value="All">All Corporate Departments</option>
-                      {DEPARTMENTS.map((dept) => (
-                        <option key={dept} value={dept}>{dept}</option>
-                      ))}
-                    </Select>
+                    <AntSelect
+                      showSearch
+                      optionFilterProp="label"
+                      style={{ width: "100%" }}
+                      value={assignDept}
+                      onChange={(val) => setAssignDept(val)}
+                      options={[
+                        { value: "All", label: "All Corporate Departments" },
+                        ...DEPARTMENTS.map((dept) => ({ value: dept, label: dept })),
+                      ]}
+                    />
                   </FormControl>
                 )}
 
                 <FormControl>
                   <FormLabel fontWeight="700" color="gray.700" fontSize="sm">Set Training Due Date (Optional)</FormLabel>
-                  <Input 
-                    type="date" 
-                    bg="white" 
-                    borderRadius="xl"
-                    value={assignDueDate} 
-                    onChange={(e) => setAssignDueDate(e.target.value)} 
+                  <DatePicker
+                    format="DD-MM-YYYY"
+                    style={{ width: "100%" }}
+                    placeholder="Select due date"
+                    value={assignDueDate ? dayjs(assignDueDate, "YYYY-MM-DD") : null}
+                    onChange={(d) => setAssignDueDate(d ? d.format("YYYY-MM-DD") : "")}
                   />
                   <Text fontSize="xs" color="gray.500" mt={1}>
                     Leave empty if there is no deadline. Overdue indicators will trigger automatically after this date.
@@ -450,7 +563,7 @@ export default function TeacherCourses() {
             <ModalHeader className="premium-gradient" color="white" py={6}>
               <Flex align="center" justify="space-between" wrap="wrap" gap={4}>
                 <VStack align="flex-start" spacing={1}>
-                  <Heading size="md" fontWeight="800">📊 Compliance & Progress Dashboard</Heading>
+                  <Heading size="md" fontWeight="800" display="flex" alignItems="center" gap={2}><BarChart2 size={20} /> Compliance & Progress Dashboard</Heading>
                   <Text fontSize="sm" opacity={0.9} fontWeight="semibold">Real-time status for course: {activeCourseTitle}</Text>
                 </VStack>
                 
@@ -458,12 +571,13 @@ export default function TeacherCourses() {
                   <Button 
                     size="sm" 
                     colorScheme="whiteAlpha" 
+                    leftIcon={<Download size={14} />}
                     onClick={() => {
                       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
                       window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/csv/${activeCourseId}?token=${token}`, '_blank');
                     }}
                   >
-                    📥 Download CSV Report
+                    Download CSV Report
                   </Button>
                   <Button 
                     size="sm" 
@@ -471,12 +585,13 @@ export default function TeacherCourses() {
                     bg="white"
                     color="purple.700"
                     _hover={{ bg: 'gray.100' }}
+                    leftIcon={<Download size={14} />}
                     onClick={() => {
                       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
                       window.open(`${process.env.REACT_APP_API_URL}/api/reports/progress/excel/${activeCourseId}?token=${token}`, '_blank');
                     }}
                   >
-                    📥 Download styled XLSX Excel
+                    Download styled XLSX Excel
                   </Button>
                 </HStack>
               </Flex>
@@ -519,7 +634,7 @@ export default function TeacherCourses() {
 
                         if (isOverdue) {
                           badgeColor = "red";
-                          statusText = "Overdue ⏰";
+                          statusText = "Overdue";
                         }
 
                         return (
@@ -563,7 +678,7 @@ export default function TeacherCourses() {
                             </Td>
                             <Td textAlign="center">
                               {isOverdue ? (
-                                <Badge colorScheme="red" variant="subtle" borderRadius="xl" px={2.5}>Yes ⏰</Badge>
+                                <Badge colorScheme="red" variant="subtle" borderRadius="xl" px={2.5} display="inline-flex" alignItems="center" gap={1}>Yes <Clock size={11} /></Badge>
                               ) : (
                                 <Text color="gray.400" fontSize="sm">-</Text>
                               )}
@@ -578,6 +693,6 @@ export default function TeacherCourses() {
             </ModalBody>
           </ModalContent>
         </Modal>
-      </Grid>
+      </Box>
     );
 }

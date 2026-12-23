@@ -15,6 +15,7 @@ import { Route, Routes } from "react-router-dom";
 import Setting from "../components/Adminitems/Setting";
 import Users from "../components/Adminitems/Users";
 import SinglePage from "../components/singlePageComps/SinglePage";
+import CourseFinalQuiz from "../Pages/CourseFinalQuiz";
 import Login from "../components/LogIn";
 import AddUser from "../components/Adminitems/AddUser";
 import EditUser from "../components/Adminitems/EditUsers";
@@ -70,6 +71,16 @@ const AllRoute = () => {
           <PrivateRoutes>
             <UserLayout>
               <SinglePage />
+            </UserLayout>
+          </PrivateRoutes>
+        }
+      />
+      <Route
+        path="/course/:id/final-quiz"
+        element={
+          <PrivateRoutes>
+            <UserLayout>
+              <CourseFinalQuiz />
             </UserLayout>
           </PrivateRoutes>
         }

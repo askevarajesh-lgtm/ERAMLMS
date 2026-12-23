@@ -7,12 +7,12 @@ import {
   FormLabel,
   Grid,
   Input,
-  Select,
   VStack,
   Heading,
   Text,
   useColorModeValue
 } from "@chakra-ui/react";
+import { Select as AntSelect } from "antd";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
@@ -23,6 +23,7 @@ import { patchUser } from "../../Redux/AdminReducer/action";
 import { useModalToast } from "../../context/GlobalModalToast";
 import { Pencil } from "lucide-react";
 import PasswordInput from "../shared/PasswordInput";
+import BackButton from "../shared/BackButton";
 
 const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClose }) => {
   const { id: paramId } = useParams();
@@ -122,20 +123,17 @@ const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClo
 
             <FormControl isRequired>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Corporate Role</FormLabel>
-              <Select
-                name="role"
+              <AntSelect
+                style={{ width: "100%" }}
                 value={detail.role}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="employee">Employee</option>
-                <option value="instructor">Instructor</option>
-                <option value="admin">Admin</option>
-                {currentUserRole === 'super_admin' && (
-                  <option value="super_admin">SuperAdmin</option>
-                )}
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, role: val }))}
+                options={[
+                  { value: "employee", label: "Employee" },
+                  { value: "instructor", label: "Instructor" },
+                  { value: "admin", label: "Admin" },
+                  ...(currentUserRole === 'super_admin' ? [{ value: "super_admin", label: "SuperAdmin" }] : []),
+                ]}
+              />
             </FormControl>
 
             <FormControl>
@@ -153,48 +151,44 @@ const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClo
 
             <FormControl isRequired>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Department / Sector</FormLabel>
-              <Select
-                name="department"
+              <AntSelect
+                showSearch
+                optionFilterProp="label"
+                style={{ width: "100%" }}
                 value={detail.department}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                {DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, department: val }))}
+                options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+              />
             </FormControl>
 
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Nationality</FormLabel>
-              <Select
-                name="nationality"
+              <AntSelect
+                showSearch
+                optionFilterProp="label"
+                style={{ width: "100%" }}
                 value={detail.nationality}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="Global">Global</option>
-                {nationalities.map((nat) => (
-                  <option key={nat._id} value={nat.name}>{nat.name}</option>
-                ))}
-              </Select>
+                onChange={(val) => setDetail(prev => ({ ...prev, nationality: val }))}
+                options={[
+                  { value: "Global", label: "Global" },
+                  ...nationalities.map((nat) => ({ value: nat.name, label: nat.name })),
+                ]}
+              />
             </FormControl>
 
             <FormControl>
               <FormLabel fontWeight="600" color={textSub} fontSize="sm">Gender</FormLabel>
-              <Select
-                name="gender"
-                value={detail.gender}
-                onChange={handleChange}
-                borderRadius="xl"
-                bg={inputBg}
-              >
-                <option value="">Select Gender</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </Select>
+              <AntSelect
+                style={{ width: "100%" }}
+                placeholder="Select Gender"
+                value={detail.gender || undefined}
+                onChange={(val) => setDetail(prev => ({ ...prev, gender: val || "" }))}
+                allowClear
+                options={[
+                  { value: "male", label: "Male" },
+                  { value: "female", label: "Female" },
+                ]}
+              />
             </FormControl>
 
       <Button
@@ -214,6 +208,7 @@ const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClo
   return (
     <Box w="100%" bg={bgMain} color={textMain} pb={10}>
       <Box>
+        {!isModal && <BackButton mb={4} />}
         <Box
           className="glass-card"
           borderRadius="2xl"

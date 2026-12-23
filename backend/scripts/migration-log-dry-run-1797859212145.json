@@ -1,0 +1,40 @@
+{
+  "mode": "dry-run",
+  "timestamp": "2026-12-21T13:20:12.146Z",
+  "summary": {
+    "coursesMatched": 2,
+    "totalAssetsFound": 3,
+    "totalMigrated": 0,
+    "totalFailed": 0
+  },
+  "entries": [
+    {
+      "courseId": "6b23d78913ec2d0cc64878b5",
+      "courseTitle": "new",
+      "sectionId": "6b23d81813ec2d0cc64878be",
+      "sectionTitle": "Video uploaded",
+      "field": "sections[0].content",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/video/upload/v1797511142/skillup_learning/1797511120159-16652195-uhd_3840_2160_30fps_t1dbhf.mp4",
+      "previewKey": "skillup_learning/1797511120159-16652195-uhd_3840_2160_30fps_t1dbhf.mp4",
+      "status": "dry-run"
+    },
+    {
+      "courseId": "6b23d78913ec2d0cc64878b5",
+      "courseTitle": "new",
+      "sectionId": "6b23d81813ec2d0cc64878bf",
+      "sectionTitle": "Meed",
+      "field": "sections[1].content",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/image/upload/v1797511179/skillup_learning/1797511178841-TunePath_CRM___Platform___Client_Operations_Overview_jxe2m3.pdf",
+      "previewKey": "skillup_learning/1797511178841-TunePath_CRM___Platform___Client_Operations_Overview_jxe2m3.pdf",
+      "status": "dry-run"
+    },
+    {
+      "courseId": "6b250cc34c90e1fac97f1cf2",
+      "courseTitle": "New course",
+      "field": "thumbnail",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/image/upload/v1797598793/skillup_learning/1797598793850-1768715394527-eram_talent_casmtv.jpg",
+      "previewKey": "skillup_learning/1797598793850-1768715394527-eram_talent_casmtv.jpg",
+      "status": "dry-run"
+    }
+  ]
+}

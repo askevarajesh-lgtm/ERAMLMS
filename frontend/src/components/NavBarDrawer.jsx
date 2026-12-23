@@ -73,7 +73,7 @@ export function NavBarDrawer({ isOpen, onClose }) {
           toast,
           message: "You have Logout Successfully",
           color: "green"});
-        navigate("/");
+        navigate("/login");
       })
       .catch((err) => console.log(err));
   };

@@ -8,8 +8,10 @@ import {
 } from '@chakra-ui/react';
 import { FaChartLine, FaRobot } from 'react-icons/fa';
 import { Input as AntInput, Select as AntSelect, Table as AntTable } from 'antd';
-import { Search } from 'lucide-react';
+import { Search, Award, HelpCircle, BookOpen, ShieldCheck } from 'lucide-react';
 import axios from 'axios';
+import PageHeader from '../components/shared/PageHeader';
+import KPICard from '../components/shared/KPICard';
 
 const scoreColor = (score) => {
   if (score >= 80) return 'green';
@@ -30,6 +32,7 @@ const EmployeeInsights = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
+  const [tablePage, setTablePage] = useState(1);
   const [selectedEmp, setSelectedEmp] = useState(null);
   const [empSummary, setEmpSummary] = useState('');
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -67,6 +70,7 @@ const EmployeeInsights = () => {
     }
     if (deptFilter) result = result.filter(e => e.department === deptFilter);
     setFiltered(result);
+    setTablePage(1);
   }, [search, deptFilter, employees]);
 
   const openSummary = async (emp) => {
@@ -95,35 +99,59 @@ const EmployeeInsights = () => {
 
   return (
     <Box pb={8}>
-      <Flex align="center" gap={3.5} mb={8}>
-        <Box p={3} bg="app.primaryTint" borderRadius="2xl" color="app.primary">
-          <FaChartLine size={22} />
-        </Box>
-        <Box>
-          <Heading size="lg" fontWeight="900" color={textDark}>Employee Insights</Heading>
-          <Text fontSize="sm" color={textMuted} fontWeight="600">
-            Company-wide performance scores across quizzes, courses, and compliance.
-          </Text>
-        </Box>
-      </Flex>
+      <PageHeader
+        icon={<FaChartLine size={22} />}
+        title="Employee Insights"
+        subtitle="Company-wide performance scores across quizzes, courses, and compliance."
+        mb={8}
+      />
 
       {/* Summary cards */}
-      <Grid templateColumns={{ base: 'repeat(2,1fr)', md: 'repeat(4,1fr)' }} gap={4} mb={8}>
-        {[
-          { label: 'Avg Overall Score', value: avg('overallScore'), color: 'purple' },
-          { label: 'Avg Quiz Score',    value: avg('quizScore'),    color: 'blue'   },
-          { label: 'Avg Completion',    value: avg('completionScore'), color: 'teal' },
-          { label: 'Avg Compliance',    value: avg('complianceScore'), color: 'green'},
-        ].map(({ label, value, color }) => (
-          <Box
-            key={label}
-            bg={cardBg} border="1px solid" borderColor={cardBorder}
-            borderRadius="2xl" p={5} textAlign="center"
-          >
-            <Text fontSize="3xl" fontWeight="900" color={`${color}.500`}>{value}%</Text>
-            <Text fontSize="xs" color={textMuted} fontWeight="700" mt={1}>{label}</Text>
-          </Box>
-        ))}
+      <Grid templateColumns={{ base: 'repeat(1,1fr)', sm: 'repeat(2,1fr)', xl: 'repeat(4,1fr)' }} gap={5} mb={8}>
+        <KPICard
+          accent="#7C6FF7"
+          glowColor="#7C6FF7"
+          iconBgColor="rgba(124, 111, 247, 0.14)"
+          iconColor="#7C6FF7"
+          icon={Award}
+          title="Avg Overall Score"
+          value={`${avg('overallScore')}%`}
+          subtext={`${employees.length} evaluated employees`}
+          ringPercent={avg('overallScore')}
+        />
+        <KPICard
+          accent="#3B82F6"
+          glowColor="#3B82F6"
+          iconBgColor="rgba(59, 130, 246, 0.14)"
+          iconColor="#3B82F6"
+          icon={HelpCircle}
+          title="Avg Quiz Score"
+          value={`${avg('quizScore')}%`}
+          subtext="30% weightage"
+          ringPercent={avg('quizScore')}
+        />
+        <KPICard
+          accent="#14B8A6"
+          glowColor="#14B8A6"
+          iconBgColor="rgba(20, 184, 166, 0.14)"
+          iconColor="#14B8A6"
+          icon={BookOpen}
+          title="Avg Completion"
+          value={`${avg('completionScore')}%`}
+          subtext="40% weightage"
+          ringPercent={avg('completionScore')}
+        />
+        <KPICard
+          accent="#10B981"
+          glowColor="#10B981"
+          iconBgColor="rgba(16, 185, 129, 0.14)"
+          iconColor="#10B981"
+          icon={ShieldCheck}
+          title="Avg Compliance"
+          value={`${avg('complianceScore')}%`}
+          subtext="30% weightage"
+          ringPercent={avg('complianceScore')}
+        />
       </Grid>
 
       {/* Filters */}
@@ -152,7 +180,12 @@ const EmployeeInsights = () => {
           rowKey="userId"
           loading={isLoading}
           dataSource={filtered}
-          pagination={{ pageSize: 10, showSizeChanger: false }}
+          pagination={{
+            current: tablePage,
+            pageSize: 10,
+            showSizeChanger: false,
+            onChange: (p) => setTablePage(p),
+          }}
           scroll={{ x: 800 }}
           locale={{ emptyText: 'No employees found.' }}
           columns={[

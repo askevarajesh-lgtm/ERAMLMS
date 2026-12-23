@@ -1,17 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Button, Heading, Text, VStack, useToast, Table, Thead, Tbody, Tr, Th, Td, Input, FormControl, FormLabel, Flex, Grid, Badge, Icon, Switch, Modal, ModalOverlay, ModalContent, ModalHeader, ModalCloseButton, ModalBody, ModalFooter, useDisclosure, useColorModeValue } from '@chakra-ui/react';
+import { Upload as AntUpload, Select as AntSelect } from 'antd';
+import { UploadCloud } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useSelector } from 'react-redux';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaDownload, FaUpload, FaMedal, FaTrophy, FaTrash, FaEye, FaUserPlus } from 'react-icons/fa';
+import { FaDownload, FaUpload, FaMedal, FaTrophy, FaTrash, FaEye, FaUserPlus, FaBrain } from 'react-icons/fa';
 import DepartmentSelect from '../shared/DepartmentSelect';
+import PageHeader from '../shared/PageHeader';
 
 const UploadLnaQuiz = () => {
   const [file, setFile] = useState(null);
   const [quizTitle, setQuizTitle] = useState('');
-  const [assignUsers, setAssignUsers] = useState('');
+  const [assignUsers, setAssignUsers] = useState([]);
   const [assignDepartments, setAssignDepartments] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [parsedData, setParsedData] = useState(null);
   const [isUploading, setIsUploading] = useState(false);
   const [leaderboard, setLeaderboard] = useState([]);
@@ -20,7 +24,7 @@ const UploadLnaQuiz = () => {
   const [isLoadingQuizzes, setIsLoadingQuizzes] = useState(true);
   
   const [assignModalQuiz, setAssignModalQuiz] = useState(null);
-  const [assignUsersInput, setAssignUsersInput] = useState('');
+  const [assignUsersInput, setAssignUsersInput] = useState([]);
   const [assignDeptsInput, setAssignDeptsInput] = useState([]);
   const [isSavingAssign, setIsSavingAssign] = useState(false);
   const { isOpen: isAssignOpen, onOpen: onAssignOpen, onClose: onAssignClose } = useDisclosure();
@@ -37,7 +41,23 @@ const UploadLnaQuiz = () => {
   useEffect(() => {
     fetchLeaderboard();
     fetchAdminQuizzes();
+    fetchEmployees();
   }, []);
+
+  const fetchEmployees = async () => {
+    try {
+      const res = await axios.get(`${process.env.REACT_APP_API_URL}/api/auth`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const allUsers = res.data?.users || res.data || [];
+      const emps = allUsers.filter(u =>
+        ['employee', 'student', 'user', 'candidate'].includes((u.role || '').toLowerCase())
+      );
+      setEmployees(emps);
+    } catch (err) {
+      console.error('Failed to load employees', err);
+    }
+  };
 
   const fetchAdminQuizzes = async () => {
     try {
@@ -55,7 +75,7 @@ const UploadLnaQuiz = () => {
   const openAssignModal = (quiz) => {
     setAssignModalQuiz(quiz);
     // Pre-fill from existing data
-    const existingEmails = (quiz.assignedToUsers || []).map(u => u.email || '').filter(Boolean).join(', ');
+    const existingEmails = (quiz.assignedToUsers || []).map(u => u.email || '').filter(Boolean);
     setAssignUsersInput(existingEmails);
     setAssignDeptsInput(quiz.assignedToDepartments || []);
     onAssignOpen();
@@ -67,7 +87,7 @@ const UploadLnaQuiz = () => {
     try {
       const res = await axios.patch(
         `${process.env.REACT_APP_API_URL}/api/standalone-quiz/${assignModalQuiz._id}/assign`,
-        { assignUsers: assignUsersInput, assignDepartments: assignDeptsInput.join(',') },
+        { assignUsers: assignUsersInput.join(','), assignDepartments: assignDeptsInput.join(',') },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       toast({ title: 'Assignment updated successfully', status: 'success', duration: 2000 });
@@ -131,15 +151,6 @@ const UploadLnaQuiz = () => {
     XLSX.writeFile(wb, "LNA_Quiz_Template.xlsx");
   };
 
-  const handleFileUpload = (e) => {
-    const selectedFile = e.target.files[0];
-    if (selectedFile) {
-      setFile(selectedFile);
-      setQuizTitle(selectedFile.name.replace(/\.[^/.]+$/, "")); // Default title to filename
-      parseExcel(selectedFile);
-    }
-  };
-
   const parseExcel = (file) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -171,7 +182,7 @@ const UploadLnaQuiz = () => {
         title: quizTitle,
         department,
         questions: parsedData,
-        assignUsers,
+        assignUsers: assignUsers.join(','),
         assignDepartments: assignDepartments.join(',')
       };
 
@@ -183,7 +194,7 @@ const UploadLnaQuiz = () => {
       setParsedData(null);
       setFile(null);
       setQuizTitle('');
-      setAssignUsers('');
+      setAssignUsers([]);
       setAssignDepartments([]);
       fetchAdminQuizzes();
     } catch (err) {
@@ -201,26 +212,24 @@ const UploadLnaQuiz = () => {
   };
 
   return (
-    <Box p={{ base: 4, md: 8 }} w="full">
-      <Flex justify="space-between" align="center" mb={8} wrap="wrap" gap={4}>
-        <Box>
-          <Heading size="lg" color={textDark} fontWeight="900" letterSpacing="-1px">
-            Admin LNA Quizzes
-          </Heading>
-          <Text color={textMuted} mt={1} fontWeight="600">
-            Manage standalone quizzes and view company-wide Leaderboard metrics.
-          </Text>
-        </Box>
-        <Button 
-          leftIcon={<FaDownload />} 
-          colorScheme="blue" 
-          variant="outline" 
-          borderRadius="full"
-          onClick={handleDownloadTemplate}
-        >
-          Download Excel Template
-        </Button>
-      </Flex>
+    <Box w="full" pb={8}>
+      <PageHeader
+        icon={<FaBrain size={22} />}
+        title="Admin LNA Quizzes"
+        subtitle="Manage standalone quizzes and view company-wide Leaderboard metrics."
+        mb={8}
+        actions={
+          <Button
+            leftIcon={<FaDownload />}
+            colorScheme="blue"
+            variant="outline"
+            borderRadius="full"
+            onClick={handleDownloadTemplate}
+          >
+            Download Excel Template
+          </Button>
+        }
+      />
 
       <Grid templateColumns={{ base: "1fr", lg: "1fr 1fr" }} gap={8}>
         
@@ -236,16 +245,38 @@ const UploadLnaQuiz = () => {
           <VStack spacing={5} align="flex-start">
             <FormControl>
               <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>1. Select Excel File (.xlsx)</FormLabel>
-              <Input 
-                type="file" 
-                accept=".xlsx, .xls" 
-                onChange={handleFileUpload} 
-                p={1.5} 
-                border="1px dashed" 
-                borderColor="purple.300"
-                _hover={{ borderColor: "purple.500" }}
-                borderRadius="md"
-              />
+              <AntUpload.Dragger
+                accept=".xlsx,.xls"
+                maxCount={1}
+                fileList={file ? [{ uid: file.uid || file.name, name: file.name, status: "done" }] : []}
+                beforeUpload={(selectedFile) => {
+                  setFile(selectedFile);
+                  setQuizTitle(selectedFile.name.replace(/\.[^/.]+$/, ""));
+                  parseExcel(selectedFile);
+                  return false;
+                }}
+                onRemove={() => {
+                  setFile(null);
+                  setParsedData(null);
+                  setQuizTitle("");
+                }}
+                style={{
+                  borderRadius: 16,
+                  padding: "16px 12px",
+                }}
+              >
+                <VStack spacing={2}>
+                  <Box p={3} borderRadius="full" bg="app.primaryTint" color="app.primary" display="inline-flex">
+                    <UploadCloud size={22} />
+                  </Box>
+                  <Text fontSize="sm" fontWeight="700" color={textDark}>
+                    Click or drag Excel file to this area to upload
+                  </Text>
+                  <Text fontSize="xs" color={textMuted}>
+                    Supports .xlsx and .xls LNA quiz templates
+                  </Text>
+                </VStack>
+              </AntUpload.Dragger>
             </FormControl>
 
             {parsedData && (
@@ -262,13 +293,21 @@ const UploadLnaQuiz = () => {
                 
                 <FormControl>
                   <FormLabel fontWeight="bold" fontSize="sm" color={textDark}>3. Assign to Users (Optional)</FormLabel>
-                  <Input 
-                    value={assignUsers} 
-                    onChange={(e) => setAssignUsers(e.target.value)} 
-                    placeholder="e.g. john@company.com, jane@company.com" 
-                    borderRadius="md"
+                  <AntSelect
+                    mode="multiple"
+                    allowClear
+                    showSearch
+                    optionFilterProp="label"
+                    style={{ width: "100%" }}
+                    placeholder="Select employees..."
+                    value={assignUsers}
+                    onChange={setAssignUsers}
+                    options={employees.map(u => ({
+                      value: u.email,
+                      label: `${u.fullName || u.name || u.email} (${u.email})`,
+                    }))}
                   />
-                  <Text fontSize="xs" color={textMuted} mt={1}>Leave blank to make public. Comma separated emails.</Text>
+                  <Text fontSize="xs" color={textMuted} mt={1}>Leave empty to make public.</Text>
                 </FormControl>
 
                 <FormControl>
@@ -456,13 +495,21 @@ const UploadLnaQuiz = () => {
             <VStack spacing={5} align="stretch">
               <FormControl>
                 <FormLabel fontWeight="700" fontSize="sm" color={textDark}>Assigned Users</FormLabel>
-                <Input
+                <AntSelect
+                  mode="multiple"
+                  allowClear
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
+                  placeholder="Select employees..."
                   value={assignUsersInput}
-                  onChange={e => setAssignUsersInput(e.target.value)}
-                  placeholder="e.g. john@company.com, jane@company.com"
-                  borderRadius="lg"
+                  onChange={setAssignUsersInput}
+                  options={employees.map(u => ({
+                    value: u.email,
+                    label: `${u.fullName || u.name || u.email} (${u.email})`,
+                  }))}
                 />
-                <Text fontSize="xs" color={textMuted} mt={1}>Comma-separated email addresses. Leave blank to remove user-specific assignment.</Text>
+                <Text fontSize="xs" color={textMuted} mt={1}>Select employees to assign. Leave empty to remove user-specific assignment.</Text>
               </FormControl>
               <FormControl>
                 <FormLabel fontWeight="700" fontSize="sm" color={textDark}>Assigned Departments</FormLabel>

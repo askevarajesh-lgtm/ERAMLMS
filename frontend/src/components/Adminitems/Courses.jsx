@@ -72,11 +72,11 @@ import convertDateFormat, {
   deleteProduct,
   getProduct,
 } from "../../Redux/AdminReducer/action";
-import Pagination from "./Pagination";
 import AdminNavTop from "../AdminNavTop";
 import Navbar from "../UserComponents/UserNavbar";
 import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
+import PageHeader from "../shared/PageHeader";
 
 const Courses = () => {
   const store = useSelector((store) => store.AdminReducer.data);
@@ -84,6 +84,7 @@ const Courses = () => {
   const { toast, confirm } = useModalToast();
   const [coursesList, setCoursesList] = useState([]);
   const [page, setPage] = useState(1);
+  const [tablePage, setTablePage] = useState(1);
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState("desc");
   const [sortBy, setSortBy] = useState("createdAt");
@@ -91,7 +92,7 @@ const Courses = () => {
   const [categories, setCategories] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const limit = 4;
+  const limit = 10;
   const userRole = useSelector(state => state.UserReducer.role);
   const { isOpen: isCreateCourseOpen, onOpen: onCreateCourseOpen, onClose: onCreateCourseClose } = useDisclosure();
   const fileInputRef = useRef(null);
@@ -354,6 +355,7 @@ const Courses = () => {
   };
 
   useEffect(() => {
+    setTablePage(1);
     dispatch(getProduct(page, limit, search, order, sortBy, selectedCompany, selectedCategory));
   }, [page, search, order, sortBy, limit, selectedCompany, selectedCategory, dispatch]);
 
@@ -521,7 +523,7 @@ const Courses = () => {
         }
       });
       toast({ title: "Success", description: res.data.message, status: "success", duration: 3000 });
-      dispatch(getProduct(page, limit, search, order, sortBy, selectedCompany)); // refresh list
+      dispatch(getProduct(page, limit, search, order, sortBy, selectedCompany, selectedCategory)); // refresh list
     } catch (err) {
       toast({ title: "Upload Failed", description: err.response?.data?.message || err.message, status: "error" });
     } finally {
@@ -529,19 +531,18 @@ const Courses = () => {
     }
   };
 
-  const handlePageChange = (page) => {
-    setPage(page);
-  };
-  const count = 4;
-
-  const handlePageButton = (val) => {
-    setPage((prev) => prev + val);
-  };
+  // Pagination is handled client-side by AntTable (default pageSize: 10)
 
   return (
     <Box w="100%">
       <Box>
-        <AdminNavTop handleSearch={handleSearch} />
+        <PageHeader
+          icon={<BookOpen size={22} />}
+          title="Course Management"
+          subtitle="Create, organize, and assign training courses and curriculum bundles."
+          mb={5}
+        />
+        <AdminNavTop handleSearch={handleSearch} placeholder="Search courses..." />
 
         {/* PREMIUM SUB-TAB BAR */}
         <Flex gap={3} my={6} borderBottom="1px solid" borderColor="app.border" pb={4}>
@@ -569,12 +570,11 @@ const Courses = () => {
           <Box className={`course ${courseSize}`}>
             <Flex
               align="center"
-              justify="space-between"
+              justify="end"
               flexWrap="wrap"
               gap={4}
               mb={4}
             >
-              <Text fontWeight="bold" fontSize="lg" color={headingColor}>Course Management</Text>
               <Flex gap={3} flexWrap="wrap" align="center">
                 {userRole === "super_admin" && (
                   <AntSelect
@@ -596,7 +596,7 @@ const Courses = () => {
                   style={{ width: 175 }}
                   value={selectedCategory || undefined}
                   onChange={(val) => setSelectedCategory(val || "")}
-                  options={DEPARTMENTS.map((dept) => ({ value: dept, label: dept }))}
+                  options={[...new Set([...categories.map(c => c.name).filter(Boolean), ...DEPARTMENTS])].map((dept) => ({ value: dept, label: dept }))}
                 />
                 <AntSelect
                   style={{ width: 195 }}
@@ -629,18 +629,24 @@ const Courses = () => {
             </Flex>
             <Box
               w="100%"
+              minW={0}
               bg="app.surface"
               border="1px solid"
               borderColor="app.border"
               borderRadius="2xl"
-              overflow="hidden"
+              overflowX="auto"
               boxShadow="sm"
               mb={4}
             >
               <AntTable
                 rowKey="_id"
                 dataSource={coursesList || []}
-                pagination={false}
+                pagination={{
+                  current: tablePage,
+                  pageSize: 10,
+                  showSizeChanger: false,
+                  onChange: (p) => setTablePage(p),
+                }}
                 scroll={{ x: 900 }}
                 locale={{ emptyText: "No courses found." }}
                 columns={[
@@ -805,31 +811,6 @@ const Courses = () => {
                   },
                 ]}
               />
-            </Box>
-            <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
-              <Button 
-                colorScheme="purple" 
-                variant="outline" 
-                borderRadius="xl"
-                isDisabled={page <= 1} 
-                onClick={() => handlePageButton(-1)}
-              >
-                Prev
-              </Button>
-              <Pagination
-                totalCount={count}
-                current_page={page}
-                handlePageChange={handlePageChange}
-              />
-              <Button
-                colorScheme="purple" 
-                variant="outline" 
-                borderRadius="xl"
-                isDisabled={page >= count}
-                onClick={() => handlePageButton(1)}
-              >
-                Next
-              </Button>
             </Box>
           </Box>
         ) : (
@@ -1361,12 +1342,12 @@ const Courses = () => {
 
               <FormControl>
                 <FormLabel fontWeight="700" color={headingColor} fontSize="sm">Set Unified Due Date</FormLabel>
-                <Input 
-                  type="date"
-                  value={bundleInviteDueDate} 
-                  onChange={(e) => setBundleInviteDueDate(e.target.value)} 
-                  borderRadius="xl"
-                  bg={bundleContainerBg}
+                <DatePicker
+                  format="DD-MM-YYYY"
+                  style={{ width: "100%" }}
+                  placeholder="Select due date"
+                  value={bundleInviteDueDate ? dayjs(bundleInviteDueDate, "YYYY-MM-DD") : null}
+                  onChange={(d) => setBundleInviteDueDate(d ? d.format("YYYY-MM-DD") : "")}
                 />
                 <Text fontSize="xs" color={textColor} mt={1}>
                   Leave empty if there is no deadline. Overdue indicators will trigger automatically for all bundled courses after this date.

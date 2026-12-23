@@ -26,10 +26,34 @@ exports.uploadQuiz = async (req, res) => {
       assignedToUsers = users.map(u => u._id);
     }
 
+    // Helper to read Excel columns safely (handles whitespace, casing, and falsy values like 0 or false)
+    const getCell = (row, ...keys) => {
+      const normalizedMap = {};
+      Object.keys(row || {}).forEach(k => {
+        normalizedMap[k.trim().toLowerCase()] = row[k];
+      });
+      for (const k of keys) {
+        const direct = row?.[k];
+        if (direct !== undefined && direct !== null && String(direct).trim() !== '') {
+          return String(direct).trim();
+        }
+        const norm = normalizedMap[k.trim().toLowerCase()];
+        if (norm !== undefined && norm !== null && String(norm).trim() !== '') {
+          return String(norm).trim();
+        }
+      }
+      return '';
+    };
+
     // Basic validation on questions
     const formattedQuestions = questions.map(q => {
+      const optA = getCell(q, 'Option A', 'optionA') || (q.options?.A !== undefined && q.options?.A !== null ? String(q.options.A).trim() : '');
+      const optB = getCell(q, 'Option B', 'optionB') || (q.options?.B !== undefined && q.options?.B !== null ? String(q.options.B).trim() : '');
+      const optC = getCell(q, 'Option C', 'optionC') || (q.options?.C !== undefined && q.options?.C !== null ? String(q.options.C).trim() : '');
+      const optD = getCell(q, 'Option D', 'optionD') || (q.options?.D !== undefined && q.options?.D !== null ? String(q.options.D).trim() : '');
+
       // In case Excel has slightly different formatting, try to map it
-      let correctAns = String(q['Correct Answer'] || q.correctAnswer || '').trim();
+      let correctAns = getCell(q, 'Correct Answer', 'correctAnswer');
       
       // If the user typed the literal answer text, or just "A" / "B", convert it to the enum format "Option A"
       if (correctAns && !['Option A', 'Option B', 'Option C', 'Option D'].includes(correctAns)) {
@@ -42,24 +66,24 @@ exports.uploadQuiz = async (req, res) => {
         else if (upperAns === 'D') correctAns = 'Option D';
         
         // Check for exact matching text of the option
-        else if (correctAns === String(q['Option A'] || q.options?.A || '').trim()) correctAns = 'Option A';
-        else if (correctAns === String(q['Option B'] || q.options?.B || '').trim()) correctAns = 'Option B';
-        else if (correctAns === String(q['Option C'] || q.options?.C || '').trim()) correctAns = 'Option C';
-        else if (correctAns === String(q['Option D'] || q.options?.D || '').trim()) correctAns = 'Option D';
+        else if (correctAns === optA) correctAns = 'Option A';
+        else if (correctAns === optB) correctAns = 'Option B';
+        else if (correctAns === optC) correctAns = 'Option C';
+        else if (correctAns === optD) correctAns = 'Option D';
       }
 
       return {
-        department: q.Department || q.department,
-        topic: q.Topic || q.topic,
-        questionText: q.Question || q.questionText,
+        department: getCell(q, 'Department', 'department') || 'General',
+        topic: getCell(q, 'Topic', 'topic'),
+        questionText: getCell(q, 'Question', 'questionText'),
         options: {
-          A: q['Option A'] || q.options?.A,
-          B: q['Option B'] || q.options?.B,
-          C: q['Option C'] || q.options?.C,
-          D: q['Option D'] || q.options?.D
+          A: optA,
+          B: optB,
+          C: optC,
+          D: optD
         },
         correctAnswer: correctAns,
-        explanation: q.Explanation || q.explanation
+        explanation: getCell(q, 'Explanation', 'explanation')
       };
     });
 
@@ -210,7 +234,7 @@ exports.submitQuizResult = async (req, res) => {
 
 exports.getLeaderboard = async (req, res) => {
   try {
-    // Leaderboard across all standalone quizzes
+    // Leaderboard across all standalone quizzes (employees only; exclude admin/super_admin/instructor test runs)
     const results = await StandaloneQuizResult.aggregate([
       { $match: req.companyFilter },
       { $group: {
@@ -218,19 +242,32 @@ exports.getLeaderboard = async (req, res) => {
           totalScore: { $sum: "$score" },
           quizzesTaken: { $sum: 1 }
       }},
-      { $sort: { totalScore: -1 } },
-      { $limit: 10 }
+      { $sort: { totalScore: -1 } }
     ]);
 
-    await User.populate(results, { path: '_id', select: 'fullName email department' });
+    await User.populate(results, { path: '_id', select: 'fullName email department role' });
 
-    const formattedLeaderboard = results.map(r => ({
-      userId: r._id._id,
-      name: r._id.fullName,
-      department: r._id.department,
-      totalScore: r.totalScore,
-      quizzesTaken: r.quizzesTaken
-    }));
+    const employeeRoles = ['employee', 'student', 'user', 'candidate'];
+    const requesterRole = (req.user?.role || '').toLowerCase();
+    const requesterId = String(req.user?.userId || req.user?._id || '');
+
+    const formattedLeaderboard = results
+      .filter(r => r._id && employeeRoles.includes((r._id.role || '').toLowerCase()))
+      .filter(r => {
+        // Employees should never see other employees' activities in their panel
+        if (employeeRoles.includes(requesterRole)) {
+          return String(r._id._id) === requesterId;
+        }
+        return true;
+      })
+      .slice(0, 10)
+      .map(r => ({
+        userId: r._id._id,
+        name: r._id.fullName,
+        department: r._id.department,
+        totalScore: r.totalScore,
+        quizzesTaken: r.quizzesTaken
+      }));
 
     res.json(formattedLeaderboard);
   } catch (error) {

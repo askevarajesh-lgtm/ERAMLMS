@@ -1,5 +1,7 @@
 /* eslint-disable */
 import React from "react";
+import BackButton from "../shared/BackButton";
+import QuizAttemptBreakdown from "../shared/QuizAttemptBreakdown";
 import {
   Box,
   Button,
@@ -29,9 +31,34 @@ import {
   ModalBody,
   ModalCloseButton,
   FormControl,
-  IconButton
+  IconButton,
+  Grid,
+  Progress
 } from "@chakra-ui/react";
 import { FaPlayCircle, FaFilePdf, FaLock, FaCheckCircle, FaBrain } from "react-icons/fa";
+import {
+  FileText,
+  ExternalLink,
+  Download,
+  MessageSquare,
+  Calendar,
+  BookOpen,
+  BarChart2,
+  CheckCircle2,
+  XCircle,
+  Bot,
+  CornerDownRight,
+  Award,
+  AlertTriangle,
+  ClipboardList,
+  Mic,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  Play,
+  Layers,
+  Presentation
+} from "lucide-react";
 import { useParams, useLocation, useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
 // import Payment from "../../Pages/Payment/Payment";
@@ -44,6 +71,7 @@ import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
 
 const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete, token }) => {
+  const containerRef = React.useRef(null);
   const intervalRef = React.useRef(null);
   const playerRef = React.useRef(null);
   const maxWatchedRef = React.useRef(initialTime || 0);
@@ -60,13 +88,15 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
     videoId = videoUrl.split('/').pop()?.split('?')[0];
   }
 
-  const iframeId = `yt-player-${sectionId}`;
-
   // Pause when user switches tab or minimises window
   React.useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.hidden && playerRef.current) {
-        playerRef.current.pauseVideo();
+      if (document.hidden && playerRef.current && playerRef.current.pauseVideo) {
+        try {
+          playerRef.current.pauseVideo();
+        } catch (e) {
+          // ignore if player not ready
+        }
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -74,18 +104,36 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
   }, []);
 
   React.useEffect(() => {
+    let isCancelled = false;
     if (!window.YT) {
-      const tag = document.createElement('script');
-      tag.src = 'https://www.youtube.com/iframe_api';
-      const firstScriptTag = document.getElementsByTagName('script')[0];
-      firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+      const existingScript = document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
+      if (!existingScript) {
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        const firstScriptTag = document.getElementsByTagName('script')[0];
+        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
+      }
     }
 
     let player;
+    const container = containerRef.current;
+
     const initPlayer = () => {
-      player = new window.YT.Player(iframeId, {
+      if (isCancelled || !container || !window.YT?.Player) return;
+      container.innerHTML = '';
+      const mountEl = document.createElement('div');
+      mountEl.style.width = '100%';
+      mountEl.style.height = '100%';
+      container.appendChild(mountEl);
+
+      player = new window.YT.Player(mountEl, {
+        videoId,
+        width: '100%',
+        height: '100%',
         playerVars: {
-          origin: window.location.origin
+          origin: window.location.origin,
+          start: Math.floor(initialTime || 0),
+          rel: 0
         },
         events: {
           onReady: (event) => {
@@ -103,12 +151,7 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
                   const currentTime = Math.round(player.getCurrentTime());
                   const duration = Math.round(player.getDuration());
 
-                  // Seek restriction: snap back if jumped ahead of max watched
-                  if (currentTime > maxWatchedRef.current + 2) {
-                    player.seekTo(maxWatchedRef.current, true);
-                    return;
-                  }
-                          maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
+                  maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
 
                   // Save furthest-watched position every 4s (every 2nd tick)
                   saveTickRef.current += 1;
@@ -123,8 +166,8 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
                       }, {
                         headers: { Authorization: `Bearer ${reqToken}` }
                       });
-                      if (res.data.progress && onComplete) {
-                        onComplete();
+                      if (res.data && onComplete) {
+                        onComplete(res.data);
                       }
                     } catch (e) {
                       console.log("Error saving position", e);
@@ -138,7 +181,7 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
               if (event.data === window.YT.PlayerState.PAUSED && playerRef.current && maxWatchedRef.current > 0) {
                 try {
                   const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
-                  await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
+                  const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
                     courseId,
                     sectionId,
                     position: maxWatchedRef.current,
@@ -146,6 +189,9 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
                   }, {
                     headers: { Authorization: `Bearer ${reqToken}` }
                   });
+                  if (res.data && onComplete) {
+                    onComplete(res.data);
+                  }
                 } catch (e) {
                   console.log("Error saving position on pause", e);
                 }
@@ -153,13 +199,13 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
               if (event.data === window.YT.PlayerState.ENDED) {
                 try {
                   const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
-                  await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
+                  const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
                     courseId,
                     sectionId
                   }, {
                     headers: { Authorization: `Bearer ${reqToken}` }
                   });
-                  if (onComplete) onComplete();
+                  if (onComplete) onComplete(res.data?.enrollment || res.data);
                 } catch (e) {
                   console.log("Error marking video completed", e);
                 }
@@ -170,28 +216,46 @@ const YouTubeResumer = ({ videoUrl, sectionId, courseId, initialTime, onComplete
       });
     };
 
+    let pollTimer = null;
     if (window.YT && window.YT.Player) {
       initPlayer();
     } else {
-      window.onYouTubeIframeAPIReady = initPlayer;
+      const prevReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof prevReady === 'function') prevReady();
+        initPlayer();
+      };
+      pollTimer = setInterval(() => {
+        if (window.YT && window.YT.Player) {
+          clearInterval(pollTimer);
+          initPlayer();
+        }
+      }, 150);
     }
 
     return () => {
+      isCancelled = true;
+      if (pollTimer) clearInterval(pollTimer);
       clearInterval(intervalRef.current);
-      if (player && player.destroy) player.destroy();
+      playerRef.current = null;
+      if (player && player.destroy) {
+        try {
+          player.destroy();
+        } catch (e) {
+          // ignore cleanup errors
+        }
+      }
+      if (container) {
+        container.innerHTML = '';
+      }
     };
-  }, [videoId, sectionId, courseId, initialTime, iframeId, onComplete, token]);
+  }, [videoId, sectionId, courseId, initialTime, onComplete, token]);
 
   return (
-    <iframe
-      id={iframeId}
+    <div
+      ref={containerRef}
       style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-      src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&start=${initialTime}`}
-      title="YouTube Video Player"
-      frameBorder="0"
-      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-      allowFullScreen
-    ></iframe>
+    />
   );
 };
 
@@ -218,10 +282,33 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
   }, []);
 
-  // Seek restriction: snap back if user scrubs ahead of max watched position
+  const handleTimeUpdate = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!video.seeking) {
+      if (video.currentTime > maxWatchedRef.current) {
+        if (video.currentTime - maxWatchedRef.current <= 1.5) {
+          maxWatchedRef.current = video.currentTime;
+        } else {
+          video.currentTime = maxWatchedRef.current;
+        }
+      }
+    }
+  };
+
   const handleSeeking = () => {
-    if (videoRef.current && videoRef.current.currentTime > maxWatchedRef.current + 1) {
-      videoRef.current.currentTime = maxWatchedRef.current;
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.currentTime > maxWatchedRef.current + 0.5) {
+      video.currentTime = maxWatchedRef.current;
+    }
+  };
+
+  const handleSeeked = () => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.currentTime > maxWatchedRef.current + 0.5) {
+      video.currentTime = maxWatchedRef.current;
     }
   };
 
@@ -233,13 +320,13 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/video-progress`, {
         courseId,
         sectionId,
-        position: maxWatchedRef.current,
+        position: Math.round(maxWatchedRef.current),
         duration
       }, {
         headers: { Authorization: `Bearer ${reqToken}` }
       });
-      if (res.data.progress && onComplete) {
-        onComplete();
+      if (res.data && onComplete) {
+        onComplete(res.data);
       }
     } catch (e) {
       console.log("Error saving local video position", e);
@@ -247,13 +334,10 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
   };
 
   const handlePlay = () => {
+    clearInterval(intervalRef.current);
     intervalRef.current = setInterval(() => {
-      if (videoRef.current) {
-        const currentTime = Math.round(videoRef.current.currentTime);
-        if (currentTime > 0) {
-          maxWatchedRef.current = Math.max(maxWatchedRef.current, currentTime);
-          saveProgress();
-        }
+      if (videoRef.current && maxWatchedRef.current > 0) {
+        saveProgress();
       }
     }, 4000);
   };
@@ -267,13 +351,13 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
     clearInterval(intervalRef.current);
     try {
       const reqToken = token || JSON.parse(localStorage.getItem('user'))?.token || "";
-      await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/enrollments/progress`, {
         courseId,
         sectionId
       }, {
         headers: { Authorization: `Bearer ${reqToken}` }
       });
-      if (onComplete) onComplete();
+      if (onComplete) onComplete(res.data?.enrollment || res.data);
     } catch (e) {
       console.log("Error marking local video completed", e);
     }
@@ -302,8 +386,63 @@ const LocalVideoResumer = ({ videoUrl, sectionId, courseId, initialTime, onCompl
       onPause={handlePause}
       onEnded={handleEnded}
       onLoadedMetadata={onLoadedMetadata}
+      onTimeUpdate={handleTimeUpdate}
       onSeeking={handleSeeking}
+      onSeeked={handleSeeked}
       style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', borderRadius: '12px', backgroundColor: 'transparent' }}
+    />
+  );
+};
+
+const PdfInlineViewer = ({ url, title }) => {
+  const [blobUrl, setBlobUrl] = React.useState(null);
+  const [loadingPdf, setLoadingPdf] = React.useState(true);
+
+  React.useEffect(() => {
+    let active = true;
+    let objectUrl = null;
+    setLoadingPdf(true);
+
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to load PDF');
+        return res.blob();
+      })
+      .then((blob) => {
+        if (!active) return;
+        const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+        objectUrl = URL.createObjectURL(pdfBlob);
+        setBlobUrl(objectUrl);
+      })
+      .catch(() => {
+        if (active) setBlobUrl(null);
+      })
+      .finally(() => {
+        if (active) setLoadingPdf(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  if (loadingPdf) {
+    return (
+      <Flex h="100%" align="center" justify="center" direction="column" gap={3}>
+        <Spinner size="lg" color="purple.500" />
+        <Text fontSize="sm" color="gray.500">Loading document...</Text>
+      </Flex>
+    );
+  }
+
+  return (
+    <iframe
+      src={`${blobUrl || url}#toolbar=0`}
+      width="100%"
+      height="100%"
+      title={title}
+      style={{ border: 'none' }}
     />
   );
 };
@@ -315,7 +454,9 @@ export default function SinglePage() {
   const pageBg = useColorModeValue("gray.50", "#0D0F14"); // Deep sleek dark background for dark mode
   
   // Resolving useColorModeValue inline hooks
-  const boxBorderColor = useColorModeValue("gray.100", "whiteAlpha.100");
+  const boxBorderColor = useColorModeValue("gray.200", "whiteAlpha.200");
+  const surfaceBg = useColorModeValue("white", "#151922");
+  const subtleSurfaceBg = useColorModeValue("gray.50", "whiteAlpha.50");
   const chatBgColor = useColorModeValue("white", "whiteAlpha.50");
   const chatInputBg = useColorModeValue("gray.50", "whiteAlpha.50");
   const lockedBgColor = useColorModeValue("gray.100", "whiteAlpha.100");
@@ -329,10 +470,19 @@ export default function SinglePage() {
   const playlistBg = useColorModeValue("gray.50", "whiteAlpha.50");
 
   // Transcript panel colours (readable in both light and dark mode)
-  const transcriptBg = useColorModeValue("rgba(107, 70, 193, 0.05)", "whiteAlpha.100");
+  const transcriptBg = useColorModeValue("white", "#131826");
+  const transcriptHeaderBg = useColorModeValue("#F5F3FF", "#1A2033");
   const transcriptBorder = useColorModeValue("purple.100", "whiteAlpha.200");
-  const transcriptHeading = useColorModeValue("purple.800", "purple.200");
+  const transcriptHeading = useColorModeValue("purple.700", "purple.300");
   const transcriptText = useColorModeValue("gray.700", "gray.200");
+
+  // Quiz attempt history colours
+  const attemptPassBg = useColorModeValue("green.50", "rgba(16, 185, 129, 0.12)");
+  const attemptPassBorder = useColorModeValue("green.200", "rgba(16, 185, 129, 0.35)");
+  const attemptPassText = useColorModeValue("green.700", "green.300");
+  const attemptFailBg = useColorModeValue("red.50", "rgba(239, 68, 68, 0.12)");
+  const attemptFailBorder = useColorModeValue("red.200", "rgba(239, 68, 68, 0.35)");
+  const attemptFailText = useColorModeValue("red.700", "red.300");
 
   const [res, setRes] = useState({});
   const [recommendedCourses, setRecommendedCourses] = useState([]);
@@ -423,6 +573,20 @@ export default function SinglePage() {
   const activeCourseIdRef = React.useRef(id);
   activeCourseIdRef.current = id;
 
+  // Lightweight progress updater so video playback/seeking never triggers a full-page loading spinner
+  const handleVideoProgressUpdate = useCallback((data) => {
+    if (!data) return;
+    setEnrollment((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        progress: data.progress !== undefined ? data.progress : prev.progress,
+        completedSections: data.completedSections || prev.completedSections,
+        videoPositions: data.videoPositions || prev.videoPositions,
+      };
+    });
+  }, []);
+
   const getSinglePageData = useCallback(async (id) => {
     const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
     const isStale = () => activeCourseIdRef.current !== id;
@@ -468,6 +632,8 @@ export default function SinglePage() {
   }, [userStore?.token]);
 
   const { isOpen: isOtpOpen, onOpen: onOtpOpen, onClose: onOtpClose } = useDisclosure();
+  const { isOpen: isAttemptModalOpen, onOpen: onAttemptModalOpen, onClose: onAttemptModalClose } = useDisclosure();
+  const [selectedAttempt, setSelectedAttempt] = React.useState(null);
   const [otpInput, setOtpInput] = useState("");
   const [otpError, setOtpError] = useState("");
   const [isOtpSubmitting, setIsOtpSubmitting] = useState(false);
@@ -601,7 +767,7 @@ export default function SinglePage() {
   }, [enrollment, isCreatorOrAdmin, res?.course, selectedSection]);
 
   useEffect(() => {
-    if (selectedSection && selectedSection.type === 'documentation' && enrollment) {
+    if (selectedSection && (selectedSection.type === 'documentation' || selectedSection.type === 'powerpoint') && enrollment) {
       const isAlreadyCompleted = enrollment.completedSections.some(id => id.toString() === selectedSection._id.toString());
       if (!isAlreadyCompleted) {
         const markDocumentationCompleted = async () => {
@@ -679,71 +845,120 @@ export default function SinglePage() {
       const isTranscriptOpen = hasTranscript && showTranscript;
 
       return (
-        <VStack spacing={3} align="stretch" w="full">
-        {hasTranscript && (
-          <Flex justify="flex-end">
-            <Button
-              size="sm"
-              variant={isTranscriptOpen ? "solid" : "outline"}
-              colorScheme="purple"
-              borderRadius="full"
-              onClick={toggleTranscript}
-              aria-expanded={isTranscriptOpen}
-            >
-              {isTranscriptOpen ? "Hide transcript" : "🗣️ Show transcript"}
-            </Button>
-          </Flex>
-        )}
-        <Flex direction={{ base: "column", lg: "row" }} gap={6} align="stretch" w="full">
+        <Flex direction={{ base: "column", lg: "row" }} gap={0} align="stretch" w="full" bg="#0B0F19">
           {/* Video Aspect Frame */}
-          <Box flex={isTranscriptOpen ? 3 : 1} position="relative" pb="56.25%" h={0} overflow="hidden" borderRadius="2xl" boxShadow="2xl">
-            {selectedSection.isVideoUpload ? (
-              <LocalVideoResumer
-                key={selectedSection._id}
-                videoUrl={selectedSection.content}
-                sectionId={selectedSection._id}
-                courseId={id}
-                initialTime={initialTime}
-                onComplete={() => getSinglePageData(id)}
-              />
-            ) : (
-              <YouTubeResumer
-                key={selectedSection._id}
-                videoUrl={selectedSection.content}
-                sectionId={selectedSection._id}
-                courseId={id}
-                initialTime={initialTime}
-                onComplete={() => getSinglePageData(id)}
-              />
-            )}
+          <Box flex={1} minW={0} bg="#0B0F19">
+            <Box position="relative" w="full" pb="56.25%" h={0} overflow="hidden">
+              {selectedSection.isVideoUpload ? (
+                <LocalVideoResumer
+                  key={selectedSection._id}
+                  videoUrl={selectedSection.content}
+                  sectionId={selectedSection._id}
+                  courseId={id}
+                  initialTime={initialTime}
+                  onComplete={handleVideoProgressUpdate}
+                />
+              ) : (
+                <YouTubeResumer
+                  key={selectedSection._id}
+                  videoUrl={selectedSection.content}
+                  sectionId={selectedSection._id}
+                  courseId={id}
+                  initialTime={initialTime}
+                  onComplete={handleVideoProgressUpdate}
+                />
+              )}
+            </Box>
           </Box>
 
-          {/* Premium Glassmorphic Transcript Panel */}
+          {/* Clean Side Transcript Panel */}
           {isTranscriptOpen && (
             <Box
-              flex={1.2}
-              p={6} 
+              w={{ base: "full", lg: "420px" }}
+              flexShrink={0}
+              position="relative"
+              minH={{ base: "280px", lg: "auto" }}
               bg={transcriptBg}
-              backdropFilter="blur(8px)"
-              borderRadius="2xl"
-              border="1px solid"
+              borderLeft={{ base: "none", lg: "1px solid" }}
+              borderTop={{ base: "1px solid", lg: "none" }}
               borderColor={transcriptBorder}
-              boxShadow="inner"
-              maxH={{ base: "300px", lg: "450px" }}
-              overflowY="auto"
               display="flex"
               flexDirection="column"
             >
-              <Heading size="xs" color={transcriptHeading} mb={3} textTransform="uppercase" letterSpacing="1px" display="flex" alignItems="center" gap={2}>
-                🗣️ Lecture Transcript
-              </Heading>
-              <Text fontSize="xs" lineHeight="relaxed" color={transcriptText} textAlign="justify" whiteSpace="pre-wrap">
-                {selectedSection.transcript}
-              </Text>
+              <Flex
+                position={{ base: "relative", lg: "absolute" }}
+                inset={0}
+                direction="column"
+                h="full"
+                maxH={{ base: "320px", lg: "100%" }}
+              >
+                <Flex
+                  px={4}
+                  py={3}
+                  bg={transcriptHeaderBg}
+                  borderBottom="1px solid"
+                  borderColor={transcriptBorder}
+                  align="center"
+                  justify="space-between"
+                  flexShrink={0}
+                >
+                  <HStack spacing={2}>
+                    <Flex
+                      w={6}
+                      h={6}
+                      borderRadius="md"
+                      bg="purple.500"
+                      color="white"
+                      align="center"
+                      justify="center"
+                    >
+                      <Mic size={13} />
+                    </Flex>
+                    <Text
+                      fontSize="xs"
+                      fontWeight="800"
+                      color={transcriptHeading}
+                      textTransform="uppercase"
+                      letterSpacing="0.8px"
+                    >
+                      Lecture Transcript
+                    </Text>
+                  </HStack>
+                  <IconButton
+                    size="xs"
+                    variant="ghost"
+                    color={transcriptHeading}
+                    aria-label="Close transcript"
+                    icon={<X size={14} />}
+                    onClick={toggleTranscript}
+                  />
+                </Flex>
+                <Box
+                  p={4}
+                  flex={1}
+                  overflowY="auto"
+                  sx={{
+                    "&::-webkit-scrollbar": { width: "5px" },
+                    "&::-webkit-scrollbar-thumb": {
+                      background: "rgba(124, 58, 237, 0.25)",
+                      borderRadius: "9999px",
+                    },
+                  }}
+                >
+                  <Text
+                    fontSize="sm"
+                    lineHeight="1.75"
+                    color={transcriptText}
+                    whiteSpace="pre-wrap"
+                    textAlign="left"
+                  >
+                    {selectedSection.transcript}
+                  </Text>
+                </Box>
+              </Flex>
             </Box>
           )}
         </Flex>
-        </VStack>
       );
     }
 
@@ -769,7 +984,7 @@ export default function SinglePage() {
               borderColor="purple.100" 
               boxShadow="sm"
             >
-              <Heading size="md" color="purple.950" mb={1}>📄 {selectedSection.title || "Lesson Document"}</Heading>
+              <Heading size="md" color="purple.950" mb={1} display="flex" alignItems="center" gap={2}><FileText size={18} /> {selectedSection.title || "Lesson Document"}</Heading>
               <Text fontSize="xs" color="gray.600">Company Compliance Training & Study Materials</Text>
             </Box>
 
@@ -815,7 +1030,7 @@ export default function SinglePage() {
           >
             <Flex justify="space-between" align="center" direction={{ base: "column", sm: "row" }} gap={4}>
               <Box>
-                <Heading size="md" color="purple.950" mb={1}>📄 {selectedSection.title || "Lesson Document"}</Heading>
+                <Heading size="md" color="purple.950" mb={1} display="flex" alignItems="center" gap={2}><FileText size={18} /> {selectedSection.title || "Lesson Document"}</Heading>
                 <Text fontSize="xs" color="gray.600">Company Compliance Training & Resource Materials</Text>
               </Box>
               <HStack spacing={3}>
@@ -827,32 +1042,122 @@ export default function SinglePage() {
                   size="sm"
                   borderRadius="full"
                   fontWeight="800"
-                  leftIcon={<span>🔗</span>}
+                  leftIcon={<ExternalLink size={14} />}
                 >
                   Open in New Tab
                 </Button>
-                <Badge colorScheme="purple" p={2} borderRadius="md">
-                  View Only
-                </Badge>
+                <Button
+                  colorScheme="purple"
+                  variant="outline"
+                  size="sm"
+                  borderRadius="full"
+                  fontWeight="800"
+                  leftIcon={<Download size={14} />}
+                  onClick={async () => {
+                    try {
+                      const resp = await fetch(baseUrl);
+                      const blob = await resp.blob();
+                      const dlUrl = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+                      const a = document.createElement('a');
+                      a.href = dlUrl;
+                      a.download = `${(selectedSection.title || 'document').replace(/[^a-z0-9_\-\s]/gi, '_')}.pdf`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(dlUrl);
+                    } catch {
+                      window.open(baseUrl, '_blank');
+                    }
+                  }}
+                >
+                  Download PDF
+                </Button>
+              </HStack>
+            </Flex>
+          </Box>
+
+          <Box h="70vh" borderRadius="2xl" overflow="hidden" border="1px solid" borderColor="gray.200" boxShadow="xl" bg="gray.50">
+            <PdfInlineViewer url={baseUrl} title={selectedSection.title} />
+          </Box>
+        </VStack>
+      );
+    }
+
+    if (selectedSection.type === 'powerpoint') {
+      const baseUrl = selectedSection.content?.startsWith('/')
+        ? `${process.env.REACT_APP_API_URL}${selectedSection.content}`
+        : selectedSection.content;
+      const officeViewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(baseUrl || '')}`;
+
+      return (
+        <VStack spacing={5} align="stretch" w="full">
+          <Box
+            p={5}
+            bg="rgba(107, 70, 193, 0.05)"
+            backdropFilter="blur(8px)"
+            borderRadius="2xl"
+            border="1px solid"
+            borderColor="purple.100"
+            boxShadow="sm"
+          >
+            <Flex justify="space-between" align="center" direction={{ base: "column", sm: "row" }} gap={4}>
+              <Box>
+                <Heading size="md" color="purple.950" mb={1} display="flex" alignItems="center" gap={2}>
+                  <Presentation size={18} /> {selectedSection.title || "PowerPoint Presentation"}
+                </Heading>
+                <Text fontSize="xs" color="gray.600">Interactive PowerPoint Slide Deck (PPTX)</Text>
+              </Box>
+              <HStack spacing={3}>
+                <Button
+                  as="a"
+                  href={baseUrl}
+                  target="_blank"
+                  colorScheme="purple"
+                  size="sm"
+                  borderRadius="full"
+                  fontWeight="800"
+                  leftIcon={<ExternalLink size={14} />}
+                >
+                  Open in New Tab
+                </Button>
+                <Button
+                  colorScheme="purple"
+                  variant="outline"
+                  size="sm"
+                  borderRadius="full"
+                  fontWeight="800"
+                  leftIcon={<Download size={14} />}
+                  onClick={async () => {
+                    try {
+                      const resp = await fetch(baseUrl);
+                      const blob = await resp.blob();
+                      const dlUrl = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = dlUrl;
+                      a.download = `${(selectedSection.title || 'presentation').replace(/[^a-z0-9_\-\s]/gi, '_')}.pptx`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(dlUrl);
+                    } catch {
+                      window.open(baseUrl, '_blank');
+                    }
+                  }}
+                >
+                  Download PPTX
+                </Button>
               </HStack>
             </Flex>
           </Box>
 
           <Box h="70vh" borderRadius="2xl" overflow="hidden" border="1px solid" borderColor="gray.200" boxShadow="xl" bg="gray.50">
             <iframe
-              src={embedUrl}
+              src={officeViewerUrl}
               width="100%"
               height="100%"
-              title={selectedSection.title}
+              title={selectedSection.title || "PowerPoint Presentation"}
               style={{ border: 'none' }}
-            >
-              <Box p={10} textAlign="center" mt={20}>
-                <Text fontSize="lg" fontWeight="bold" mb={4}>Unable to display PDF inline.</Text>
-                <Button as="a" href={baseUrl} target="_blank" colorScheme="purple" size="md">
-                  Open Document in New Tab
-                </Button>
-              </Box>
-            </iframe>
+            />
           </Box>
         </VStack>
       );
@@ -860,41 +1165,158 @@ export default function SinglePage() {
 
     if (selectedSection.type === 'quiz') {
       const attempts = enrollment?.quizAttempts || [];
+      const hasPassedQuiz = attempts.some(a => a.passed) || enrollment?.status === 'Completed';
+      const bestAttempt = attempts.filter(a => a.passed).sort((a, b) => b.score - a.score)[0];
+
       return (
-        <Box p={6} bg="white" borderRadius="2xl" border="1px solid" borderColor="purple.150" boxShadow="xl">
-          <Heading size="md" color="purple.950" mb={4}>📝 {selectedSection.title}</Heading>
-          <Quiz 
-            courseId={id} 
-            quizContent={selectedSection.content} 
-            onComplete={() => {
-              getSinglePageData(id);
-              setSelectedSection(res?.course?.sections[0]);
-            }}
-          />
+        <Box p={6} bg={surfaceBg} borderRadius="2xl" border="1px solid" borderColor={boxBorderColor} boxShadow={contentBoxShadow}>
+          <Heading size="md" color={textColor} mb={4} display="flex" alignItems="center" gap={2}>
+            <ClipboardList size={18} /> {selectedSection.title}
+          </Heading>
+          {hasPassedQuiz ? (
+            <Box
+              p={6}
+              borderRadius="2xl"
+              bg={attemptPassBg}
+              border="1px solid"
+              borderColor={attemptPassBorder}
+              textAlign="center"
+            >
+              <VStack spacing={3}>
+                <Flex
+                  w="48px"
+                  h="48px"
+                  borderRadius="full"
+                  bg="green.500"
+                  color="white"
+                  align="center"
+                  justify="center"
+                >
+                  <CheckCircle2 size={24} />
+                </Flex>
+                <Heading size="md" color={attemptPassText}>
+                  Final Assessment Completed
+                </Heading>
+                <Text fontSize="sm" color={subTextColor}>
+                  {bestAttempt
+                    ? `You passed this assessment with a score of ${bestAttempt.score}%.`
+                    : "You have successfully completed the final assessment for this course."}
+                </Text>
+                <Button
+                  mt={2}
+                  variant="crmPrimary"
+                  borderRadius="xl"
+                  leftIcon={<Award size={16} />}
+                  onClick={() => {
+                    const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
+                    window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${enrollment._id}?token=${token}`, '_blank');
+                  }}
+                >
+                  Download Certificate
+                </Button>
+              </VStack>
+            </Box>
+          ) : (
+            <Box textAlign="center" py={6}>
+              <Text fontSize="sm" color={subTextColor} mb={4}>
+                Complete the final certification quiz to finish this course and unlock your certificate.
+              </Text>
+              <Button
+                variant="crmPrimary"
+                size="md"
+                borderRadius="xl"
+                onClick={() => {
+                  if (isFinalQuizLocked) {
+                    toast({ title: "Quiz Locked", description: "Complete all modules.", status: "warning", duration: 3000 });
+                  } else {
+                    navigate(`/course/${id}/final-quiz`, {
+                      state: {
+                        quizContent: selectedSection.content || [],
+                        courseTitle: res?.course?.title || ''
+                      }
+                    });
+                  }
+                }}
+                isDisabled={!enrollment || isFinalQuizLocked}
+              >
+                {isFinalQuizLocked ? "Complete modules to unlock Quiz" : "Start Final Assessment"}
+              </Button>
+            </Box>
+          )}
           
           {attempts.length > 0 && (
-            <Box mt={6} borderTop="1px solid" borderColor="purple.100" pt={4}>
-              <Heading size="xs" color="purple.900" mb={3}>📊 Your Quiz Attempts History</Heading>
+            <Box mt={6} borderTop="1px solid" borderColor={boxBorderColor} pt={4}>
+              <Heading size="xs" color={transcriptHeading} mb={3} display="flex" alignItems="center" gap={1.5}>
+                <BarChart2 size={14} /> Your Quiz Attempts History
+              </Heading>
               <Stack spacing={2}>
                 {attempts.map((att, index) => {
                   const dateStr = att.attemptDate ? new Date(att.attemptDate).toLocaleDateString() : 'N/A';
+                  const hasDetails = Array.isArray(att.detailedAnswers) && att.detailedAnswers.length > 0;
                   return (
-                    <Flex key={index} justify="space-between" align="center" bg={att.passed ? "green.50" : "red.50"} p={3} borderRadius="lg" border="1px solid" borderColor={att.passed ? "green.200" : "red.200"}>
+                    <Flex
+                      key={index}
+                      justify="space-between"
+                      align="center"
+                      bg={att.passed ? attemptPassBg : attemptFailBg}
+                      p={3}
+                      borderRadius="lg"
+                      border="1px solid"
+                      borderColor={att.passed ? attemptPassBorder : attemptFailBorder}
+                      cursor={hasDetails ? "pointer" : "default"}
+                      _hover={hasDetails ? { opacity: 0.9 } : undefined}
+                      onClick={() => {
+                        if (!hasDetails) return;
+                        setSelectedAttempt({ ...att, attemptNumber: index + 1, dateStr });
+                        onAttemptModalOpen();
+                      }}
+                    >
                       <HStack>
-                        <Text fontSize="xs" fontWeight="bold" color={att.passed ? "green.700" : "red.700"}>
-                          Attempt #{index + 1}: {att.passed ? "Passed ✅" : "Failed ❌"}
-                        </Text>
-                        <Text fontSize="xs" color="gray.500">({dateStr})</Text>
+                        <HStack spacing={1.5} fontSize="xs" fontWeight="bold" color={att.passed ? attemptPassText : attemptFailText}>
+                          <Text>Attempt #{index + 1}: {att.passed ? "Passed" : "Failed"}</Text>
+                          {att.passed ? <CheckCircle2 size={14} /> : <XCircle size={14} />}
+                        </HStack>
+                        <Text fontSize="xs" color={subTextColor}>({dateStr})</Text>
                       </HStack>
-                      <Text fontSize="xs" fontWeight="extrabold" color={att.passed ? "green.800" : "red.800"}>
-                        {att.score}%
-                      </Text>
+                      <HStack spacing={3}>
+                        {hasDetails && (
+                          <Text fontSize="xs" fontWeight="700" color="purple.500">
+                            View Result
+                          </Text>
+                        )}
+                        <Text fontSize="xs" fontWeight="extrabold" color={att.passed ? attemptPassText : attemptFailText}>
+                          {att.score}%
+                        </Text>
+                      </HStack>
                     </Flex>
                   );
                 })}
               </Stack>
             </Box>
           )}
+
+          <Modal isOpen={isAttemptModalOpen} onClose={onAttemptModalClose} size="4xl" scrollBehavior="inside">
+            <ModalOverlay backdropFilter="blur(4px)" />
+            <ModalContent bg="app.bg" borderRadius="2xl">
+              <ModalHeader borderBottom="1px solid" borderColor="app.border">
+                <Flex justify="space-between" align="center" pr={6} wrap="wrap" gap={2}>
+                  <Text fontSize="md" fontWeight="800" color="app.text">
+                    Attempt #{selectedAttempt?.attemptNumber} Result ({selectedAttempt?.dateStr})
+                  </Text>
+                  <Badge colorScheme={selectedAttempt?.passed ? "green" : "red"} px={3} py={1} borderRadius="full">
+                    {selectedAttempt?.passed ? "Passed" : "Failed"} — {selectedAttempt?.score}%
+                  </Badge>
+                </Flex>
+              </ModalHeader>
+              <ModalCloseButton />
+              <ModalBody py={6}>
+                <QuizAttemptBreakdown
+                  detailedAnswers={selectedAttempt?.detailedAnswers || []}
+                  categoryLabel={res?.course?.title || "Final Quiz"}
+                />
+              </ModalBody>
+            </ModalContent>
+          </Modal>
         </Box>
       );
     }
@@ -927,83 +1349,271 @@ export default function SinglePage() {
   const completedNonQuizCount = nonQuizSections.filter(s => enrollment?.completedSections?.some(id => id.toString() === s._id.toString())).length;
   const isFinalQuizLocked = !isCreatorOrAdmin && !!enrollment && nonQuizSections.length > 0 && completedNonQuizCount < nonQuizSections.length;
 
+  const hasPassedCourseQuiz = !!(enrollment?.quizAttempts?.some(a => a.passed) || enrollment?.status === 'Completed');
   const allSectionsCount = res?.course?.sections?.length || 0;
-  const completedSectionsCount = enrollment?.completedSections?.length || 0;
+  const completedSectionsCount = (res?.course?.sections || []).filter(s =>
+    enrollment?.completedSections?.some(sid => sid.toString() === s._id.toString()) ||
+    (s.type === 'quiz' && hasPassedCourseQuiz)
+  ).length;
   const actualProgress = enrollment?.progress || (allSectionsCount > 0 ? Math.round((completedSectionsCount / allSectionsCount) * 100) : 0);
+  const sectionsList = res?.course?.sections || [];
+  const activeSectionIndex = selectedSection ? sectionsList.findIndex(s => s._id === selectedSection._id) : -1;
+
+  const canAccessSection = (sec) => {
+    if (!sec) return false;
+    const locked = (!isCreatorOrAdmin && res?.course?.isLocked) || (sec.type === 'quiz' && isFinalQuizLocked);
+    return (enrollment && !locked) || isCreatorOrAdmin;
+  };
 
   return (
-    <Box bg={pageBg} minH="100vh" pt={{ base: 20, md: 24 }} pb={20}>
-      
-      {/* OVERARCHING COURSE TITLE */}
-      <Box maxW="1600px" mx="auto" px={{ base: 4, md: 8, xl: 12 }} mb={6}>
-        <Heading size="2xl" color={textColor} fontWeight="900" letterSpacing="tight">
-          {res?.course?.title}
-        </Heading>
-      </Box>
+    <Box minH="100vh" w="full" pt={1} pb={12}>
+      <BackButton mb={4} />
+      {/* TOP COURSE HEADER BAR */}
+      <Box w="full" mb={5}>
+        <Box
+          bg={surfaceBg}
+          border="1px solid"
+          borderColor={boxBorderColor}
+          borderRadius="2xl"
+          p={{ base: 4, md: 5 }}
+          boxShadow="sm"
+        >
+          <Flex justify="space-between" align={{ base: "flex-start", lg: "center" }} direction={{ base: "column", lg: "row" }} gap={4}>
+            <Box minW={0} flex={1}>
+              <HStack spacing={2} mb={2} wrap="wrap">
+                {res?.course?.category && (
+                  <Badge colorScheme="purple" variant="subtle" px={2.5} py={0.5} borderRadius="full" fontSize="11px" fontWeight="700" textTransform="uppercase" letterSpacing="0.5px">
+                    {res.course.category}
+                  </Badge>
+                )}
+                <Badge colorScheme="gray" variant="subtle" px={2.5} py={0.5} borderRadius="full" fontSize="11px" fontWeight="600" display="inline-flex" alignItems="center" gap={1}>
+                  <Layers size={11} /> {allSectionsCount} {allSectionsCount === 1 ? "Module" : "Modules"}
+                </Badge>
+                <HStack spacing={1} fontSize="xs" color={subTextColor} ml={1}>
+                  <Calendar size={12} />
+                  <Text>Published {convertDateFormat(res?.course?.createdAt)}</Text>
+                </HStack>
+              </HStack>
 
-      <Flex maxW="1600px" mx="auto" px={{ base: 4, md: 8, xl: 12 }} direction={{ base: "column", xl: "row" }} gap={{ base: 8, xl: 12 }}>
-        
-        {/* LEFT COLUMN: Media & Course Info */}
-        <Box flex={4} w="full" minW={0} display="flex" flexDirection="column" gap={6}>
-          
-          {/* Dynamic Content Viewer (Video/PDF/Quiz) */}
-          <Box display={(!selectedSection && enrollment) ? "none" : "block"} borderRadius="2xl" overflow="hidden" boxShadow={contentBoxShadow}>
-            {renderContent()}
-          </Box>
+              <Heading size={{ base: "lg", md: "xl" }} color={textColor} fontWeight="800" letterSpacing="-0.5px" noOfLines={2}>
+                {res?.course?.title}
+              </Heading>
+            </Box>
 
-          {/* Instructor & Metadata (Seamless) */}
-          <Flex align="center" justify="space-between" wrap="wrap" gap={4} mt={2}>
-            <Flex align="center" gap={4}>
-              <Box w="50px" h="50px" borderRadius="full" overflow="hidden" border="2px solid" borderColor="purple.500">
-                <img src={`https://ui-avatars.com/api/?name=${res?.course?.teacher || 'Teacher'}&background=random`} alt={res?.course?.teacher} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              </Box>
-              <Box>
-                <Heading size="md" color={textColor} m={0}>{res?.course?.teacher}</Heading>
-                <Text fontSize="sm" color={subTextColor}>{res?.course?.category} Instructor</Text>
-              </Box>
-            </Flex>
-            
-            <HStack spacing={4}>
+            <HStack spacing={3} flexShrink={0} wrap="wrap">
+              {enrollment && (
+                <Box
+                  bg={subtleSurfaceBg}
+                  border="1px solid"
+                  borderColor={boxBorderColor}
+                  borderRadius="xl"
+                  px={4}
+                  py={2}
+                  minW="190px"
+                >
+                  <Flex justify="space-between" align="center" mb={1.5}>
+                    <Text fontSize="11px" fontWeight="700" color={subTextColor} textTransform="uppercase" letterSpacing="0.5px">
+                      Course Progress
+                    </Text>
+                    <Text fontSize="xs" fontWeight="800" color={actualProgress === 100 ? "green.500" : "purple.500"}>
+                      {actualProgress}%
+                    </Text>
+                  </Flex>
+                  <Progress
+                    value={actualProgress}
+                    size="xs"
+                    colorScheme={actualProgress === 100 ? "green" : "purple"}
+                    borderRadius="full"
+                  />
+                </Box>
+              )}
+
               {res?.course?.allowComments !== false && (
-                <Button onClick={onAiOpen} bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} borderRadius="full" size="sm" px={6}>
-                  💬 Discussion & FAQs
+                <Button
+                  onClick={onAiOpen}
+                  bgGradient="linear(to-r, purple.600, blue.600)"
+                  color="white"
+                  _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)", transform: "translateY(-1px)" }}
+                  borderRadius="xl"
+                  size="md"
+                  px={5}
+                  fontWeight="700"
+                  boxShadow="sm"
+                  leftIcon={<MessageSquare size={15} />}
+                >
+                  Discussion & FAQs
                 </Button>
               )}
-              {enrollment ? (
-                <Badge colorScheme="green" px={3} py={1} borderRadius="full" fontSize="xs" fontWeight="bold">
-                  Progress: {actualProgress}%
-                </Badge>
-              ) : !isCreatorOrAdmin ? (
-                <Button colorScheme="purple" variant="solid" borderRadius="full" size="sm" px={6} onClick={handleEnroll} isLoading={loading}>
+
+              {!enrollment && !isCreatorOrAdmin && (
+                <Button
+                  colorScheme="purple"
+                  variant="solid"
+                  borderRadius="xl"
+                  size="md"
+                  px={6}
+                  fontWeight="700"
+                  onClick={handleEnroll}
+                  isLoading={loading}
+                >
                   Enroll Now
                 </Button>
-              ) : null}
+              )}
             </HStack>
           </Flex>
+        </Box>
+      </Box>
 
-          {/* Description & Details */}
-          <Box mt={2}>
-            <Text fontSize="md" color={subTextColor} lineHeight="1.8" whiteSpace="pre-wrap" maxW="1000px">
-              {res?.course?.description}
-            </Text>
-            <HStack fontSize="sm" color={subTextColor} mt={4} spacing={6}>
-              <Text>📅 Published: {convertDateFormat(res?.course?.createdAt)}</Text>
-              <Text>📚 {res?.course?.sections?.length || 0} Modules</Text>
-            </HStack>
+      {/* 2-COLUMN STUDIO GRID */}
+      <Grid
+        w="full"
+        templateColumns={{ base: "1fr", xl: "minmax(0, 1fr) 340px" }}
+        gap={5}
+        alignItems="start"
+      >
+        {/* LEFT COLUMN: Media Stage & Course Overview */}
+        <Box minW={0} display="flex" flexDirection="column" gap={6}>
+          
+          {/* Media Stage Card */}
+          <Box
+            display={(!selectedSection && enrollment) ? "none" : "block"}
+            bg={surfaceBg}
+            border="1px solid"
+            borderColor={boxBorderColor}
+            borderRadius="2xl"
+            overflow="hidden"
+            boxShadow="md"
+          >
+            {/* Active Module Bar */}
+            {selectedSection && (
+              <Flex
+                px={{ base: 4, md: 6 }}
+                py={3.5}
+                borderBottom="1px solid"
+                borderColor={boxBorderColor}
+                bg={subtleSurfaceBg}
+                justify="space-between"
+                align="center"
+                gap={3}
+                wrap="wrap"
+              >
+                <HStack spacing={3} minW={0} flex={1}>
+                  <Badge colorScheme="purple" variant="solid" borderRadius="md" px={2} py={0.5} fontSize="11px" fontWeight="700">
+                    Module {activeSectionIndex + 1} of {allSectionsCount}
+                  </Badge>
+                  <Text fontWeight="700" fontSize="sm" color={textColor} isTruncated>
+                    {selectedSection.title}
+                  </Text>
+                </HStack>
+
+                <HStack spacing={2} flexShrink={0}>
+                  {selectedSection.type === 'video' && Boolean(selectedSection.transcript && selectedSection.transcript.trim()) && (
+                    <Button
+                      size="xs"
+                      variant={showTranscript ? "solid" : "outline"}
+                      colorScheme="purple"
+                      borderRadius="lg"
+                      leftIcon={<Mic size={13} />}
+                      onClick={toggleTranscript}
+                    >
+                      {showTranscript ? "Hide Transcript" : "Show Transcript"}
+                    </Button>
+                  )}
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    borderRadius="lg"
+                    leftIcon={<ChevronLeft size={14} />}
+                    isDisabled={activeSectionIndex <= 0}
+                    onClick={() => {
+                      const prevSec = sectionsList[activeSectionIndex - 1];
+                      if (canAccessSection(prevSec)) setSelectedSection(prevSec);
+                    }}
+                  >
+                    Prev
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    borderRadius="lg"
+                    rightIcon={<ChevronRight size={14} />}
+                    isDisabled={activeSectionIndex < 0 || activeSectionIndex >= sectionsList.length - 1}
+                    onClick={() => {
+                      const nextSec = sectionsList[activeSectionIndex + 1];
+                      if (canAccessSection(nextSec)) {
+                        setSelectedSection(nextSec);
+                      } else if (nextSec?.type === 'quiz' && isFinalQuizLocked) {
+                        toast({ title: "Quiz Locked", description: "Complete all other modules first.", status: "warning", duration: 3000 });
+                      }
+                    }}
+                  >
+                    Next
+                  </Button>
+                </HStack>
+              </Flex>
+            )}
+
+            <Box p={selectedSection?.type === 'video' ? 0 : { base: 3, md: 5 }} bg={selectedSection?.type === 'video' ? "#0B0F19" : "transparent"}>
+              {renderContent()}
+            </Box>
           </Box>
 
+          {/* Course Overview & Instructor Card */}
+          <Box
+            bg={surfaceBg}
+            border="1px solid"
+            borderColor={boxBorderColor}
+            borderRadius="2xl"
+            p={{ base: 5, md: 6 }}
+            boxShadow="sm"
+          >
+            <Flex align="center" justify="space-between" wrap="wrap" gap={4} pb={5} borderBottom="1px solid" borderColor={boxBorderColor}>
+              <Flex align="center" gap={3.5}>
+                <Box w="48px" h="48px" borderRadius="full" overflow="hidden" border="2px solid" borderColor="purple.500" flexShrink={0}>
+                  <img src={`https://ui-avatars.com/api/?name=${res?.course?.teacher || 'Teacher'}&background=6B46C1&color=fff`} alt={res?.course?.teacher} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </Box>
+                <Box>
+                  <Text fontSize="xs" fontWeight="700" color="purple.500" textTransform="uppercase" letterSpacing="0.5px">
+                    Course Instructor
+                  </Text>
+                  <Heading size="sm" color={textColor} mt={0.5}>{res?.course?.teacher}</Heading>
+                  <Text fontSize="xs" color={subTextColor}>{res?.course?.category} Instructor</Text>
+                </Box>
+              </Flex>
+
+              <HStack spacing={3} fontSize="xs" color={subTextColor}>
+                <HStack spacing={1.5} bg={subtleSurfaceBg} px={3} py={1.5} borderRadius="lg" border="1px solid" borderColor={boxBorderColor}>
+                  <Calendar size={13} />
+                  <Text fontWeight="600">Published: {convertDateFormat(res?.course?.createdAt)}</Text>
+                </HStack>
+                <HStack spacing={1.5} bg={subtleSurfaceBg} px={3} py={1.5} borderRadius="lg" border="1px solid" borderColor={boxBorderColor}>
+                  <BookOpen size={13} />
+                  <Text fontWeight="600">{allSectionsCount} Modules</Text>
+                </HStack>
+              </HStack>
+            </Flex>
+
+            <Box pt={5}>
+              <Text fontSize="xs" fontWeight="800" color={subTextColor} textTransform="uppercase" letterSpacing="0.6px" mb={2}>
+                About This Course
+              </Text>
+              <Text fontSize="sm" color={textColor} lineHeight="1.8" whiteSpace="pre-wrap">
+                {res?.course?.description || "No course description provided."}
+              </Text>
+            </Box>
+          </Box>
         </Box>
 
-        {/* RIGHT COLUMN: Interaction & Playlist */}
-        <Box flex={1} w="full" minW={{ xl: "320px" }} maxW={{ xl: "380px" }} display="flex" flexDirection="column" gap={8}>
+        {/* RIGHT COLUMN: Sticky Curriculum Sidebar & Discussion Drawer */}
+        <Box position={{ xl: "sticky" }} top="88px" display="flex" flexDirection="column" gap={6}>
           
           {/* Discussion Drawer */}
           <Drawer isOpen={isAiOpen} placement="right" onClose={onAiClose} size="md">
             <DrawerOverlay backdropFilter="blur(4px)" />
             <DrawerContent bg={pageBg}>
               <DrawerCloseButton />
-              <DrawerHeader borderBottomWidth="1px" borderColor={boxBorderColor} color={textColor}>
-                💬 Live Discussion & FAQs
+              <DrawerHeader borderBottomWidth="1px" borderColor={boxBorderColor} color={textColor} display="flex" alignItems="center" gap={2}>
+                <MessageSquare size={18} /> Live Discussion & FAQs
               </DrawerHeader>
               <DrawerBody p={0} display="flex" flexDirection="column">
                 <Flex direction="column" h="100%" bg={chatBgColor} overflow="hidden">
@@ -1031,16 +1641,17 @@ export default function SinglePage() {
                                 <img src={msg.isAiResponse ? "https://ui-avatars.com/api/?name=AI+Tutor&background=6B46C1&color=fff" : `https://ui-avatars.com/api/?name=${msg.userName}&background=random`} alt="Avatar" />
                               </Box>
                               <Box flex={1}>
-                                <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>
-                                  {msg.isAiResponse ? "🤖 AI Tutor" : msg.userName}
+                                <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5} display="flex" alignItems="center" gap={1}>
+                                  {msg.isAiResponse ? <><Bot size={13} /> AI Tutor</> : msg.userName}
                                 </Text>
                                 <Box fontSize="sm" color={subTextColor} lineHeight="1.5" dangerouslySetInnerHTML={{ __html: msg.message }} />
                                 
                                 <HStack spacing={4} mt={2} fontSize="xs" color="purple.400">
                                   {!msg.isAiResponse && (
-                                    <Text cursor="pointer" fontWeight="bold" onClick={() => setReplyingToId(msg._id)}>
-                                      ↩ Reply
-                                    </Text>
+                                    <HStack spacing={1} cursor="pointer" fontWeight="bold" onClick={() => setReplyingToId(msg._id)}>
+                                      <CornerDownRight size={12} />
+                                      <Text>Reply</Text>
+                                    </HStack>
                                   )}
                                   {replyCount > 0 && (
                                     <Text cursor="pointer" fontWeight="bold" onClick={() => setExpandedReplies(prev => ({ ...prev, [msg._id]: !isExpanded }))}>
@@ -1095,8 +1706,8 @@ export default function SinglePage() {
                                       <img src={reply.isAiResponse ? "https://ui-avatars.com/api/?name=AI+Tutor&background=6B46C1&color=fff" : `https://ui-avatars.com/api/?name=${reply.userName}&background=random`} alt="Avatar" />
                                     </Box>
                                     <Box>
-                                      <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>
-                                        {reply.isAiResponse ? "🤖 AI Tutor" : reply.userName}
+                                      <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5} display="flex" alignItems="center" gap={1}>
+                                        {reply.isAiResponse ? <><Bot size={13} /> AI Tutor</> : reply.userName}
                                       </Text>
                                       <Box fontSize="xs" color={subTextColor} lineHeight="1.4" dangerouslySetInnerHTML={{ __html: reply.message }} />
                                     </Box>
@@ -1114,7 +1725,7 @@ export default function SinglePage() {
                             <Icon as={FaBrain} color="white" w={4} h={4} />
                           </Box>
                           <Box>
-                            <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5}>🤖 AI Tutor</Text>
+                            <Text fontSize="xs" color={textColor} fontWeight="bold" mb={0.5} display="flex" alignItems="center" gap={1}><Bot size={13} /> AI Tutor</Text>
                             <HStack spacing={1} mt={1}>
                               <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0s' }} />
                               <Box w="6px" h="6px" bg="purple.400" borderRadius="full" className="pulse-animation" style={{ animationDelay: '0.2s' }} />
@@ -1165,27 +1776,51 @@ export default function SinglePage() {
             </DrawerContent>
           </Drawer>
 
-          {/* Seamless Curriculum Playlist */}
-          <Box>
-            <Heading size="md" mb={4} color={textColor}>Course Playlist</Heading>
-            <Stack spacing={2} maxH={{ base: "300px", xl: "400px" }} overflowY="auto" pr={2} sx={{ '&::-webkit-scrollbar': { width: '0px' } }}>
+          {/* Structured Curriculum Sidebar Card */}
+          <Box
+            bg={surfaceBg}
+            border="1px solid"
+            borderColor={boxBorderColor}
+            borderRadius="2xl"
+            boxShadow="sm"
+            overflow="hidden"
+          >
+            <Box p={5} borderBottom="1px solid" borderColor={boxBorderColor} bg={subtleSurfaceBg}>
+              <Flex justify="space-between" align="center" mb={2}>
+                <Heading size="sm" color={textColor} fontWeight="800">Course Curriculum</Heading>
+                <Badge colorScheme={actualProgress === 100 ? "green" : "purple"} variant="subtle" borderRadius="full" px={2.5} py={0.5} fontSize="11px" fontWeight="700">
+                  {completedSectionsCount}/{allSectionsCount} Done
+                </Badge>
+              </Flex>
+              <Progress
+                value={actualProgress}
+                size="xs"
+                colorScheme={actualProgress === 100 ? "green" : "purple"}
+                borderRadius="full"
+              />
+            </Box>
+
+            <Stack spacing={1.5} p={3} maxH={{ base: "320px", xl: "460px" }} overflowY="auto">
               {res?.course?.sections?.map((section, index) => {
-                const isCompleted = enrollment?.completedSections?.some(id => id.toString() === section._id.toString());
+                const isCompleted =
+                  enrollment?.completedSections?.some(id => id.toString() === section._id.toString()) ||
+                  (section.type === 'quiz' && hasPassedCourseQuiz);
                 const isThisSectionLocked = (!isCreatorOrAdmin && res?.course?.isLocked) || (section.type === 'quiz' && isFinalQuizLocked);
+                const isActive = selectedSection?._id === section._id;
 
                 return (
                   <Flex 
-                    key={index} 
+                    key={section._id || index} 
                     p={3}
                     borderRadius="xl"
                     cursor={((enrollment && !isThisSectionLocked) || isCreatorOrAdmin) ? "pointer" : "not-allowed"}
-                    bg={selectedSection?._id === section._id ? playlistActiveBg : playlistBg}
-                    _hover={(enrollment && !isThisSectionLocked) ? { bg: playlistHoverBg } : {}}
-                    transition="all 0.2s"
+                    bg={isActive ? playlistActiveBg : "transparent"}
+                    _hover={((enrollment && !isThisSectionLocked) || isCreatorOrAdmin) ? { bg: isActive ? playlistActiveBg : playlistHoverBg } : {}}
+                    transition="all 0.15s ease"
                     align="center" 
-                    gap={4}
-                    border={selectedSection?._id === section._id ? "2px solid" : "1px solid"}
-                    borderColor={selectedSection?._id === section._id ? "purple.400" : "transparent"}
+                    gap={3}
+                    border="1px solid"
+                    borderColor={isActive ? "purple.400" : "transparent"}
                     onClick={() => {
                       if (((enrollment && !isThisSectionLocked) || isCreatorOrAdmin)) {
                         setSelectedSection(section);
@@ -1194,53 +1829,123 @@ export default function SinglePage() {
                       }
                     }}
                   >
-                    <Box 
-                      w="40px" h="40px" 
+                    <Flex
+                      w="36px" h="36px" 
                       borderRadius="lg" 
-                      bg={isThisSectionLocked ? lockedBgColor : (isCompleted ? "green.500" : defaultIconBg)} 
-                      display="flex" alignItems="center" justifyContent="center" flexShrink={0}
+                      bg={isThisSectionLocked ? lockedBgColor : (isCompleted ? "green.500" : (isActive ? "purple.600" : defaultIconBg))}
+                      color={isThisSectionLocked ? subTextColor : (isCompleted || isActive ? "white" : defaultIconColor)}
+                      align="center"
+                      justify="center"
+                      flexShrink={0}
                     >
-                      <Icon 
-                        as={isThisSectionLocked ? FaLock : (isCompleted ? FaCheckCircle : (section.type === 'video' ? FaPlayCircle : FaFilePdf))} 
-                        color={isThisSectionLocked ? subTextColor : (isCompleted ? "white" : defaultIconColor)} 
-                      />
-                    </Box>
-                    <Box flex={1} overflow="hidden">
+                      {isThisSectionLocked ? (
+                        <Icon as={FaLock} w={3.5} h={3.5} />
+                      ) : isCompleted ? (
+                        <CheckCircle2 size={16} />
+                      ) : section.type === 'video' ? (
+                        <Play size={15} />
+                      ) : section.type === 'quiz' ? (
+                        <ClipboardList size={15} />
+                      ) : section.type === 'powerpoint' ? (
+                        <Presentation size={15} />
+                      ) : (
+                        <FileText size={15} />
+                      )}
+                    </Flex>
+                    <Box flex={1} minW={0}>
+                      <HStack spacing={1.5} mb={0.5}>
+                        <Text fontSize="10px" fontWeight="800" color={isActive ? "purple.500" : subTextColor} textTransform="uppercase">
+                          {String(index + 1).padStart(2, '0')} · {capitalizeFirstLetter(section.type)}
+                        </Text>
+                      </HStack>
                       <Text 
-                        fontWeight="bold" 
+                        fontWeight={isActive ? "700" : "600"} 
                         fontSize="sm"
                         isTruncated
-                        textDecoration={isCompleted ? "line-through" : "none"}
                         color={isThisSectionLocked ? subTextColor : textColor}
                       >
                         {section.title}
                       </Text>
-                      <Text fontSize="xs" color={subTextColor}>{capitalizeFirstLetter(section.type)}</Text>
                     </Box>
+                    {(() => {
+                      if (section.type === 'documentation' || section.type === 'powerpoint') {
+                        const pct = isCompleted ? 100 : 0;
+                        return (
+                          <Badge
+                            colorScheme={isCompleted ? "green" : "gray"}
+                            variant="subtle"
+                            borderRadius="full"
+                            px={2}
+                            py={0.5}
+                            fontSize="10px"
+                            fontWeight="700"
+                            flexShrink={0}
+                          >
+                            {pct}%
+                          </Badge>
+                        );
+                      }
+                      if (section.type === 'video') {
+                        const vp = enrollment?.videoPositions?.find(
+                          v => v.sectionId?.toString() === section._id?.toString()
+                        );
+                        const totalSec = Math.round(vp?.duration || 0);
+                        const watchedSec = Math.round(vp?.position || 0);
+                        let pct = 0;
+                        if (isCompleted) {
+                          pct = 100;
+                        } else if (totalSec > 0) {
+                          pct = Math.min(99, Math.round((watchedSec / totalSec) * 100));
+                        }
+                        return (
+                          <Badge
+                            colorScheme={isCompleted ? "green" : (pct > 0 ? "purple" : "gray")}
+                            variant="subtle"
+                            borderRadius="full"
+                            px={2}
+                            py={0.5}
+                            fontSize="10px"
+                            fontWeight="700"
+                            flexShrink={0}
+                          >
+                            {pct}%
+                          </Badge>
+                        );
+                      }
+                      return null;
+                    })()}
                   </Flex>
                 );
               })}
             </Stack>
 
-            {/* Quiz Trigger under Playlist */}
-            <Box mt={4}>
+            {/* Quiz / Certificate Footer Action */}
+            <Box p={4} borderTop="1px solid" borderColor={boxBorderColor} bg={subtleSurfaceBg}>
               {enrollment?.status === 'Completed' ? (
-                <Button w="full" colorScheme="green" borderRadius="full" size="sm" onClick={() => {
+                <Button w="full" colorScheme="green" borderRadius="xl" size="md" fontWeight="700" leftIcon={<Award size={16} />} onClick={() => {
                   const token = userStore?.token || JSON.parse(localStorage.getItem('user'))?.token;
                   window.open(`${process.env.REACT_APP_API_URL}/api/certificates/${enrollment._id}?token=${token}`, '_blank');
                 }}>
-                  Download Certificate 🎉
+                  Download Certificate
                 </Button>
               ) : (
                 <VStack spacing={2} w="full">
                   {!res?.course?.sections?.find(s => s.type === 'quiz') ? (
-                    <Button colorScheme="purple" variant="outline" w="full" size="sm" borderRadius="full" isDisabled={!enrollment || isGeneratingQuiz} isLoading={isGeneratingQuiz} onClick={handleGenerateQuiz}>
+                    <Button colorScheme="purple" variant="outline" w="full" size="md" borderRadius="xl" fontWeight="700" isDisabled={!enrollment || isGeneratingQuiz} isLoading={isGeneratingQuiz} onClick={handleGenerateQuiz}>
                       {enrollment ? "Generate Final Assessment" : "Enroll to access Quiz"}
                     </Button>
                   ) : (
-                    <Button bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} w="full" size="sm" borderRadius="full" isDisabled={!enrollment || isFinalQuizLocked} onClick={() => {
+                    <Button bgGradient="linear(to-r, purple.600, blue.600)" color="white" _hover={{ bgGradient: "linear(to-r, purple.700, blue.700)" }} w="full" size="md" borderRadius="xl" fontWeight="700" isDisabled={!enrollment || isFinalQuizLocked} onClick={() => {
                       if (isFinalQuizLocked) toast({ title: "Quiz Locked", description: "Complete all modules.", status: "warning", duration: 3000 });
-                      else setShowQuiz(true);
+                      else {
+                        const quizSection = res?.course?.sections?.find(s => s.type === 'quiz');
+                        navigate(`/course/${id}/final-quiz`, {
+                          state: {
+                            quizContent: quizSection?.content || [],
+                            courseTitle: res?.course?.title || ''
+                          }
+                        });
+                      }
                     }}>
                       {isFinalQuizLocked ? "Complete modules to unlock Quiz" : "Take Final Quiz"}
                     </Button>
@@ -1251,7 +1956,7 @@ export default function SinglePage() {
           </Box>
 
         </Box>
-      </Flex>
+      </Grid>
 
       {/* Horizontal Recommended Courses */}
       {recommendedCourses && recommendedCourses.length > 0 && (
@@ -1266,14 +1971,17 @@ export default function SinglePage() {
             {recommendedCourses.map((c, i) => (
               <Box 
                 key={i} 
-                minW={{ base: "280px", md: "320px" }} 
+                w={{ base: "280px", md: "320px" }}
+                minW={{ base: "280px", md: "320px" }}
+                maxW={{ base: "280px", md: "320px" }}
+                flexShrink={0}
                 cursor="pointer" 
                 onClick={() => navigate(`/course/${c._id}`)}
                 role="group"
               >
-                <Box h="180px" borderRadius="2xl" overflow="hidden" position="relative" mb={3}>
+                <Box w="100%" h="180px" borderRadius="2xl" overflow="hidden" position="relative" mb={3}>
                   {c.thumbnail || c.img ? (
-                    <img src={c.thumbnail || c.img} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.3s' }} className="course-image" />
+                    <img src={c.thumbnail || c.img} alt={c.title} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', transition: 'transform 0.3s' }} className="course-image" />
                   ) : (
                     <Flex 
                       w="full" h="full" 
@@ -1381,9 +2089,10 @@ export default function SinglePage() {
                   _focus={{ borderColor: "purple.500", boxShadow: "0 0 0 1px #6B46C1" }}
                 />
                 {otpError && (
-                  <Text fontSize="xs" fontWeight="700" color="red.500" mt={2} textAlign="center">
-                    ⚠️ {otpError}
-                  </Text>
+                  <HStack fontSize="xs" fontWeight="700" color="red.500" mt={2} justify="center" spacing={1}>
+                    <AlertTriangle size={14} />
+                    <Text>{otpError}</Text>
+                  </HStack>
                 )}
               </FormControl>
             </VStack>

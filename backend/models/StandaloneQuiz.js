@@ -7,11 +7,11 @@ const questionSchema = new mongoose.Schema({
   options: {
     A: { type: String, required: true },
     B: { type: String, required: true },
-    C: { type: String, required: true },
-    D: { type: String, required: true }
+    C: { type: String, default: '' },
+    D: { type: String, default: '' }
   },
   correctAnswer: { type: String, required: true, enum: ['Option A', 'Option B', 'Option C', 'Option D'] },
-  explanation: { type: String, required: true }
+  explanation: { type: String, default: '' }
 });
 
 const standaloneQuizSchema = new mongoose.Schema({

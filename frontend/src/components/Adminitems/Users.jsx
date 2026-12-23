@@ -10,7 +10,9 @@ import {
   Select,
   Text,
   VStack,
+  HStack,
   Badge,
+  Progress,
   useColorModeValue,
   Modal,
   ModalOverlay,
@@ -30,18 +32,19 @@ import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
 import { AddIcon, EditIcon } from "@chakra-ui/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { Select as AntSelect, Table as AntTable, Dropdown as AntDropdown, Tag as AntTag } from "antd";
-import { MoreVertical, Edit3, Trash2, BarChart2 } from "lucide-react";
+import { MoreVertical, Edit3, Trash2, BarChart2, Users as UsersIcon } from "lucide-react";
+import PageHeader from "../shared/PageHeader";
 import convertDateFormat, {
   deleteUsers,
   getUser,
 } from "../../Redux/AdminReducer/action";
-import Pagination from "./Pagination";
 import AdminNavTop from "../AdminNavTop";
 import { useModalToast } from "../../context/GlobalModalToast";
 import AddUser from "./AddUser";
 import EditUser from "./EditUsers";
 
 const ROLE_COLORS = {
+  super_admin: "gold",
   admin: "red",
   instructor: "purple",
   employee: "blue",
@@ -54,14 +57,15 @@ const Users = () => {
   const store = useSelector((store) => store.AdminReducer.users);
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { toast, confirm, prompt } = useModalToast();
+  const { toast, confirm } = useModalToast();
   const [page, setPage] = useState(1);
+  const [tablePage, setTablePage] = useState(1);
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState("");
   const [companies, setCompanies] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
-  const limit = 4;
+  const limit = 10;
 
   const { isOpen: isLnaOpen, onOpen: onLnaOpen, onClose: onLnaClose } = useDisclosure();
   const { isOpen: isAddOpen, onOpen: onAddOpen, onClose: onAddClose } = useDisclosure();
@@ -101,6 +105,7 @@ const Users = () => {
   };
 
   useEffect(() => {
+    setTablePage(1);
     dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole));
   }, [page, search, order, selectedCompany, selectedRole, dispatch]);
 
@@ -122,48 +127,20 @@ const Users = () => {
   }, [userRole]);
 
   const handleDelete = async (id, name, role) => {
-    let keepCourses = false;
-    const lowerRole = role ? role.toLowerCase() : '';
-    
-    if (lowerRole === 'instructor' || lowerRole === 'teacher') {
-      const action = await prompt({
-        title: `Delete ${name}`,
-        description: "Type 'keep' to delete the user but KEEP their courses.\nType 'erase' to completely ERASE the user AND their courses.",
-        placeholder: "keep or erase",
-        confirmText: "Proceed",
-        status: "warning",
-      });
-      
-      if (action && action.trim().toLowerCase() === 'keep') {
-        keepCourses = true;
-      } else if (action && action.trim().toLowerCase() === 'erase') {
-        keepCourses = false;
-      } else {
-        return; // Abort deletion
-      }
-    } else {
-      const confirmed = await confirm({
-        title: "Delete User",
-        description: `Are you sure you want to completely erase ${name} and their enrollments?`,
-        confirmText: "Delete",
-        status: "warning",
-      });
-      if (!confirmed) return;
-    }
+    const confirmed = await confirm({
+      title: `Delete ${name}`,
+      description: `Are you sure you want to delete ${name}?`,
+      confirmText: "Yes",
+      cancelText: "No",
+      status: "warning",
+    });
+    if (!confirmed) return;
 
-    dispatch(deleteUsers(id, keepCourses));
+    dispatch(deleteUsers(id, false));
     toast({ title: `${name} Deleted`, description: "User and associated data will be removed.", status: "success", duration: 3000 });
   };
 
-  const handlePageChange = (page) => {
-    setPage(page);
-  };
-
-  const count = 2;
-
-  const handlePageButton = (val) => {
-    setPage((prev) => prev + val);
-  };
+  // Pagination is handled client-side by AntTable (default pageSize: 10)
 
   const normalizeRole = (role) => {
     if (role === "teacher") return "instructor";
@@ -181,16 +158,22 @@ const Users = () => {
   return (
     <Box mx="auto" w="100%" bg={bgMain} color={textMain}>
       <Box>
-        <AdminNavTop handleSearch={handleSearch} />
+        <PageHeader
+          icon={<UsersIcon size={22} />}
+          title="Employee Management"
+          subtitle="Manage employees, instructors, roles, and track course progress."
+          mb={5}
+        />
+        <AdminNavTop handleSearch={handleSearch} placeholder="Search employees..." />
         <Box>
           <Flex
             align="center"
-            justify="space-between"
+            justify="end"
             flexWrap="wrap"
             gap={4}
             my={4}
           >
-            <Text fontWeight="bold" fontSize="lg" color={textMain}>Employee Management</Text>
+    
             <Flex gap={3} flexWrap="wrap" align="center">
               {userRole === "super_admin" && (
                 <AntSelect
@@ -214,6 +197,7 @@ const Users = () => {
                   { value: "employee", label: "Employee" },
                   { value: "instructor", label: "Instructor" },
                   { value: "admin", label: "Admin" },
+                  { value: "super_admin", label: "Super Admin" },
                 ]}
               />
               <AntSelect
@@ -233,18 +217,24 @@ const Users = () => {
           </Flex>
           <Box
             w="100%"
+            minW={0}
             bg="app.surface"
             borderRadius="2xl"
             border="1px solid"
             borderColor="app.border"
-            overflow="hidden"
+            overflowX="auto"
             boxShadow="sm"
             mb={4}
           >
             <AntTable
               rowKey="_id"
               dataSource={store || []}
-              pagination={false}
+              pagination={{
+                current: tablePage,
+                pageSize: 10,
+                showSizeChanger: false,
+                onChange: (p) => setTablePage(p),
+              }}
               scroll={{ x: 900 }}
               locale={{ emptyText: "No employees found." }}
               columns={[
@@ -260,15 +250,16 @@ const Users = () => {
                 {
                   title: "Role",
                   key: "role",
-                  width: 120,
+                  width: 140,
                   render: (_, el) => {
                     const displayRole = normalizeRole(el.role);
+                    const label = displayRole === "super_admin" ? "Super Admin" : displayRole;
                     return (
                       <AntTag
                         color={ROLE_COLORS[displayRole] || "default"}
                         style={{ display: "inline-flex", alignItems: "center", borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 10px", textTransform: "capitalize" }}
                       >
-                        {displayRole}
+                        {label}
                       </AntTag>
                     );
                   },
@@ -393,52 +384,107 @@ const Users = () => {
               ]}
             />
           </Box>
-          <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
-            <Button
-              variant="crmSecondary"
-              size="sm"
-              isDisabled={page <= 1}
-              onClick={() => handlePageButton(-1)}
-            >
-              Prev
-            </Button>
-            <Pagination
-              totalCount={count}
-              current_page={page}
-              handlePageChange={handlePageChange}
-            />
-            <Button
-              variant="crmSecondary"
-              size="sm"
-              isDisabled={page >= count}
-              onClick={() => handlePageButton(1)}
-            >
-              Next
-            </Button>
-        </Box>
       </Box>
       </Box>
 
       {/* LNA Results Modal */}
-      <Modal isOpen={isLnaOpen} onClose={onLnaClose} isCentered>
-        <ModalOverlay />
-        <ModalContent borderRadius="xl">
-          <ModalHeader>LNA Results: {activeLnaUser}</ModalHeader>
+      <Modal isOpen={isLnaOpen} onClose={onLnaClose} size="lg" scrollBehavior="inside" isCentered>
+        <ModalOverlay backdropFilter="blur(4px)" />
+        <ModalContent borderRadius="2xl" bg={cardBg} color={textMain}>
+          <ModalHeader borderBottom="1px solid" borderColor={cardBorder}>
+            LNA Results: {activeLnaUser}
+          </ModalHeader>
           <ModalCloseButton />
-          <ModalBody pb={6}>
+          <ModalBody py={5}>
             {isLoadingLna ? (
-              <Flex justify="center" p={4}><Spinner color="purple.500" /></Flex>
+              <Flex justify="center" p={6}><Spinner color="purple.500" /></Flex>
             ) : lnaLogs.length === 0 ? (
-              <Text color="gray.500">This employee has not submitted an LNA survey yet.</Text>
+              <Text color={textSub} fontSize="sm">This employee has not submitted an LNA survey or quiz yet.</Text>
             ) : (
-              <Box>
-                <Text fontWeight="bold" mb={2} color="purple.600">Selected Struggles & Interests:</Text>
-                <UnorderedList spacing={2}>
-                  {lnaLogs.map((log, idx) => (
-                    <ListItem key={idx} fontWeight="500">{log.topic}</ListItem>
-                  ))}
-                </UnorderedList>
-              </Box>
+              (() => {
+                const quizMap = {};
+                const surveyTopics = new Set();
+
+                lnaLogs.forEach((log) => {
+                  const topic = log.topic || "General";
+                  if (log.source === "StandaloneQuiz") {
+                    if (!quizMap[topic]) {
+                      quizMap[topic] = { totalScore: 0, count: 0 };
+                    }
+                    quizMap[topic].totalScore += Number(log.score || 0);
+                    quizMap[topic].count += 1;
+                  } else {
+                    surveyTopics.add(topic);
+                  }
+                });
+
+                const quizEntries = Object.entries(quizMap).map(([topic, data]) => ({
+                  topic,
+                  count: data.count,
+                  avgScore: Math.round(data.totalScore / data.count),
+                }));
+
+                return (
+                  <VStack spacing={6} align="stretch">
+                    {quizEntries.length > 0 && (
+                      <Box>
+                        <Text fontWeight="800" fontSize="xs" textTransform="uppercase" letterSpacing="0.5px" color={textSub} mb={3}>
+                          LNA Quiz Topic Performance
+                        </Text>
+                        <VStack spacing={3} align="stretch">
+                          {quizEntries.map((item) => {
+                            const scheme = item.avgScore >= 80 ? "green" : item.avgScore >= 50 ? "orange" : "red";
+                            return (
+                              <Box
+                                key={item.topic}
+                                p={3.5}
+                                borderRadius="xl"
+                                bg={tableHeaderBg}
+                                border="1px solid"
+                                borderColor={cardBorder}
+                              >
+                                <Flex justify="space-between" align="center" mb={1.5}>
+                                  <HStack spacing={2}>
+                                    <Text fontWeight="700" fontSize="sm" color={textMain}>
+                                      {item.topic}
+                                    </Text>
+                                    <Badge borderRadius="full" fontSize="10px" colorScheme="purple" variant="subtle">
+                                      {item.count} {item.count === 1 ? "question" : "questions"}
+                                    </Badge>
+                                  </HStack>
+                                  <Text fontWeight="800" fontSize="sm" color={`${scheme}.500`}>
+                                    {item.avgScore}%
+                                  </Text>
+                                </Flex>
+                                <Progress value={item.avgScore} size="xs" colorScheme={scheme} borderRadius="full" />
+                              </Box>
+                            );
+                          })}
+                        </VStack>
+                      </Box>
+                    )}
+
+                    {surveyTopics.size > 0 && (
+                      <Box>
+                        <Text fontWeight="800" fontSize="xs" textTransform="uppercase" letterSpacing="0.5px" color={textSub} mb={3}>
+                          Selected Struggles & Interests
+                        </Text>
+                        <Flex wrap="wrap" gap={2}>
+                          {Array.from(surveyTopics).map((topic) => (
+                            <AntTag
+                              key={topic}
+                              color="purple"
+                              style={{ borderRadius: 8, fontSize: 12, fontWeight: 600, padding: "4px 10px", margin: 0 }}
+                            >
+                              {topic}
+                            </AntTag>
+                          ))}
+                        </Flex>
+                      </Box>
+                    )}
+                  </VStack>
+                );
+              })()
             )}
           </ModalBody>
         </ModalContent>

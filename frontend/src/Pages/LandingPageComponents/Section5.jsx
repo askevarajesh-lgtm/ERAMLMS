@@ -1,6 +1,7 @@
 import { Flex, Grid, Text, Box, Badge } from "@chakra-ui/react";
 import React from "react";
 import { FaLaptopCode, FaChartBar, FaLock, FaUserTie, FaMoneyCheckAlt, FaBullhorn, FaCalculator, FaLanguage } from "react-icons/fa";
+import { BookOpen } from "lucide-react";
 
 const Section5 = () => {
   const pillars = [
@@ -83,8 +84,11 @@ const Section5 = () => {
           letterSpacing="0.5px"
           textTransform="uppercase"
           mb={3}
+          display="inline-flex"
+          alignItems="center"
+          gap={1.5}
         >
-          📚 Internal Curriculum
+          <BookOpen size={12} /> Internal Curriculum
         </Badge>
         <Text
           fontSize={{ base: "3xl", md: "4xl" }}

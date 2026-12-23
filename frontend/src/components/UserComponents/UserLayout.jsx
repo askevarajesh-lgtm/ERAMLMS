@@ -5,11 +5,10 @@ import {
   Icon, Input, InputGroup, InputLeftElement, Avatar,
   Drawer, DrawerOverlay, DrawerContent, DrawerCloseButton, DrawerBody, Spinner,
   useDisclosure, useColorModeValue, useColorMode, Switch, FormLabel,
-  Menu, MenuButton, MenuList, MenuItem
+  Menu, MenuButton, MenuList, MenuItem, MenuDivider, Badge,
+  Popover, PopoverTrigger, PopoverContent, PopoverBody, Portal
 } from "@chakra-ui/react";
 import {
-  FaSearch, FaBell, FaBrain, FaThLarge, FaBookOpen, FaVideo,
-  FaCheckCircle, FaCertificate, FaCog, FaSignOutAlt, FaTags, FaUsers, FaChartBar, FaUserShield, FaEnvelope, FaChartLine,
   FaMoon, FaSun
 } from "react-icons/fa";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -17,8 +16,33 @@ import { useDispatch } from "react-redux";
 import axios from "axios";
 import EmailOutboxDrawer from "./EmailOutboxDrawer";
 import { useLanguage } from "../../context/LanguageContext";
-import { Select } from "@chakra-ui/react";
-import { Home, ChevronRight } from "lucide-react";
+import {
+  Home,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  ChevronsLeft,
+  ChevronsRight,
+  Search as SearchIcon,
+  Settings as SettingsIcon,
+  LogOut,
+  Sparkles,
+  Menu as MenuIcon,
+  Check,
+  LayoutDashboard,
+  BarChart3,
+  FolderKanban,
+  Tags,
+  BookOpen,
+  Users,
+  Layers,
+  UserCheck,
+  TrendingUp,
+  Brain,
+  Award,
+  Mail,
+  BadgeCheck
+} from "lucide-react";
 
 const getBreadcrumbs = (pathname, userRole) => {
   const isStaff = userRole === "admin" || userRole === "super_admin";
@@ -70,8 +94,9 @@ const UserLayout = ({ children }) => {
   // AI Mentor State
   const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
   const { isOpen: isOutboxOpen, onOpen: onOutboxOpen, onClose: onOutboxClose } = useDisclosure();
+  const { isOpen: isMobileNavOpen, onOpen: onMobileNavOpen, onClose: onMobileNavClose } = useDisclosure();
   const [messages, setMessages] = useState([
-    { sender: "ai", text: "Hello! I am Eram Pilot. 🌟\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
+    { sender: "ai", text: "Hello! I am Eram Pilot.\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
   ]);
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -95,7 +120,14 @@ const UserLayout = ({ children }) => {
   const localUser = JSON.parse(localStorage.getItem("user")) || {};
   const userRole = localUser.role || "user";
   const uName = localUser.name || localUser.user?.fullName || "Student";
+  const uEmail = localUser.email || localUser.user?.email || "";
   const token = localUser.token || "";
+  const defaultDashboardPath =
+    userRole === "admin" || userRole === "super_admin"
+      ? "/admin/dashboard"
+      : userRole === "instructor" || userRole === "teacher"
+        ? "/teacher-dashboard"
+        : "/home";
 
   const handleSendAi = async () => {
     if (!aiInput.trim()) return;
@@ -125,182 +157,1032 @@ const UserLayout = ({ children }) => {
         .catch(err => console.log(err));
     }
     dispatch({ type: "USER_LOGOUT" });
-    navigate("/");
+    navigate("/login");
   };
 
-  const SidebarItem = ({ icon, label, path, targetId, onClick, exact = false }) => {
-    const active = location.pathname === path && (path !== "/home" || label === "Dashboard" || label === "User Dashboard");
-    const activeBg = isDark ? "linear-gradient(135deg, #7C6FF7 0%, #9D94F8 100%)" : "linear-gradient(135deg, #6B5CE7 0%, #7C6FF7 100%)";
-    const activeColor = "white";
-    const hoverBg = "app.raised";
+  const [sidebarCollapsed, setSidebarCollapsedState] = useState(() => {
+    return localStorage.getItem("sidebarCollapsed") === "true";
+  });
+  const setSidebarCollapsed = (val) => {
+    const next = typeof val === "function" ? val(sidebarCollapsed) : val;
+    localStorage.setItem("sidebarCollapsed", String(next));
+    setSidebarCollapsedState(next);
+  };
+  const [sidebarSearch, setSidebarSearch] = useState("");
+  const [openFlyoutKey, setOpenFlyoutKey] = useState(null);
+  const [openGroups, setOpenGroups] = useState({
+    dashboard: true,
+    learning: true,
+    achievements: true,
+    management: true,
+    communication: true,
+    account: true,
+  });
 
-    const handleClick = () => {
-      if (onClick) {
-        onClick();
-        return;
-      }
-      if (targetId) {
-        if (location.pathname !== path) {
-          navigate(path);
-          setTimeout(() => {
-            const el = document.getElementById(targetId);
-            if (el) el.scrollIntoView({ behavior: 'smooth' });
-          }, 300);
-        } else {
-          const el = document.getElementById(targetId);
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }
-      } else {
+  const toggleGroup = (key) => {
+    setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const handleNavClick = ({ path, targetId, onClick }) => {
+    if (onClick) {
+      onClick();
+      return;
+    }
+    if (targetId) {
+      if (location.pathname !== path) {
         navigate(path);
+        setTimeout(() => {
+          const el = document.getElementById(targetId);
+          if (el) el.scrollIntoView({ behavior: "smooth" });
+        }, 300);
+      } else {
+        const el = document.getElementById(targetId);
+        if (el) el.scrollIntoView({ behavior: "smooth" });
       }
-    };
-
-    return (
-      <Flex
-        align="center" px={3.5} py={2.5} mb={1.5} borderRadius="xl" cursor="pointer"
-        bg={active ? activeBg : "transparent"}
-        boxShadow={active ? (isDark ? "0 4px 16px rgba(124, 111, 247, 0.30)" : "0 4px 14px rgba(107, 92, 231, 0.25)") : "none"}
-        color={active ? activeColor : textMuted}
-        _hover={{ bg: active ? activeBg : hoverBg, color: active ? activeColor : textDark }}
-        onClick={handleClick}
-        transition="all 0.2s ease"
-      >
-        <Icon as={icon} mr={3.5} boxSize={4} />
-        <Text fontSize="sm" fontWeight={active ? "700" : "600"} color={active ? activeColor : "inherit"}>{label}</Text>
-      </Flex>
-    );
+    } else if (path) {
+      navigate(path);
+    }
   };
+
+  const isItemActive = (item) => {
+    if (!item.path) return false;
+    return location.pathname === item.path && (item.path !== "/home" || item.label === "Employee Dashboard" || item.label === "Dashboard" || item.label === "User Dashboard");
+  };
+
+  const sidebarGroups = (() => {
+    if (userRole === "user" || userRole === "employee") {
+      return [
+        {
+          key: "learning",
+          label: "Learning",
+          icon: LayoutDashboard,
+          items: [
+            { icon: LayoutDashboard, label: "Employee Dashboard", path: "/home" },
+            { icon: Brain, label: "LNA Quizzes", path: "/lna-quizzes" },
+          ],
+        },
+        {
+          key: "achievements",
+          label: "Achievements",
+          icon: Award,
+          items: [
+            { icon: TrendingUp, label: "My Insights", path: "/my-insights" },
+          ],
+        },
+        {
+          key: "communication",
+          label: "Communication",
+          icon: Mail,
+          items: [
+            { icon: Mail, label: "Mail Service", onClick: onOutboxOpen },
+          ],
+        },
+        {
+          key: "account",
+          label: "Account",
+          icon: SettingsIcon,
+          items: [
+            { icon: SettingsIcon, label: "Settings", path: "/profile" },
+          ],
+        },
+      ];
+    }
+
+    if (userRole === "admin" || userRole === "super_admin") {
+      return [
+        {
+          key: "dashboard",
+          label: "Dashboard",
+          icon: LayoutDashboard,
+          items: [
+            { icon: BarChart3, label: "Admin Dashboard", path: "/admin/dashboard" },
+            { icon: LayoutDashboard, label: "Employee Dashboard", path: "/home" },
+          ],
+        },
+        {
+          key: "management",
+          label: "Management",
+          icon: FolderKanban,
+          items: [
+            { icon: Tags, label: "Categories", path: "/admin/categories" },
+            { icon: BookOpen, label: "Courses", path: "/admin/courses" },
+            { icon: Users, label: "Users", path: "/admin/users" },
+            { icon: Layers, label: "Project Groups", path: "/admin/groups" },
+            { icon: UserCheck, label: "Instructor Insights", path: "/admin/teacher-insights" },
+            { icon: TrendingUp, label: "Employee Insights", path: "/admin/employee-insights" },
+            { icon: Brain, label: "LNA Quiz Admin", path: "/admin/upload-lna-quiz" },
+          ],
+        },
+        {
+          key: "communication",
+          label: "Communication",
+          icon: Mail,
+          items: [
+            { icon: Mail, label: "Mail Service", onClick: onOutboxOpen },
+          ],
+        },
+        {
+          key: "account",
+          label: "Account",
+          icon: SettingsIcon,
+          items: [
+            { icon: SettingsIcon, label: "Settings", path: "/admin/setting" },
+            { icon: BadgeCheck, label: "Certificate Generator", path: "/admin/certificates" },
+          ],
+        },
+      ];
+    }
+
+    return [
+      {
+        key: "dashboard",
+        label: "Dashboard",
+        icon: LayoutDashboard,
+        items: [
+          { icon: BarChart3, label: "Instructor Dashboard", path: "/teacher-dashboard" },
+          { icon: LayoutDashboard, label: "Employee Dashboard", path: "/home" },
+        ],
+      },
+      {
+        key: "management",
+        label: "Management",
+        icon: FolderKanban,
+        items: [
+          { icon: BookOpen, label: "Courses", path: "/Teacher/courses" },
+          { icon: Users, label: "Users", path: "/Teacher/users" },
+        ],
+      },
+      {
+        key: "communication",
+        label: "Communication",
+        icon: Mail,
+        items: [
+          { icon: Mail, label: "Mail Service", onClick: onOutboxOpen },
+        ],
+      },
+      {
+        key: "account",
+        label: "Account",
+        icon: SettingsIcon,
+        items: [
+          { icon: SettingsIcon, label: "Settings", path: "/profile" },
+        ],
+      },
+    ];
+  })();
+
+  const normalizedQuery = sidebarSearch.trim().toLowerCase();
+  const filteredGroups = sidebarGroups
+    .map((g) => ({
+      ...g,
+      items: normalizedQuery
+        ? g.items.filter((it) => it.label.toLowerCase().includes(normalizedQuery))
+        : g.items,
+    }))
+    .filter((g) => g.items.length > 0);
 
   return (
     <Flex h="100vh" bg={bgMain} overflow="hidden" fontFamily="'Outfit', sans-serif">
-      {/* ── SIDEBAR ── */}
-      <Box 
-        w="250px" 
-        bg={sidebarBg} 
-        borderRight="1px solid" 
-        borderColor={sidebarBorder} 
-        p={6} 
-        display={{ base: "none", lg: "block" }}
-        overflowY="auto"
-        css={{
-          "&::-webkit-scrollbar": { display: "none" },
-          msOverflowStyle: "none",
-          scrollbarWidth: "none"
-        }}
+      {/* ── MOBILE NAVIGATION DRAWER ── */}
+      <Drawer isOpen={isMobileNavOpen} placement="left" onClose={onMobileNavClose} size="xs">
+        <DrawerOverlay backdropFilter="blur(4px)" />
+        <DrawerContent bg="linear-gradient(180deg, #17112B 0%, #0E091C 100%)" color="white" maxW="290px">
+          <DrawerCloseButton color="white" top={4} right={4} zIndex={2} />
+          <DrawerBody p={0} display="flex" flexDirection="column" justifyContent="space-between" overflowY="auto">
+            <Box px={4} pt={4} pb={3}>
+              <Flex direction="column" align="center" mb={4} cursor="pointer" onClick={() => { navigate(defaultDashboardPath); onMobileNavClose(); }}>
+                <img
+                  src="/Workforce.svg"
+                  alt="Workforce Logo"
+                  style={{ height: "76px", width: "190px", objectFit: "contain", filter: "brightness(0) invert(1)" }}
+                />
+              </Flex>
+
+              <Flex
+                align="center"
+                bg="rgba(255,255,255,0.06)"
+                border="1px solid rgba(255,255,255,0.10)"
+                borderRadius="lg"
+                px={2.5}
+                h="36px"
+                mb={5}
+              >
+                <SearchIcon size={14} color="rgba(255,255,255,0.5)" style={{ flexShrink: 0 }} />
+                <Input
+                  value={sidebarSearch}
+                  onChange={(e) => setSidebarSearch(e.target.value)}
+                  placeholder="Search"
+                  variant="unstyled"
+                  fontSize="xs"
+                  color="white"
+                  ml={2}
+                  _placeholder={{ color: "rgba(255,255,255,0.45)" }}
+                />
+              </Flex>
+
+              <VStack align="stretch" spacing={2}>
+                {filteredGroups.map((group) => {
+                  const isGroupOpen = normalizedQuery ? true : !!openGroups[group.key];
+                  const hasActiveChild = group.items.some(isItemActive);
+
+                  return (
+                    <Box key={group.key} mb={1}>
+                      <Flex
+                        align="center"
+                        justify="space-between"
+                        px={3}
+                        py={2.5}
+                        borderRadius="xl"
+                        cursor="pointer"
+                        bg={hasActiveChild ? "linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)" : "transparent"}
+                        color={hasActiveChild ? "white" : "#C5C0DA"}
+                        onClick={() => toggleGroup(group.key)}
+                      >
+                        <Flex align="center" gap={2.5}>
+                          <Icon as={group.icon} boxSize={3.5} />
+                          <Text fontSize="xs" fontWeight={hasActiveChild ? "700" : "600"}>
+                            {group.label}
+                          </Text>
+                        </Flex>
+                        {isGroupOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      </Flex>
+
+                      {isGroupOpen && (
+                        <VStack align="stretch" spacing={1} pt={1.5} ml={4} pl={4} position="relative">
+                          {(() => {
+                            const activeIdx = group.items.findIndex(isItemActive);
+                            return group.items.map((item, idx) => {
+                              const active = isItemActive(item);
+                              const isLast = idx === group.items.length - 1;
+                              const isTrunkActive = activeIdx !== -1 && idx < activeIdx;
+                              const isTrunkOrActive = activeIdx !== -1 && idx <= activeIdx;
+                              const isBranchActive = active;
+                              const wireIdle = "rgba(255,255,255,0.14)";
+                              const wireActive = "#A78BFA";
+                              return (
+                                <Box key={item.label} position="relative">
+                                  {/* Top vertical segment */}
+                                  <Box
+                                    position="absolute"
+                                    left="-12px"
+                                    top={idx === 0 ? "-6px" : 0}
+                                    h={idx === 0 ? "16px" : "10px"}
+                                    w="2px"
+                                    bg={isTrunkOrActive ? wireActive : wireIdle}
+                                    pointerEvents="none"
+                                  />
+                                  {/* Curved branch into submodule */}
+                                  <Box
+                                    position="absolute"
+                                    left="-12px"
+                                    top="8px"
+                                    w="12px"
+                                    h="11px"
+                                    borderLeft="2px solid"
+                                    borderBottom="2px solid"
+                                    borderLeftColor={isTrunkOrActive ? wireActive : wireIdle}
+                                    borderBottomColor={isBranchActive ? wireActive : wireIdle}
+                                    borderBottomLeftRadius="10px"
+                                    pointerEvents="none"
+                                  />
+                                  {/* Bottom vertical continuation */}
+                                  {!isLast && (
+                                    <Box
+                                      position="absolute"
+                                      left="-12px"
+                                      top="10px"
+                                      bottom="-4px"
+                                      w="2px"
+                                      bg={isTrunkActive ? wireActive : wireIdle}
+                                      pointerEvents="none"
+                                    />
+                                  )}
+                                  <Flex
+                                    align="center"
+                                    justify="space-between"
+                                    px={3}
+                                    py={2}
+                                    borderRadius="xl"
+                                    cursor="pointer"
+                                    bg={active ? "rgba(124, 111, 247, 0.18)" : "transparent"}
+                                    border="1px solid"
+                                    borderColor={active ? "rgba(157, 148, 248, 0.28)" : "transparent"}
+                                    color={active ? "white" : "#9E97B8"}
+                                    onClick={() => {
+                                      handleNavClick(item);
+                                      onMobileNavClose();
+                                    }}
+                                  >
+                                    <Flex align="center" gap={2.5} minW={0}>
+                                      <Icon as={item.icon} boxSize={3.5} color={active ? "#A78BFA" : "inherit"} flexShrink={0} />
+                                      <Text fontSize="xs" fontWeight={active ? "700" : "500"} isTruncated>
+                                        {item.label}
+                                      </Text>
+                                    </Flex>
+                                  </Flex>
+                                </Box>
+                              );
+                            });
+                          })()}
+                        </VStack>
+                      )}
+                    </Box>
+                  );
+                })}
+              </VStack>
+            </Box>
+
+            <Box p={4}>
+              <Button
+                w="full"
+                size="sm"
+                borderRadius="xl"
+                bg="rgba(124, 111, 247, 0.25)"
+                color="white"
+                mb={2}
+                onClick={() => {
+                  onMobileNavClose();
+                  onAiOpen();
+                }}
+              >
+                Ask Eram Pilot
+              </Button>
+              <Button
+                w="full"
+                size="sm"
+                variant="ghost"
+                color="red.300"
+                leftIcon={<LogOut size={14} />}
+                onClick={() => {
+                  onMobileNavClose();
+                  handleLogout();
+                }}
+              >
+                Logout
+              </Button>
+            </Box>
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
+
+      {/* ── DESKTOP SIDEBAR (Single Animated Container for Smooth Collapse/Expand & Navigation) ── */}
+      <Flex
+        w={sidebarCollapsed ? "72px" : "320px"}
+        transition="width 0.28s cubic-bezier(0.16, 1, 0.3, 1)"
+        direction="column"
+        justify="space-between"
+        bg="linear-gradient(180deg, #17112B 0%, #0E091C 100%)"
+        position="relative"
+        display={{ base: "none", lg: "flex" }}
+        flexShrink={0}
+        overflow="hidden"
+        borderRight="1px solid rgba(255,255,255,0.08)"
       >
-        <Flex align="center" mb={10} onClick={() => navigate("/home")} cursor="pointer">
-          <img src="/Workforce.svg" alt="Workforce Logo" style={{ height: "100px", marginRight: "12px", filter: colorMode === 'dark' ? 'brightness(0) invert(1)' : 'none' }} />
-          <Heading size="md" color={textDark} fontWeight="900" letterSpacing="-0.5px">SkillUp</Heading>
+        {/* Soft Violet Ambient Glow */}
+        <Box
+          position="absolute"
+          top="-40px"
+          left="-40px"
+          w="240px"
+          h="240px"
+          bg="radial-gradient(circle, rgba(124, 111, 247, 0.24) 0%, transparent 70%)"
+          pointerEvents="none"
+        />
+
+        {sidebarCollapsed ? (
+          /* ── COLLAPSED ICON RAIL WITH SMOOTH FLYOUT MENUS ── */
+          <Flex
+            direction="column"
+            align="center"
+            justify="space-between"
+            h="100%"
+            py={4}
+            position="relative"
+            zIndex={1}
+          >
+            <VStack spacing={3} w="full">
+              <Flex
+                as="button"
+                w="40px"
+                h="40px"
+                borderRadius="xl"
+                align="center"
+                justify="center"
+                bg="rgba(255,255,255,0.08)"
+                color="white"
+                _hover={{ bg: "#7C6FF7", transform: "scale(1.05)" }}
+                transition="all 0.22s cubic-bezier(0.16, 1, 0.3, 1)"
+                onClick={() => setSidebarCollapsed(false)}
+                title="Expand Sidebar"
+              >
+                <ChevronsRight size={18} />
+              </Flex>
+
+              <Box w="30px" h="1px" bg="rgba(255,255,255,0.12)" my={1} />
+
+              {sidebarGroups.map((group) => {
+                const hasActiveChild = group.items.some(isItemActive);
+                const isFlyoutOpen = openFlyoutKey === group.key;
+                return (
+                  <Popover
+                    key={group.key}
+                    isOpen={isFlyoutOpen}
+                    onClose={() => setOpenFlyoutKey(null)}
+                    placement="right-start"
+                    gutter={12}
+                  >
+                    <PopoverTrigger>
+                      <Box
+                        position="relative"
+                        w="full"
+                        display="flex"
+                        justifyContent="center"
+                        onMouseEnter={() => setOpenFlyoutKey(group.key)}
+                        onMouseLeave={() => setOpenFlyoutKey((prev) => (prev === group.key ? null : prev))}
+                      >
+                        <Box
+                          position="absolute"
+                          left={0}
+                          top="50%"
+                          transform={hasActiveChild ? "translateY(-50%) scaleY(1)" : "translateY(-50%) scaleY(0)"}
+                          opacity={hasActiveChild ? 1 : 0}
+                          transition="all 0.22s cubic-bezier(0.16, 1, 0.3, 1)"
+                          w="3px"
+                          h="22px"
+                          borderRightRadius="full"
+                          bg="#9D94F8"
+                        />
+                        <Flex
+                          w="42px"
+                          h="42px"
+                          borderRadius="xl"
+                          align="center"
+                          justify="center"
+                          cursor="pointer"
+                          bg={hasActiveChild || isFlyoutOpen ? "linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)" : "transparent"}
+                          color={hasActiveChild || isFlyoutOpen ? "white" : "#9E97B8"}
+                          boxShadow={hasActiveChild || isFlyoutOpen ? "0 4px 14px rgba(124, 111, 247, 0.4)" : "none"}
+                          _hover={{
+                            bg: "linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)",
+                            color: "white",
+                            transform: "translateX(2px)",
+                          }}
+                          transition="all 0.22s cubic-bezier(0.16, 1, 0.3, 1)"
+                          onClick={() => {
+                            if (group.items.length === 1) {
+                              handleNavClick(group.items[0]);
+                              setOpenFlyoutKey(null);
+                            } else {
+                              setOpenFlyoutKey((prev) => (prev === group.key ? null : group.key));
+                            }
+                          }}
+                        >
+                          <Icon as={group.icon} boxSize={4} />
+                        </Flex>
+                      </Box>
+                    </PopoverTrigger>
+                    <Portal>
+                      <PopoverContent
+                        bg={sidebarBg}
+                        border="1px solid"
+                        borderColor={sidebarBorder}
+                        borderRadius="2xl"
+                        boxShadow="0 18px 44px rgba(15, 10, 30, 0.20)"
+                        w="230px"
+                        zIndex={2000}
+                        _focus={{ outline: "none" }}
+                        onMouseEnter={() => setOpenFlyoutKey(group.key)}
+                        onMouseLeave={() => setOpenFlyoutKey(null)}
+                      >
+                        <PopoverBody p={2.5}>
+                          <Text px={3} py={1.5} fontSize="10px" fontWeight="800" color={textMuted} textTransform="uppercase" letterSpacing="0.8px">
+                            {group.label}
+                          </Text>
+                          <VStack align="stretch" spacing={1}>
+                            {group.items.map((item) => {
+                              const active = isItemActive(item);
+                              return (
+                                <Flex
+                                  key={item.label}
+                                  align="center"
+                                  justify="space-between"
+                                  px={3}
+                                  py={2.5}
+                                  borderRadius="xl"
+                                  cursor="pointer"
+                                  bg={active ? "linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)" : "transparent"}
+                                  color={active ? "white" : textDark}
+                                  _hover={{
+                                    bg: active ? "linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)" : raisedBg,
+                                    color: active ? "white" : textDark,
+                                    transform: "translateX(2px)",
+                                  }}
+                                  transition="all 0.18s ease"
+                                  onClick={() => {
+                                    handleNavClick(item);
+                                    setOpenFlyoutKey(null);
+                                  }}
+                                >
+                                  <Flex align="center" gap={3} minW={0}>
+                                    <Icon as={item.icon} boxSize={4} color={active ? "white" : textMuted} flexShrink={0} />
+                                    <Text fontSize="sm" fontWeight={active ? "700" : "500"} isTruncated>
+                                      {item.label}
+                                    </Text>
+                                  </Flex>
+                                </Flex>
+                              );
+                            })}
+                          </VStack>
+                        </PopoverBody>
+                      </PopoverContent>
+                    </Portal>
+                  </Popover>
+                );
+              })}
+            </VStack>
+
+            <VStack spacing={2.5} w="full">
+              <Flex
+                w="40px"
+                h="40px"
+                borderRadius="xl"
+                align="center"
+                justify="center"
+                cursor="pointer"
+                bg="rgba(124, 111, 247, 0.18)"
+                color="#C4B5FD"
+                _hover={{ bg: "#7C6FF7", color: "white", transform: "scale(1.05)" }}
+                transition="all 0.22s cubic-bezier(0.16, 1, 0.3, 1)"
+                onClick={onAiOpen}
+                title="Ask Eram Pilot"
+              >
+                <Sparkles size={17} />
+              </Flex>
+              <Flex
+                w="40px"
+                h="40px"
+                borderRadius="xl"
+                align="center"
+                justify="center"
+                cursor="pointer"
+                color="#9E97B8"
+                _hover={{ bg: "rgba(255,255,255,0.08)", color: "white" }}
+                transition="all 0.2s ease"
+                onClick={() => navigate((userRole === 'admin' || userRole === 'super_admin') ? "/admin/setting" : "/profile")}
+                title="Settings"
+              >
+                <SettingsIcon size={17} />
+              </Flex>
+              <Flex
+                w="40px"
+                h="40px"
+                borderRadius="xl"
+                align="center"
+                justify="center"
+                cursor="pointer"
+                color="#9E97B8"
+                _hover={{ bg: "rgba(239, 68, 68, 0.18)", color: "#FCA5A5" }}
+                transition="all 0.2s ease"
+                onClick={handleLogout}
+                title="Logout"
+              >
+                <LogOut size={17} />
+              </Flex>
+            </VStack>
+          </Flex>
+        ) : (
+          /* ── EXPANDED FULL SIDEBAR ── */
+          <Flex direction="column" justify="space-between" h="100%" position="relative" zIndex={1}>
+
+          <Box
+            flex="1"
+            overflowY="auto"
+            px={4}
+            pt={4}
+            pb={3}
+            position="relative"
+            zIndex={1}
+            css={{
+              "&::-webkit-scrollbar": { display: "none" },
+              msOverflowStyle: "none",
+              scrollbarWidth: "none",
+            }}
+          >
+            {/* Sidebar Header */}
+            <Flex align="center" justify="space-between" mb={4}>
+              <Flex align="center" gap={2} flex={1} minW={0} cursor="pointer" onClick={() => navigate(defaultDashboardPath)}>
+                <Box
+                  as="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSidebarCollapsed(true);
+                  }}
+                  color="rgba(255,255,255,0.65)"
+                  _hover={{ color: "white" }}
+                  display="flex"
+                  alignItems="center"
+                  flexShrink={0}
+                  title="Collapse Sidebar"
+                >
+                  <ChevronsLeft size={16} />
+                </Box>
+                <Flex direction="column" align="center" justify="center" flex={1}>
+                  <img
+                    src="/Workforce.svg"
+                    alt="Workforce Logo"
+                    style={{ height: "84px", width: "205px", objectFit: "contain", filter: "brightness(0) invert(1)" }}
+                  />
+                </Flex>
+              </Flex>
+
+              <Flex
+                as="button"
+                w="28px"
+                h="28px"
+                borderRadius="lg"
+                align="center"
+                justify="center"
+                color="rgba(255,255,255,0.65)"
+                _hover={{ bg: "rgba(255,255,255,0.08)", color: "white" }}
+                onClick={() => navigate((userRole === 'admin' || userRole === 'super_admin') ? "/admin/setting" : "/profile")}
+                title="Settings"
+              >
+                <SettingsIcon size={15} />
+              </Flex>
+            </Flex>
+
+            {/* Sidebar Quick Search */}
+            <Flex
+              align="center"
+              bg="rgba(255,255,255,0.06)"
+              border="1px solid rgba(255,255,255,0.10)"
+              borderRadius="lg"
+              px={2.5}
+              h="36px"
+              mb={5}
+              _focusWithin={{ borderColor: "#7C6FF7", bg: "rgba(255,255,255,0.09)" }}
+              transition="all 0.2s"
+            >
+              <SearchIcon size={14} color="rgba(255,255,255,0.5)" style={{ flexShrink: 0 }} />
+              <Input
+                value={sidebarSearch}
+                onChange={(e) => setSidebarSearch(e.target.value)}
+                placeholder="Search"
+                variant="unstyled"
+                fontSize="xs"
+                color="white"
+                ml={2}
+                _placeholder={{ color: "rgba(255,255,255,0.45)" }}
+              />
+              <Box
+                fontSize="10px"
+                fontWeight="700"
+                color="rgba(255,255,255,0.45)"
+                bg="rgba(255,255,255,0.08)"
+                px={1.5}
+                py={0.5}
+                borderRadius="md"
+                flexShrink={0}
+              >
+                ⌘K
+              </Box>
+            </Flex>
+
+            {/* Collapsible Tree Navigation Groups */}
+            <VStack align="stretch" spacing={2}>
+              {filteredGroups.map((group) => {
+                const isGroupOpen = normalizedQuery ? true : !!openGroups[group.key];
+                const hasActiveChild = group.items.some(isItemActive);
+
+                return (
+                  <Box key={group.key} mb={1}>
+                    {/* Group Header Pill */}
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      px={3}
+                      py={2.5}
+                      borderRadius="xl"
+                      cursor="pointer"
+                      bg={hasActiveChild ? "linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)" : "transparent"}
+                      border="1px solid"
+                      borderColor={hasActiveChild ? "rgba(255,255,255,0.16)" : "transparent"}
+                      boxShadow={hasActiveChild ? "0 6px 20px rgba(124, 111, 247, 0.35)" : "none"}
+                      color={hasActiveChild ? "white" : "#C5C0DA"}
+                      _hover={{
+                        bg: hasActiveChild ? "linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)" : "rgba(255,255,255,0.06)",
+                        color: "white",
+                      }}
+                      transition="all 0.2s ease"
+                      onClick={() => toggleGroup(group.key)}
+                    >
+                      <Flex align="center" gap={2.5}>
+                        <Icon as={group.icon} boxSize={4} />
+                        <Text fontSize="xs" fontWeight={hasActiveChild ? "700" : "600"} letterSpacing="0.2px">
+                          {group.label}
+                        </Text>
+                      </Flex>
+                      {isGroupOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </Flex>
+
+                    {/* Tree Sub-items with Wire Connector */}
+                    {isGroupOpen && (
+                      <VStack
+                        align="stretch"
+                        spacing={1}
+                        pt={1.5}
+                        ml={4}
+                        pl={4}
+                        position="relative"
+                      >
+                        {(() => {
+                          const activeIdx = group.items.findIndex(isItemActive);
+                          return group.items.map((item, idx) => {
+                            const active = isItemActive(item);
+                            const isLast = idx === group.items.length - 1;
+                            const isTrunkActive = activeIdx !== -1 && idx < activeIdx;
+                            const isTrunkOrActive = activeIdx !== -1 && idx <= activeIdx;
+                            const isBranchActive = active;
+                            const wireIdle = "rgba(255,255,255,0.14)";
+                            const wireActive = "#A78BFA";
+                            return (
+                              <Box key={item.label} position="relative">
+                                {/* Top vertical segment */}
+                                <Box
+                                  position="absolute"
+                                  left="-12px"
+                                  top={idx === 0 ? "-6px" : 0}
+                                  h={idx === 0 ? "16px" : "10px"}
+                                  w="2px"
+                                  bg={isTrunkOrActive ? wireActive : wireIdle}
+                                  transition="background 0.2s ease"
+                                  pointerEvents="none"
+                                />
+                                {/* Curved branch into submodule */}
+                                <Box
+                                  position="absolute"
+                                  left="-12px"
+                                  top="8px"
+                                  w="12px"
+                                  h="11px"
+                                  borderLeft="2px solid"
+                                  borderBottom="2px solid"
+                                  borderLeftColor={isTrunkOrActive ? wireActive : wireIdle}
+                                  borderBottomColor={isBranchActive ? wireActive : wireIdle}
+                                  borderBottomLeftRadius="10px"
+                                  transition="border-color 0.2s ease"
+                                  pointerEvents="none"
+                                />
+                                {/* Bottom vertical continuation */}
+                                {!isLast && (
+                                  <Box
+                                    position="absolute"
+                                    left="-12px"
+                                    top="10px"
+                                    bottom="-4px"
+                                    w="2px"
+                                    bg={isTrunkActive ? wireActive : wireIdle}
+                                    transition="background 0.2s ease"
+                                    pointerEvents="none"
+                                  />
+                                )}
+                                <Flex
+                                  align="center"
+                                  justify="space-between"
+                                  px={3}
+                                  py={2}
+                                  borderRadius="xl"
+                                  cursor="pointer"
+                                  position="relative"
+                                  bg={active ? "rgba(124, 111, 247, 0.18)" : "transparent"}
+                                  border="1px solid"
+                                  borderColor={active ? "rgba(157, 148, 248, 0.28)" : "transparent"}
+                                  color={active ? "white" : "#9E97B8"}
+                                  _hover={{
+                                    bg: active ? "rgba(124, 111, 247, 0.22)" : "rgba(255,255,255,0.05)",
+                                    color: "white",
+                                    transform: "translateX(2px)",
+                                  }}
+                                  transition="all 0.18s ease"
+                                  onClick={() => handleNavClick(item)}
+                                >
+                                  <Flex align="center" gap={2.5} minW={0}>
+                                    <Icon as={item.icon} boxSize={3.5} color={active ? "#A78BFA" : "inherit"} flexShrink={0} />
+                                    <Text fontSize="xs" fontWeight={active ? "700" : "500"} isTruncated>
+                                      {item.label}
+                                    </Text>
+                                  </Flex>
+                                  {active && (
+                                    <Box w="6px" h="6px" borderRadius="full" bg="#A78BFA" boxShadow="0 0 8px rgba(167, 139, 250, 0.85)" flexShrink={0} />
+                                  )}
+                                </Flex>
+                              </Box>
+                            );
+                          });
+                        })()}
+                      </VStack>
+                    )}
+                  </Box>
+                );
+              })}
+            </VStack>
+          </Box>
+
+          {/* Bottom Dark-Violet AI Card (Reference Bottom Card) */}
+          <Box p={4} position="relative" zIndex={1}>
+            <Box
+              p={3.5}
+              borderRadius="2xl"
+              bg="linear-gradient(145deg, rgba(124, 111, 247, 0.20) 0%, rgba(255, 255, 255, 0.04) 100%)"
+              border="1px solid rgba(157, 148, 248, 0.22)"
+              boxShadow="0 8px 24px rgba(0, 0, 0, 0.25)"
+            >
+              <Flex align="center" gap={2.5} mb={2}>
+                <Flex
+                  w="30px"
+                  h="30px"
+                  borderRadius="xl"
+                  bg="linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)"
+                  align="center"
+                  justify="center"
+                  color="white"
+                  flexShrink={0}
+                >
+                  <Brain size={15} />
+                </Flex>
+                <Box>
+                  <Text fontSize="xs" fontWeight="800" color="white" lineHeight="1.2">
+                    Eram Pilot AI
+                  </Text>
+                  <Text fontSize="10px" color="#A8A1C4">
+                    Instant learning assistant
+                  </Text>
+                </Box>
+              </Flex>
+              <Button
+                w="full"
+                size="xs"
+                h="30px"
+                borderRadius="lg"
+                bg="rgba(255,255,255,0.10)"
+                color="white"
+                border="1px solid rgba(255,255,255,0.14)"
+                _hover={{ bg: "#7C6FF7", borderColor: "#7C6FF7" }}
+                fontWeight="700"
+                onClick={onAiOpen}
+              >
+                Ask Eram Pilot
+              </Button>
+            </Box>
+          </Box>
         </Flex>
-
-        {(userRole === "user" || userRole === "employee") && (
-          <>
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={6} letterSpacing="1px">LEARNING</Text>
-            <SidebarItem icon={FaThLarge} label="Employee Dashboard" path="/home" targetId="dashboard-top" />
-            <SidebarItem icon={FaBookOpen} label="My Courses" path="/home" targetId="my-courses" />
-            <SidebarItem icon={FaVideo} label="Live Sessions" path="/home" targetId="live-sessions" />
-            <SidebarItem icon={FaBrain} label="LNA Quizzes" path="/lna-quizzes" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACHIEVEMENTS</Text>
-            <SidebarItem icon={FaCheckCircle} label="Completed" path="/home" targetId="completed-courses" />
-            <SidebarItem icon={FaCertificate} label="Certificates" path="/home" targetId="completed-courses" />
-            <SidebarItem icon={FaChartLine} label="My Insights" path="/my-insights" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>
-            <SidebarItem icon={FaEnvelope} label="Mail Service" onClick={onOutboxOpen} />
-          </>
         )}
-
-        {(userRole === "admin" || userRole === "super_admin") && (
-          <>
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={6} letterSpacing="1px">DASHBOARD</Text>
-            <SidebarItem icon={FaThLarge} label="Employee Dashboard" path="/home" />
-            <SidebarItem icon={FaChartBar} label="Admin Dashboard" path="/admin/dashboard" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">MANAGEMENT</Text>
-            <SidebarItem icon={FaTags} label="Categories" path="/admin/categories" />
-            <SidebarItem icon={FaBookOpen} label="Courses" path="/admin/courses" />
-            <SidebarItem icon={FaUsers} label="Users" path="/admin/users" />
-            <SidebarItem icon={FaUsers} label="Project Groups" path="/admin/groups" />
-            <SidebarItem icon={FaUserShield} label="Instructor Insights" path="/admin/teacher-insights" />
-            <SidebarItem icon={FaChartLine} label="Employee Insights" path="/admin/employee-insights" />
-            <SidebarItem icon={FaBrain} label="LNA Quiz Admin" path="/admin/upload-lna-quiz" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>
-            <SidebarItem icon={FaEnvelope} label="Mail Service" onClick={onOutboxOpen} />
-          </>
-        )}
-
-        {userRole === "instructor" && (
-          <>
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={6} letterSpacing="1px">DASHBOARD</Text>
-            <SidebarItem icon={FaThLarge} label="Employee Dashboard" path="/home" />
-            <SidebarItem icon={FaChartBar} label="Instructor Dashboard" path="/teacher-dashboard" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">MANAGEMENT</Text>
-            <SidebarItem icon={FaBookOpen} label="Courses" path="/Teacher/courses" />
-            <SidebarItem icon={FaUsers} label="Users" path="/Teacher/users" />
-
-            <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">COMMUNICATION</Text>
-            <SidebarItem icon={FaEnvelope} label="Mail Service" onClick={onOutboxOpen} />
-          </>
-        )}
-
- <Text fontSize="10px" fontWeight="800" color={textMuted} mb={4} mt={8} letterSpacing="1px">ACCOUNT</Text>
-        <SidebarItem icon={FaCog} label="Settings" path={(userRole === 'user' || userRole === 'employee') ? "/profile" : "/admin/setting"} />
-
-{(userRole === "admin" || userRole === "super_admin") && (
-  <SidebarItem icon={FaCertificate} label="Certificate Generator" path="/admin/certificates" />
-)}
-</Box>
+      </Flex>
 
       {/* ── MAIN CONTENT AREA ── */}
-      <Flex flex="1" direction="column" h="100%" overflow="hidden">
+      <Flex flex="1" direction="column" h="100%" overflow="hidden" minW={0}>
         {/* Top Header */}
         <Flex
-          h="72px"
+          h={{ base: "64px", md: "72px" }}
           align="center"
           justify="space-between"
-          px={{ base: 4, md: 8 }}
+          px={{ base: 3, md: 8 }}
           flexShrink={0}
           bg={sidebarBg}
           borderBottom="1px solid"
           borderColor={sidebarBorder}
+          position="relative"
+          gap={2}
         >
-          <InputGroup maxW="320px" display={{ base: "none", md: "block" }}>
-            <InputLeftElement pointerEvents="none" h="full">
-              <Icon as={FaSearch} color={textMuted} boxSize={3.5} />
-            </InputLeftElement>
-            <Input
+          {/* Mobile Menu Trigger + Logo */}
+          <Flex align="center" gap={2} display={{ base: "flex", lg: "none" }}>
+            <Flex
+              as="button"
+              w="38px"
+              h="38px"
+              borderRadius="xl"
+              align="center"
+              justify="center"
+              bg={raisedBg}
               border="1px solid"
               borderColor={sidebarBorder}
-              borderRadius="full"
-              placeholder="Search courses..."
-              fontSize="sm"
-              fontWeight="500"
-              bg={raisedBg}
               color={textDark}
-              _placeholder={{ color: textMuted }}
+              onClick={onMobileNavOpen}
+              aria-label="Open menu"
+            >
+              <MenuIcon size={18} />
+            </Flex>
+            <img
+              src="/Workforce.svg"
+              alt="Workforce Logo"
+              onClick={() => navigate(defaultDashboardPath)}
+              style={{ height: "34px", objectFit: "contain", cursor: "pointer", filter: colorMode === 'dark' ? 'brightness(0) invert(1)' : 'none' }}
             />
-          </InputGroup>
+          </Flex>
+
+          {/* Centered Highlighted SKILLUP Badge */}
+          <Flex
+            display={{ base: "none", lg: "flex" }}
+            position="absolute"
+            left="50%"
+            transform="translateX(-50%)"
+            align="center"
+            px={4}
+            py={1.5}
+            borderRadius="full"
+            bg={
+              isDark
+                ? "linear-gradient(135deg, rgba(124, 111, 247, 0.22) 0%, rgba(91, 82, 214, 0.14) 100%)"
+                : "linear-gradient(135deg, rgba(124, 111, 247, 0.12) 0%, rgba(91, 82, 214, 0.06) 100%)"
+            }
+            border="1px solid"
+            borderColor={isDark ? "rgba(167, 139, 250, 0.35)" : "rgba(124, 111, 247, 0.30)"}
+            boxShadow="0 4px 16px rgba(124, 111, 247, 0.16)"
+            pointerEvents="none"
+          >
+            <Text
+              fontSize="xs"
+              fontWeight="900"
+              letterSpacing="3px"
+              textTransform="uppercase"
+              bgGradient={isDark ? "linear(to-r, #C4B5FD, #A78BFA)" : "linear(to-r, #7C6FF7, #5B52D6)"}
+              bgClip="text"
+              lineHeight="1"
+            >
+              SkillUp
+            </Text>
+          </Flex>
 
           <HStack spacing={4} ml="auto">
             {/* Language Toggle */}
-            <Select
-              value={language}
-              onChange={toggleLanguage}
-              size="sm"
-              width="76px"
-              borderRadius="lg"
-              bg={raisedBg}
-              borderColor={sidebarBorder}
-              color={textDark}
-              fontWeight="700"
-              cursor="pointer"
-            >
-              <option value="en">EN</option>
-              <option value="ar">AR</option>
-            </Select>
+            <Menu placement="bottom-end" offset={[0, 8]}>
+              <MenuButton
+                bg={raisedBg}
+                border="1px solid"
+                borderColor={sidebarBorder}
+                borderRadius="full"
+                px={3}
+                py={1.5}
+                _hover={{ borderColor: "app.borderStrong" }}
+                _active={{ borderColor: "app.primary" }}
+                transition="all 0.2s"
+              >
+                <Flex align="center" gap={1.5}>
+                  <Text fontSize="xs" fontWeight="700" color={textDark}>
+                    {language === "ar" ? "AR" : "EN"}
+                  </Text>
+                  <Box color={textMuted} display="flex">
+                    <ChevronDown size={13} />
+                  </Box>
+                </Flex>
+              </MenuButton>
+              <MenuList
+                bg="app.surface"
+                border="1px solid"
+                borderColor="app.border"
+                borderRadius="2xl"
+                boxShadow="0 18px 40px rgba(15, 23, 42, 0.14)"
+                p={1.5}
+                minW="160px"
+                zIndex={1500}
+              >
+                {[
+                  { code: "en", label: "English", short: "EN" },
+                  { code: "ar", label: "العربية", short: "AR" },
+                ].map(({ code, label, short }) => {
+                  const isActive = language === code;
+                  return (
+                    <MenuItem
+                      key={code}
+                      borderRadius="xl"
+                      py={2}
+                      px={3}
+                      bg={isActive ? (isDark ? "rgba(124, 111, 247, 0.18)" : "rgba(124, 111, 247, 0.10)") : "transparent"}
+                      _hover={{ bg: isActive ? (isDark ? "rgba(124, 111, 247, 0.24)" : "rgba(124, 111, 247, 0.14)") : raisedBg }}
+                      onClick={() => {
+                        if (code !== language) toggleLanguage({ target: { value: code } });
+                      }}
+                    >
+                      <Flex align="center" justify="space-between" w="100%">
+                        <Flex align="center" gap={2}>
+                          <Text fontSize="xs" fontWeight={isActive ? "700" : "600"} color={isActive ? "app.primary" : textDark}>
+                            {label}
+                          </Text>
+                          <Text fontSize="10px" fontWeight="600" color={textMuted}>
+                            ({short})
+                          </Text>
+                        </Flex>
+                        {isActive && (
+                          <Box color="app.primary" display="flex">
+                            <Check size={14} />
+                          </Box>
+                        )}
+                      </Flex>
+                    </MenuItem>
+                  );
+                })}
+              </MenuList>
+            </Menu>
 
             {/* Dark / Light Mode Toggle */}
             <Flex
@@ -333,35 +1215,125 @@ const UserLayout = ({ children }) => {
               <Icon as={FaMoon} boxSize={3.5} color={isDark ? "purple.300" : textMuted} />
             </Flex>
 
-            <Menu>
-              <MenuButton>
-                <Flex align="center" cursor="pointer" pl={1}>
+            <Menu placement="bottom-end" offset={[0, 8]}>
+              <MenuButton
+                px={2}
+                py={1.5}
+                borderRadius="xl"
+                transition="all 0.2s"
+                _hover={{ bg: raisedBg }}
+                _active={{ bg: raisedBg }}
+              >
+                <Flex align="center" cursor="pointer" gap={2.5}>
                   <Avatar
                     size="sm"
                     name={uName}
                     src=""
-                    mr={3}
-                    bg="purple.500"
+                    bg="linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)"
                     color="white"
-                    border="2px solid"
-                    borderColor={sidebarBorder}
+                    boxShadow="0 0 0 2px rgba(124, 111, 247, 0.22)"
                   />
                   <VStack align="start" spacing={0} display={{ base: "none", lg: "flex" }}>
-                    <Text fontSize="xs" fontWeight="700" color={textDark}>{uName}</Text>
-                    <Text fontSize="10px" fontWeight="500" color={textMuted} textTransform="capitalize">{userRole.replace('_', ' ')}</Text>
+                    <Text fontSize="xs" fontWeight="700" color={textDark} lineHeight="1.2">{uName}</Text>
+                    <Text fontSize="10px" fontWeight="600" color={textMuted} textTransform="capitalize" lineHeight="1.2">{userRole.replace('_', ' ')}</Text>
                   </VStack>
+                  <Box color={textMuted} display={{ base: "none", lg: "flex" }} ml={0.5}>
+                    <ChevronDown size={14} />
+                  </Box>
                 </Flex>
               </MenuButton>
-              <MenuList>
-                <MenuItem icon={<FaCog />} onClick={() => navigate((userRole === 'user' || userRole === 'employee') ? "/profile" : "/admin/setting")}>Settings</MenuItem>
-                <MenuItem icon={<FaSignOutAlt />} color="red.400" onClick={handleLogout}>Logout</MenuItem>
+              <MenuList
+                bg="app.surface"
+                border="1px solid"
+                borderColor="app.border"
+                borderRadius="2xl"
+                boxShadow="0 18px 40px rgba(15, 23, 42, 0.14)"
+                p={2}
+                minW="235px"
+                zIndex={1500}
+              >
+                <Box px={3} py={2.5} borderRadius="xl" bg={raisedBg} mb={1.5}>
+                  <Flex align="center" gap={2.5}>
+                    <Avatar
+                      size="sm"
+                      name={uName}
+                      bg="linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)"
+                      color="white"
+                    />
+                    <Box minW={0} flex={1}>
+                      <Text fontSize="xs" fontWeight="800" color={textDark} noOfLines={1}>{uName}</Text>
+                      {uEmail && (
+                        <Text fontSize="10px" color={textMuted} noOfLines={1}>{uEmail}</Text>
+                      )}
+                      <Badge
+                        mt={1}
+                        colorScheme="purple"
+                        variant="subtle"
+                        borderRadius="full"
+                        px={2}
+                        py={0.5}
+                        fontSize="9px"
+                        fontWeight="700"
+                        textTransform="capitalize"
+                      >
+                        {userRole.replace('_', ' ')}
+                      </Badge>
+                    </Box>
+                  </Flex>
+                </Box>
+
+                <MenuItem
+                  icon={<Home size={14} />}
+                  borderRadius="xl"
+                  py={2}
+                  px={3}
+                  fontSize="xs"
+                  fontWeight="600"
+                  color={textDark}
+                  bg="transparent"
+                  _hover={{ bg: raisedBg, color: "app.primary" }}
+                  onClick={() => navigate(defaultDashboardPath)}
+                >
+                  Dashboard
+                </MenuItem>
+                <MenuItem
+                  icon={<SettingsIcon size={14} />}
+                  borderRadius="xl"
+                  py={2}
+                  px={3}
+                  fontSize="xs"
+                  fontWeight="600"
+                  color={textDark}
+                  bg="transparent"
+                  _hover={{ bg: raisedBg, color: "app.primary" }}
+                  onClick={() => navigate((userRole === 'admin' || userRole === 'super_admin') ? "/admin/setting" : "/profile")}
+                >
+                  Settings
+                </MenuItem>
+
+                <MenuDivider borderColor="app.border" my={1.5} />
+
+                <MenuItem
+                  icon={<LogOut size={14} />}
+                  borderRadius="xl"
+                  py={2}
+                  px={3}
+                  fontSize="xs"
+                  fontWeight="700"
+                  color="red.500"
+                  bg="transparent"
+                  _hover={{ bg: isDark ? "rgba(239, 68, 68, 0.14)" : "red.50" }}
+                  onClick={handleLogout}
+                >
+                  Logout
+                </MenuItem>
               </MenuList>
             </Menu>
           </HStack>
         </Flex>
 
         {/* Scrollable Children Body */}
-        <Box flex="1" overflowY="auto" p={{ base: 4, md: 8 }}>
+        <Box flex="1" overflowY="auto" overflowX="hidden" p={{ base: 3, md: 8 }}>
           {(() => {
             const { homePath, items } = getBreadcrumbs(location.pathname, userRole);
             if (!items.length) return null;
@@ -444,7 +1416,7 @@ const UserLayout = ({ children }) => {
             px={6}
             boxShadow="0 8px 24px rgba(124, 111, 247, 0.28)"
             zIndex={1000}
-            leftIcon={<Icon as={FaBrain} />}
+            leftIcon={<Icon as={Brain} />}
             onClick={onAiOpen}
             fontSize="sm"
             fontWeight="700"
@@ -459,7 +1431,7 @@ const UserLayout = ({ children }) => {
 
               <Box bgGradient="linear(to-r, teal.500, blue.500)" p={6} color="white">
                 <Flex align="center" gap={3}>
-                  <Icon as={FaBrain} w={6} h={6} />
+                  <Icon as={Brain} w={6} h={6} />
                   <Box>
                     <Heading size="md" fontWeight="800">Eram Pilot</Heading>
                     <Text fontSize="xs" opacity={0.9}>Corporate Pathway & Recommendation AI</Text>

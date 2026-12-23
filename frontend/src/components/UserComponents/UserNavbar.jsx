@@ -1,5 +1,6 @@
 /* eslint-disable */
 import React, { useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import {
   Flex,
   Box,
@@ -53,7 +54,7 @@ const Navbar = () => {
 
   const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
   const [messages, setMessages] = useState([
-    { sender: "ai", text: "Hello! I am Eram Pilot. 🌟\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
+    { sender: "ai", text: "Hello! I am Eram Pilot.\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
   ]);
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -204,8 +205,8 @@ const Navbar = () => {
         {!isMobile && (
           <Flex align="center">
             <Flex align="center" mr={4}>
-              <FormLabel htmlFor="student-mode-switch" mb="0" mr={2} fontSize="sm" fontWeight="bold" cursor="pointer">
-                {colorMode === "light" ? "🌙" : "☀️"}
+              <FormLabel htmlFor="student-mode-switch" mb="0" mr={2} fontSize="sm" fontWeight="bold" cursor="pointer" display="flex" alignItems="center">
+                {colorMode === "light" ? <Moon size={16} /> : <Sun size={16} />}
               </FormLabel>
               <Switch
                 id="student-mode-switch"

@@ -11,6 +11,7 @@ import {
   useToast
 } from "@chakra-ui/react";
 import { LockIcon } from "@chakra-ui/icons";
+import { AlertTriangle } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useDispatch } from "react-redux";
 import axios from "axios";
@@ -154,9 +155,10 @@ const SsoCallback = () => {
 
           {errorMsg ? (
             <VStack spacing={3}>
-              <Text fontSize="xs" fontWeight="bold" color="red.300" bg="rgba(224, 86, 86, 0.15)" p={3} borderRadius="xl">
-                ⚠️ {errorMsg}
-              </Text>
+              <Flex align="center" gap={2} fontSize="xs" fontWeight="bold" color="red.300" bg="rgba(224, 86, 86, 0.15)" p={3} borderRadius="xl">
+                <AlertTriangle size={14} />
+                <Text>{errorMsg}</Text>
+              </Flex>
               <Text fontSize="xs" color="whiteAlpha.700">
                 Please re-authenticate through the main HCM central portal.
               </Text>

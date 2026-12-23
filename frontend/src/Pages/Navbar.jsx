@@ -47,7 +47,7 @@ const Navbar = () => {
 
   const { isOpen: isAiOpen, onOpen: onAiOpen, onClose: onAiClose } = useDisclosure();
   const [messages, setMessages] = useState([
-    { sender: "ai", text: "Hello! I am your SkillUp Corporate Mentor. 🌟\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
+    { sender: "ai", text: "Hello! I am your SkillUp Corporate Mentor.\n\nI can recommend the perfect training courses for your role, tell you about current compliance assignments, or explain any professional concept or technical term. What would you like to learn today?" }
   ]);
   const [aiInput, setAiInput] = useState("");
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -78,7 +78,7 @@ const Navbar = () => {
 
   const handleLogout = () => {
     dispatch({ type: "USER_LOGOUT" });
-    navigate("/");
+    navigate("/login");
   };
 
   const getDashboardLink = () => {

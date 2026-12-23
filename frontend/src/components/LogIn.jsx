@@ -1,38 +1,28 @@
 /* eslint-disable */
 import axios from "axios";
 import React, { useEffect, useState } from "react";
-import Navbar from "../Pages/Navbar";
-import PasswordInput from "./shared/PasswordInput";
-
 import {
-  useDisclosure,
-  IconButton,
   Box,
   Button,
   Flex,
+  Grid,
   Heading,
   Input,
-  Spinner,
-  Text,
-  keyframes,
-  useToast,
-  Tabs,
-  TabList,
-  TabPanels,
-  Tab,
-  TabPanel,
+  InputGroup,
+  InputRightElement,
   Stack,
-  useColorModeValue
+  Text,
 } from "@chakra-ui/react";
-
-import { useDispatch, useSelector, useStore } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { loginFetch } from "../Redux/UserReducer/action";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { showToast } from "./SignUp";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useModalToast } from "../context/GlobalModalToast";
+import { Eye, EyeOff, XCircle, ArrowLeft } from "lucide-react";
 
 const Login = () => {
   const [form, setForm] = useState({ email: "", password: "" });
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const userStore = useSelector((store) => store.UserReducer);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -40,11 +30,10 @@ const Login = () => {
   const { toast } = useModalToast();
   const [showForgot, setShowForgot] = useState(false);
   const [forgotStep, setForgotStep] = useState(1);
-  const tabListBg = useColorModeValue("purple.50", "gray.800");
-  const tabListBorder = useColorModeValue("purple.200", "gray.700");
-  const tabInactiveColor = useColorModeValue("purple.800", "gray.300");
 
-  const from = location.state?.from?.pathname ? `${location.state.from.pathname}${location.state.from.search || ""}` : null;
+  const from = location.state?.from?.pathname
+    ? `${location.state.from.pathname}${location.state.from.search || ""}`
+    : null;
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotOtp, setForgotOtp] = useState("");
   const [forgotNewPassword, setForgotNewPassword] = useState("");
@@ -52,16 +41,16 @@ const Login = () => {
 
   async function handleSendForgotCode() {
     if (!forgotEmail) {
-      showToast({ toast, message: "Please enter your email", color: "red" });
+      toast({ title: "Email Required", description: "Please enter your email", status: "warning", duration: 3000 });
       return;
     }
     setIsSendingForgot(true);
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, { email: forgotEmail });
-      showToast({ toast, message: res.data.message || "Code sent!", color: "green" });
+      toast({ title: "Code Sent", description: res.data.message || "Verification code sent to your email!", status: "success", duration: 3000 });
       setForgotStep(2);
     } catch (err) {
-      showToast({ toast, message: err.response?.data?.message || "Failed to send code", color: "red" });
+      toast({ title: "Error", description: err.response?.data?.message || "Failed to send code", status: "error", duration: 4000 });
     } finally {
       setIsSendingForgot(false);
     }
@@ -69,43 +58,46 @@ const Login = () => {
 
   async function handleResetPassword() {
     if (!forgotOtp || !forgotNewPassword) {
-      showToast({ toast, message: "Please enter both the OTP code and new password", color: "red" });
+      toast({ title: "Missing Fields", description: "Please enter both the OTP code and new password", status: "warning", duration: 3000 });
       return;
     }
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/reset-password`, {
         email: forgotEmail,
         otp: forgotOtp,
-        newPassword: forgotNewPassword
+        newPassword: forgotNewPassword,
       });
-      showToast({ toast, message: "Password updated successfully!", color: "green" });
+      toast({ title: "Success", description: "Password updated successfully!", status: "success", duration: 3000 });
 
       sessionStorage.setItem("isSsoSession", "true");
-      localStorage.setItem("user", JSON.stringify({
-        token: res.data.token,
-        email: res.data.user.email,
-        name: res.data.user.fullName,
-        role: res.data.user.role,
-        isAuth: true,
-        userId: res.data.user._id,
-        user: res.data.user,
-        companyId: res.data.user.companyId || "",
-        companyName: res.data.user.companyName || "",
-        hasCompletedLna: res.data.user.hasCompletedLna !== undefined ? res.data.user.hasCompletedLna : false
-      }));
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          token: res.data.token,
+          email: res.data.user.email,
+          name: res.data.user.fullName,
+          role: res.data.user.role,
+          isAuth: true,
+          userId: res.data.user._id,
+          user: res.data.user,
+          companyId: res.data.user.companyId || "",
+          companyName: res.data.user.companyName || "",
+          hasCompletedLna: res.data.user.hasCompletedLna !== undefined ? res.data.user.hasCompletedLna : false,
+        })
+      );
 
       dispatch({
         type: "USER_LOGIN_SUCCESS",
         payload: {
           token: res.data.token,
-          user: res.data.user
-        }
+          user: res.data.user,
+        },
       });
 
       setShowForgot(false);
       setForgotStep(1);
     } catch (err) {
-      showToast({ toast, message: err.response?.data?.message || "Password reset failed", color: "red" });
+      toast({ title: "Reset Failed", description: err.response?.data?.message || "Password reset failed", status: "error", duration: 4000 });
     }
   }
 
@@ -114,19 +106,20 @@ const Login = () => {
     setForm({ ...form, [name]: value });
   }
 
-  async function handleLogin() {
+  async function handleLogin(e) {
+    if (e) e.preventDefault();
     if (!form.email || !form.password) {
-      showToast({ toast, message: 'Please fill all fields', color: 'red' });
+      toast({ title: "Missing Credentials", description: "Please fill all fields", status: "warning", duration: 3000 });
       return;
     }
     const trimmedForm = {
       email: form.email.trim(),
-      password: form.password.trim()
+      password: form.password.trim(),
     };
     try {
       await dispatch(loginFetch(trimmedForm));
     } catch (err) {
-      showToast({ toast, message: userStore?.isError || 'Login Failed', color: 'red' });
+      toast({ title: "Login Failed", description: userStore?.isError || "Invalid email or password", status: "error", duration: 4000 });
     }
   }
 
@@ -135,55 +128,168 @@ const Login = () => {
       if (from) {
         navigate(from, { replace: true });
       } else {
-        if (userStore?.role === 'user' || userStore?.role === 'employee') navigate("/home");
+        if (userStore?.role === "user" || userStore?.role === "employee") navigate("/home");
         else if (userStore?.role === "admin" || userStore?.role === "super_admin") navigate("/admin/dashboard");
-        else if (userStore?.role === 'instructor') navigate("/teacher-dashboard");
+        else if (userStore?.role === "instructor" || userStore?.role === "teacher") navigate("/teacher-dashboard");
       }
     }
   }, [userStore?.isAuth, userStore?.role, navigate, from]);
 
-  if (showForgot) {
-    return (
-      <Box minH="100vh" bg="var(--background)">
-        <Navbar />
-        <Flex justify="center" align="center" pt="150px" px={4}>
-          <Box className="glass-card" p={{ base: 8, md: 12 }} w="full" maxW="500px" transition="all 0.3s">
-            <Heading size="xl" fontWeight="800" mb={2} letterSpacing="-1px">
-              Reset Password
-            </Heading>
-            <Text color="var(--text-muted)" mb={8}>
-              {forgotStep === 1
-                ? "Enter your corporate email address to receive a secure password reset OTP"
-                : "Enter the OTP code from your email and your new password"}
-            </Text>
+  const glassInputStyles = {
+    h: "46px",
+    borderRadius: "lg",
+    bg: "rgba(255, 255, 255, 0.06)",
+    border: "1px solid",
+    borderColor: "rgba(255, 255, 255, 0.14)",
+    color: "white",
+    fontSize: "sm",
+    _placeholder: { color: "rgba(255, 255, 255, 0.45)" },
+    _hover: { borderColor: "rgba(157, 148, 248, 0.55)" },
+    _focus: {
+      bg: "rgba(255, 255, 255, 0.09)",
+      borderColor: "#7C6FF7",
+      boxShadow: "0 0 0 1px #7C6FF7",
+    },
+    sx: {
+      "&:-webkit-autofill, &:-webkit-autofill:hover, &:-webkit-autofill:focus": {
+        WebkitBoxShadow: "0 0 0 1000px #1E1736 inset",
+        WebkitTextFillColor: "#ffffff",
+        caretColor: "#ffffff",
+      },
+    },
+  };
 
-            <Stack spacing={6}>
+  return (
+    <Box
+      h={{ base: "auto", md: "100vh" }}
+      minH="100vh"
+      maxH={{ base: "none", md: "100vh" }}
+      w="100%"
+      bg="#150F28"
+      fontFamily="'Outfit', sans-serif"
+      position="relative"
+      overflow={{ base: "auto", md: "hidden" }}
+    >
+      {/* FULL-SCREEN SPLIT LAYOUT */}
+      <Grid
+        templateColumns={{ base: "1fr", md: "1.15fr 1fr" }}
+        w="100%"
+        h={{ base: "auto", md: "100vh" }}
+        minH="100vh"
+        bg="#150F28"
+        position="relative"
+        zIndex={1}
+      >
+        {/* LEFT COLUMN: 3D ABSTRACT ART PANEL */}
+        <Box
+          display={{ base: "none", md: "block" }}
+          position="relative"
+          h="100%"
+          bg="#150F28"
+          overflow="hidden"
+        >
+          <img
+            src="/login-workspace.jpg"
+            alt="Learning Workspace"
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              display: "block",
+            }}
+          />
+          <Box
+            position="absolute"
+            inset={0}
+            bg="linear-gradient(90deg, rgba(21, 15, 40, 0.18) 0%, rgba(21, 15, 40, 0.35) 55%, #150F28 100%)"
+            pointerEvents="none"
+          />
+        </Box>
+
+        {/* RIGHT COLUMN: SIGN IN / FORGOT PASSWORD FORM */}
+        <Flex
+          direction="column"
+          justify="center"
+          align="center"
+          bg="#150F28"
+          px={{ base: 6, sm: 10, md: 14 }}
+          py={{ base: 10, md: 14 }}
+          position="relative"
+        >
+          <Box w="full" maxW="420px">
+          {/* Top Brand Logo */}
+          <Flex direction="column" align="center" mb={8} textAlign="center">
+            <Box mb={4}>
+              <img
+                src="/Workforce.svg"
+                alt="Workforce Logo"
+                style={{ width: "220px", height: "88px", objectFit: "contain", filter: "brightness(0) invert(1)" }}
+              />
+            </Box>
+
+            {showForgot ? (
+              <>
+                <Heading
+                  fontSize={{ base: "2xl", md: "26px" }}
+                  fontWeight="800"
+                  color="white"
+                  fontFamily="'Outfit', sans-serif"
+                  letterSpacing="-0.5px"
+                  lineHeight="1.2"
+                >
+                  Reset Your Password
+                </Heading>
+                <Text fontSize="xs" color="rgba(255, 255, 255, 0.72)" mt={2} maxW="280px">
+                  {forgotStep === 1
+                    ? "Enter your corporate email to receive a verification OTP"
+                    : "Enter the 6-digit OTP and your new password"}
+                </Text>
+              </>
+            ) : (
+              <Heading
+                fontSize={{ base: "2xl", md: "26px" }}
+                fontWeight="800"
+                color="white"
+                fontFamily="'Outfit', sans-serif"
+                letterSpacing="-0.5px"
+                lineHeight="1.25"
+              >
+                Welcome Back to Your
+                <br />
+                Learning Workspace
+              </Heading>
+            )}
+          </Flex>
+
+          {showForgot ? (
+            <Stack spacing={4}>
               {forgotStep === 1 ? (
                 <>
                   <Box>
-                    <Text fontSize="sm" fontWeight="600" mb={2} ml={1}>Email Address</Text>
+                    <Text fontSize="xs" fontWeight="600" color="rgba(255, 255, 255, 0.9)" mb={1.5}>
+                      Email
+                    </Text>
                     <Input
-                      placeholder="name@example.com"
+                      placeholder="Example@email.com"
                       value={forgotEmail}
                       onChange={(e) => setForgotEmail(e.target.value)}
-                      h="56px"
-                      borderRadius="xl"
-                      bg="white"
-                      border="1px solid"
-                      borderColor="gray.200"
+                      {...glassInputStyles}
                     />
                   </Box>
                   <Button
-                    bgGradient="linear(to-r, purple.500, blue.500)"
+                    h="46px"
+                    mt={2}
+                    borderRadius="lg"
+                    bg="rgba(255, 255, 255, 0.12)"
+                    border="1px solid rgba(255, 255, 255, 0.45)"
                     color="white"
-                    h="60px"
-                    borderRadius="xl"
-                    fontSize="md"
+                    fontSize="sm"
                     fontWeight="700"
                     onClick={handleSendForgotCode}
                     isLoading={isSendingForgot}
-                    _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-                    _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                    _hover={{ bg: "rgba(255, 255, 255, 0.22)", borderColor: "white" }}
                     transition="all 0.2s"
                   >
                     Send Verification Code
@@ -192,41 +298,53 @@ const Login = () => {
               ) : (
                 <>
                   <Box>
-                    <Text fontSize="sm" fontWeight="600" mb={2} ml={1}>6-Digit Reset Code</Text>
+                    <Text fontSize="xs" fontWeight="600" color="rgba(255, 255, 255, 0.9)" mb={1.5}>
+                      6-Digit Reset Code
+                    </Text>
                     <Input
-                      placeholder="******"
+                      placeholder="Enter OTP code"
                       value={forgotOtp}
                       onChange={(e) => setForgotOtp(e.target.value)}
-                      h="56px"
-                      borderRadius="xl"
-                      bg="white"
-                      border="1px solid"
-                      borderColor="gray.200"
+                      {...glassInputStyles}
                     />
                   </Box>
                   <Box>
-                    <Text fontSize="sm" fontWeight="600" mb={2} ml={1}>New Password</Text>
-                    <PasswordInput
-                      placeholder="••••••••"
-                      value={forgotNewPassword}
-                      onChange={(e) => setForgotNewPassword(e.target.value)}
-                      h="56px"
-                      borderRadius="xl"
-                      bg="white"
-                      border="1px solid"
-                      borderColor="gray.200"
-                    />
+                    <Text fontSize="xs" fontWeight="600" color="rgba(255, 255, 255, 0.9)" mb={1.5}>
+                      New Password
+                    </Text>
+                    <InputGroup>
+                      <Input
+                        type={showForgotPassword ? "text" : "password"}
+                        placeholder="••••••••"
+                        value={forgotNewPassword}
+                        onChange={(e) => setForgotNewPassword(e.target.value)}
+                        pr="42px"
+                        {...glassInputStyles}
+                      />
+                      <InputRightElement h="46px">
+                        <Box
+                          as="button"
+                          type="button"
+                          color="rgba(255, 255, 255, 0.7)"
+                          _hover={{ color: "white" }}
+                          onClick={() => setShowForgotPassword((p) => !p)}
+                        >
+                          {showForgotPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </Box>
+                      </InputRightElement>
+                    </InputGroup>
                   </Box>
                   <Button
-                    bgGradient="linear(to-r, purple.500, blue.500)"
+                    h="46px"
+                    mt={2}
+                    borderRadius="lg"
+                    bg="rgba(255, 255, 255, 0.12)"
+                    border="1px solid rgba(255, 255, 255, 0.45)"
                     color="white"
-                    h="60px"
-                    borderRadius="xl"
-                    fontSize="md"
+                    fontSize="sm"
                     fontWeight="700"
                     onClick={handleResetPassword}
-                    _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-                    _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
+                    _hover={{ bg: "rgba(255, 255, 255, 0.22)", borderColor: "white" }}
                     transition="all 0.2s"
                   >
                     Reset & Sign In
@@ -234,100 +352,122 @@ const Login = () => {
                 </>
               )}
 
-              <Button variant="ghost" color="var(--primary)" onClick={() => { setShowForgot(false); setForgotStep(1); }}>
-                ← Back to standard login
+              <Button
+                variant="ghost"
+                size="sm"
+                color="#34D399"
+                _hover={{ bg: "rgba(255,255,255,0.08)" }}
+                leftIcon={<ArrowLeft size={14} />}
+                onClick={() => {
+                  setShowForgot(false);
+                  setForgotStep(1);
+                }}
+              >
+                Back to Sign In
               </Button>
             </Stack>
+          ) : (
+            <Box as="form" onSubmit={handleLogin}>
+              <Stack spacing={4}>
+                <Box>
+                  <Text fontSize="xs" fontWeight="600" color="rgba(255, 255, 255, 0.9)" mb={1.5}>
+                    Email
+                  </Text>
+                  <InputGroup>
+                    <Input
+                      name="email"
+                      type="email"
+                      placeholder="Example@email.com"
+                      value={form.email}
+                      onChange={handleInput}
+                      pr="40px"
+                      {...glassInputStyles}
+                    />
+                    {form.email && (
+                      <InputRightElement h="46px">
+                        <Box
+                          as="button"
+                          type="button"
+                          color="rgba(255, 255, 255, 0.65)"
+                          _hover={{ color: "white" }}
+                          onClick={() => setForm((prev) => ({ ...prev, email: "" }))}
+                          aria-label="Clear email"
+                        >
+                          <XCircle size={16} />
+                        </Box>
+                      </InputRightElement>
+                    )}
+                  </InputGroup>
+                </Box>
+
+                <Box>
+                  <Text fontSize="xs" fontWeight="600" color="rgba(255, 255, 255, 0.9)" mb={1.5}>
+                    Password
+                  </Text>
+                  <InputGroup>
+                    <Input
+                      name="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={form.password}
+                      onChange={handleInput}
+                      pr="42px"
+                      {...glassInputStyles}
+                    />
+                    <InputRightElement h="46px">
+                      <Box
+                        as="button"
+                        type="button"
+                        color="rgba(255, 255, 255, 0.65)"
+                        _hover={{ color: "white" }}
+                        onClick={() => setShowPassword((p) => !p)}
+                        aria-label="Toggle password visibility"
+                      >
+                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                      </Box>
+                    </InputRightElement>
+                  </InputGroup>
+
+                  <Flex justify="flex-end" mt={2}>
+                    <Text
+                      fontSize="xs"
+                      color="#9D94F8"
+                      fontWeight="600"
+                      cursor="pointer"
+                      _hover={{ textDecoration: "underline", color: "white" }}
+                      onClick={() => setShowForgot(true)}
+                    >
+                      Forgot Password?
+                    </Text>
+                  </Flex>
+                </Box>
+
+                <Button
+                  type="submit"
+                  h="46px"
+                  mt={2}
+                  borderRadius="xl"
+                  bg="linear-gradient(90deg, #7C6FF7 0%, #5B52D6 100%)"
+                  color="white"
+                  fontSize="sm"
+                  fontWeight="700"
+                  isLoading={userStore.loading}
+                  _hover={{
+                    bg: "linear-gradient(90deg, #8B80F9 0%, #6B5CE7 100%)",
+                    transform: "translateY(-1px)",
+                  }}
+                  _active={{ transform: "translateY(0)" }}
+                  transition="all 0.2s"
+                >
+                  Sign In
+                </Button>
+              </Stack>
+            </Box>
+          )}
           </Box>
         </Flex>
-      </Box>
-    );
-  }
-
-  return (
-    <Box minH="100vh" bg="var(--background)">
-      <Navbar />
-      <Flex justify="center" align="center" pt="150px" px={4}>
-        <Box
-          className="glass-card"
-          p={{ base: 8, md: 12 }}
-          w="full"
-          maxW="500px"
-          transition="all 0.3s"
-        >
-          <Heading size="xl" fontWeight="800" mb={2} letterSpacing="-1px">
-            Welcome back
-          </Heading>
-          <Text color="var(--text-muted)" mb={8}>
-            Enter your credentials to access your account
-          </Text>
-
-
-
-          <Stack spacing={6}>
-            <Box>
-              <Text fontSize="sm" fontWeight="600" mb={2} ml={1}>Email Address</Text>
-              <Input
-                name="email"
-                placeholder="name@example.com"
-                value={form.email}
-                onChange={handleInput}
-                h="56px"
-                borderRadius="xl"
-                bg="white"
-                border="1px solid"
-                borderColor="gray.200"
-                _focus={{ borderColor: "var(--primary)", boxShadow: "0 0 0 1px var(--primary)" }}
-              />
-            </Box>
-
-            <Box>
-              <Flex justify="space-between" align="center" mb={2} ml={1}>
-                <Text fontSize="sm" fontWeight="600">Password</Text>
-                <Text
-                  fontSize="xs"
-                  color="var(--primary)"
-                  fontWeight="600"
-                  cursor="pointer"
-                  onClick={() => setShowForgot(true)}
-                >
-                  Forgot password?
-                </Text>
-              </Flex>
-              <PasswordInput
-                name="password"
-                placeholder="••••••••"
-                value={form.password}
-                onChange={handleInput}
-                h="56px"
-                borderRadius="xl"
-                bg="white"
-                border="1px solid"
-                borderColor="gray.200"
-                _focus={{ borderColor: "var(--primary)", boxShadow: "0 0 0 1px var(--primary)" }}
-              />
-            </Box>
-
-            <Button
-              bgGradient="linear(to-r, purple.500, blue.500)"
-              color="white"
-              h="60px"
-              borderRadius="xl"
-              fontSize="md"
-              fontWeight="700"
-              onClick={handleLogin}
-              isLoading={userStore.loading}
-              _hover={{ bgGradient: "linear(to-r, purple.600, blue.600)", transform: "translateY(-2px)" }}
-              _active={{ bgGradient: "linear(to-r, purple.600, blue.600)" }}
-              transition="all 0.2s"
-            >
-              Sign In
-            </Button>
-
-
-          </Stack>
-        </Box>
-      </Flex>    </Box>
+      </Grid>
+    </Box>
   );
 };
 

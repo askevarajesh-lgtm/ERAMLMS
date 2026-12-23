@@ -3,7 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const exceljs = require('exceljs');
 const aiService = require('../services/ai_quiz.service');
-const cloudinary = require('cloudinary').v2;
+const uploadService = require('../services/upload.service');
 
 // Helper to convert YouTube URL to embed URL
 const getYoutubeEmbedUrl = (url) => {
@@ -29,11 +29,8 @@ exports.createCourse = async (req, res) => {
     if (img && typeof img === 'string') {
       const trimmedImg = img.trim();
       if (trimmedImg.startsWith('data:image')) {
-        // Upload base64 to Cloudinary
-        const uploadRes = await cloudinary.uploader.upload(trimmedImg, {
-          folder: 'skillup_course_thumbnails',
-        });
-        finalThumbnail = uploadRes.secure_url;
+        // Upload base64 to active storage provider
+        finalThumbnail = await uploadService.uploadBase64Image(trimmedImg, 'skillup_course_thumbnails');
       } else {
         finalThumbnail = trimmedImg; // It's already a URL
       }
@@ -73,12 +70,17 @@ exports.createCourse = async (req, res) => {
 
 exports.getAllCourses = async (req, res) => {
   try {
-    const { q, category, sortBy, sortOrder } = req.query;
+    const { q, category, sortBy, sortOrder, companyId } = req.query;
     const user = req.user;
 
     let query = {};
     if (q) query.title = { $regex: q, $options: 'i' };
-    if (category) query.category = category;
+    if (category) {
+      query.$or = [
+        { category },
+        { targetSectors: category }
+      ];
+    }
 
     // Filter out disabled courses for normal employees
     if (!user || (user.role !== 'admin' && user.role !== 'super_admin' && user.role !== 'teacher' && user.role !== 'instructor')) {
@@ -88,21 +90,31 @@ exports.getAllCourses = async (req, res) => {
     // Hierarchy Visibility Logic (Role based restriction)
     if (!user || (user.role !== 'admin' && user.role !== 'super_admin' && user.role !== 'teacher' && user.role !== 'instructor')) {
       const userSector = user?.department || user?.sector || 'Global';
-      query.$or = [
+      const sectorOr = [
         { isGlobal: true },
         { targetSectors: { $in: [userSector, 'All'] } },
         { targetSectors: { $size: 0 } }, // If no sectors are specified, it's open to the whole company
         { targetSectors: { $exists: false } }
       ];
+      if (query.$or) {
+        query.$and = [{ $or: query.$or }, { $or: sectorOr }];
+        delete query.$or;
+      } else {
+        query.$or = sectorOr;
+      }
     }
 
     // Company Isolation Logic
-    if (req.companyFilter && req.companyFilter.companyId) {
+    if (req.isSuperAdmin && companyId && companyId !== 'All') {
+      query.companyId = companyId;
+    } else if (req.companyFilter && req.companyFilter.companyId) {
       const companyOr = [
         { isGlobal: true },
         { companyId: req.companyFilter.companyId }
       ];
-      if (query.$or) {
+      if (query.$and) {
+        query.$and.push({ $or: companyOr });
+      } else if (query.$or) {
         query.$and = [{ $or: query.$or }, { $or: companyOr }];
         delete query.$or;
       } else {
@@ -118,9 +130,13 @@ exports.getAllCourses = async (req, res) => {
     const sortField = validSortFields[sortBy] || 'createdAt';
     const sortDir = sortOrder === 'asc' ? 1 : -1;
 
-    const courses = await Course.find(query)
+    let courseQuery = Course.find(query)
       .populate('createdBy', 'fullName')
       .sort({ [sortField]: sortDir });
+    if (sortField === 'title') {
+      courseQuery = courseQuery.collation({ locale: 'en', strength: 2 });
+    }
+    const courses = await courseQuery;
     res.status(200).json({ course: courses });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -229,10 +245,7 @@ exports.updateCourse = async (req, res) => {
     if (req.body.img && typeof req.body.img === 'string') {
       const trimmedImg = req.body.img.trim();
       if (trimmedImg.startsWith('data:image')) {
-        const uploadRes = await cloudinary.uploader.upload(trimmedImg, {
-          folder: 'skillup_course_thumbnails',
-        });
-        req.body.thumbnail = uploadRes.secure_url;
+        req.body.thumbnail = await uploadService.uploadBase64Image(trimmedImg, 'skillup_course_thumbnails');
       } else {
         req.body.thumbnail = trimmedImg;
       }
@@ -247,7 +260,9 @@ exports.updateCourse = async (req, res) => {
       for (let sec of req.body.sections) {
         if (sec.content && typeof sec.content === 'string') {
           const contentLower = sec.content.toLowerCase();
-          if (contentLower.endsWith('.pdf') || contentLower.includes('.pdf?') || contentLower.includes('/api/uploads/')) {
+          if (contentLower.endsWith('.ppt') || contentLower.endsWith('.pptx') || contentLower.includes('.pptx?') || contentLower.includes('.ppt?')) {
+            sec.type = 'powerpoint';
+          } else if (contentLower.endsWith('.pdf') || contentLower.includes('.pdf?') || contentLower.includes('/api/uploads/')) {
             // Assume anything from local uploads or with .pdf is a document unless it's explicitly video
             if (sec.type !== 'video') {
               sec.type = 'documentation';
@@ -381,9 +396,14 @@ exports.addSection = async (req, res) => {
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
     let processedContent = content;
-    // Auto-detect PDF files and set type to documentation
-    if (content && typeof content === 'string' && (content.toLowerCase().endsWith('.pdf') || content.toLowerCase().includes('.pdf?') || content.toLowerCase().includes('/api/uploads/'))) {
-      type = 'documentation';
+    // Auto-detect PDF and PowerPoint files
+    if (content && typeof content === 'string') {
+      const lower = content.toLowerCase();
+      if (lower.endsWith('.ppt') || lower.endsWith('.pptx') || lower.includes('.pptx?') || lower.includes('.ppt?')) {
+        type = 'powerpoint';
+      } else if (lower.endsWith('.pdf') || lower.includes('.pdf?') || lower.includes('/api/uploads/')) {
+        type = 'documentation';
+      }
     }
 
     if (type === 'video' && !isVideoUpload) {
@@ -572,7 +592,11 @@ exports.generateFullCourseQuiz = async (req, res) => {
           combinedText += ` ${section.transcript}`;
         } else {
           const text = await aiService.getYoutubeText(section.content);
-          if (text) combinedText += ` ${text}`;
+          if (text) {
+            combinedText += ` ${text}`;
+          } else if (section.title) {
+            combinedText += ` ${section.title}`;
+          }
         }
       } else if (section.type === 'documentation') {
         let docText = '';
@@ -593,7 +617,11 @@ exports.generateFullCourseQuiz = async (req, res) => {
       }
     }
 
-    if (!combinedText || combinedText.length < 50) {
+    if (combinedText.trim().length < 50 && course.sections.length > 0) {
+      combinedText = `${course.title || ''} ${course.category || ''} ${course.description || ''} ${combinedText}`.trim();
+    }
+
+    if (!combinedText || combinedText.trim().length < 20) {
       return res.status(400).json({ message: 'Not enough content to generate a quiz. Add more videos or documentation.' });
     }
 

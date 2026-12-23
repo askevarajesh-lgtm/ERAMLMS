@@ -27,6 +27,8 @@ export const ModalToastProvider = ({ children }) => {
     top: 80,
     maxCount: 4,
   });
+  const notifApiRef = useRef(notifApi);
+  notifApiRef.current = notifApi;
 
   // --- Confirm dialog ---
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -58,13 +60,13 @@ export const ModalToastProvider = ({ children }) => {
     const status = opts.status || 'info';
     const method = ['success', 'error', 'warning', 'info'].includes(status) ? status : 'info';
 
-    notifApi[method]({
+    notifApiRef.current[method]({
       title: opts.title || 'Notification',
       description: opts.description || undefined,
       placement: 'topRight',
       duration: opts.duration ? opts.duration / 1000 : 3.5,
     });
-  }, [notifApi]);
+  }, []);
 
   // ========== CONFIRM (window.confirm replacement) ==========
   const confirm = useCallback((options) => {

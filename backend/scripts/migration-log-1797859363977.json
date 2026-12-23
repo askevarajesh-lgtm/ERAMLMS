@@ -1,0 +1,46 @@
+{
+  "mode": "live",
+  "timestamp": "2026-12-21T13:22:43.977Z",
+  "summary": {
+    "coursesMatched": 2,
+    "totalAssetsFound": 3,
+    "totalMigrated": 3,
+    "totalFailed": 0
+  },
+  "entries": [
+    {
+      "courseId": "6b23d78913ec2d0cc64878b5",
+      "courseTitle": "new",
+      "sectionId": "6b23d81813ec2d0cc64878be",
+      "sectionTitle": "Video uploaded",
+      "field": "sections[0].content",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/video/upload/v1797511142/skillup_learning/1797511120159-16652195-uhd_3840_2160_30fps_t1dbhf.mp4",
+      "newUrl": "https://eram-lms.fra1.digitaloceanspaces.com/skillup_learning/1797511120159-16652195-uhd_3840_2160_30fps_t1dbhf.mp4",
+      "key": "skillup_learning/1797511120159-16652195-uhd_3840_2160_30fps_t1dbhf.mp4",
+      "bytes": 46573798,
+      "status": "migrated"
+    },
+    {
+      "courseId": "6b23d78913ec2d0cc64878b5",
+      "courseTitle": "new",
+      "sectionId": "6b23d81813ec2d0cc64878bf",
+      "sectionTitle": "Meed",
+      "field": "sections[1].content",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/image/upload/v1797511179/skillup_learning/1797511178841-TunePath_CRM___Platform___Client_Operations_Overview_jxe2m3.pdf",
+      "newUrl": "https://eram-lms.fra1.digitaloceanspaces.com/skillup_learning/1797511178841-TunePath_CRM___Platform___Client_Operations_Overview_jxe2m3.pdf",
+      "key": "skillup_learning/1797511178841-TunePath_CRM___Platform___Client_Operations_Overview_jxe2m3.pdf",
+      "bytes": 191414,
+      "status": "migrated"
+    },
+    {
+      "courseId": "6b250cc34c90e1fac97f1cf2",
+      "courseTitle": "New course",
+      "field": "thumbnail",
+      "oldUrl": "https://res.cloudinary.com/dpcshdbsg/image/upload/v1797598793/skillup_learning/1797598793850-1768715394527-eram_talent_casmtv.jpg",
+      "newUrl": "https://eram-lms.fra1.digitaloceanspaces.com/skillup_learning/1797598793850-1768715394527-eram_talent_casmtv.jpg",
+      "key": "skillup_learning/1797598793850-1768715394527-eram_talent_casmtv.jpg",
+      "bytes": 17425,
+      "status": "migrated"
+    }
+  ]
+}

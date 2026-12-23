@@ -15,6 +15,7 @@ import { Tag } from 'lucide-react';
 import { Input as AntInput, Table as AntTable } from 'antd';
 import axios from 'axios';
 import { useModalToast } from "../../context/GlobalModalToast";
+import PageHeader from "../shared/PageHeader";
 
 const CategoryManager = () => {
   const [categories, setCategories] = useState([]);
@@ -99,17 +100,15 @@ const CategoryManager = () => {
   return (
     <Box w="100%" bg={bgMain} pb={10}>
       <Box w="100%">
-        <Box className="glass-card" borderRadius="2xl" p={8} bg={cardBg} boxShadow="var(--shadow-premium)" border="1px solid" borderColor={cardBorder}>
-          <Flex align="center" gap={2.5} mb={6}>
-            <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
-              <Tag size={18} />
-            </Box>
-            <Heading size="md" color={textMain} fontWeight="800">
-              Manage Course Categories
-            </Heading>
-          </Flex>
+        <PageHeader
+          icon={<Tag size={22} />}
+          title="Manage Course Categories"
+          subtitle="Organize and maintain curriculum categories across departments."
+          mb={6}
+        />
+        <Box className="glass-card" borderRadius="2xl" p={{ base: 4, md: 8 }} bg={cardBg} boxShadow="var(--shadow-premium)" border="1px solid" borderColor={cardBorder}>
           
-          <HStack mb={6} spacing={3}>
+          <Flex mb={6} gap={3} direction={{ base: "column", sm: "row" }}>
             <AntInput
               size="large"
               value={newCategory}
@@ -117,15 +116,15 @@ const CategoryManager = () => {
               onPressEnter={handleAdd}
               placeholder="e.g. Data Science"
             />
-            <Button onClick={handleAdd} variant="crmPrimary" size="md" flexShrink={0}>Add Category</Button>
-          </HStack>
+            <Button onClick={handleAdd} variant="crmPrimary" size="md" flexShrink={0} w={{ base: "full", sm: "auto" }}>Add Category</Button>
+          </Flex>
 
           <Box overflowX="auto" borderRadius="xl" border="1px solid" borderColor={cardBorder}>
             <AntTable
               rowKey="_id"
               dataSource={categories}
               loading={loading}
-              pagination={false}
+              pagination={{ pageSize: 10, showSizeChanger: false }}
               locale={{ emptyText: 'No categories found.' }}
               columns={[
                 {

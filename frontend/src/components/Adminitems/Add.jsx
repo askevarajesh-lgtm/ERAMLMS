@@ -19,7 +19,7 @@ import {
     deleteProduct,
     getProduct,
   } from "../../Redux/AdminReducer/action";
-  import Pagination from "./Pagination";
+  import { Pagination as AntPagination } from "antd";
   import AdminNavTop from "../AdminNavTop";
   import Navbar from "../UserComponents/UserNavbar";
 
@@ -30,7 +30,7 @@ const Add = () => {
     const [page, setPage] = useState(1);
     const [search, setSearch] = useState("");
     const [order, setOrder] = useState("");
-    const limit = 4;
+    const limit = 10;
     const tableSize = useBreakpointValue({ base: "sm", sm: "md", md: "lg" });
     const courseSize = useBreakpointValue({ base: "md", sm: "lg", md: "xl" });
   
@@ -106,7 +106,7 @@ const Add = () => {
                 </Tr>
               </Thead>
               {store?.length > 0 &&
-                store?.map((el, i) => {
+                store?.slice((page - 1) * limit, page * limit).map((el, i) => {
                   return (
                     <Tbody key={i}>
                       <Tr>
@@ -131,31 +131,15 @@ const Add = () => {
                 })}
             </Table>
           </Box>
-          <Box textAlign={{ xl: "right", lg: "right", base: "left" }} display="flex" gap={2} justifyContent={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} alignItems="center">
-            <Button 
-              colorScheme="purple" 
-              variant="outline" 
-              borderRadius="xl"
-              isDisabled={page <= 1} 
-              onClick={() => handlePageButton(-1)}
-            >
-              Prev
-            </Button>
-            <Pagination
-              totalCount={count}
-              current_page={page}
-              handlePageChange={handlePageChange}
+          <Flex justify={{ xl: "flex-end", lg: "flex-end", base: "flex-start" }} mt={4}>
+            <AntPagination
+              current={page}
+              pageSize={limit}
+              total={store?.length || 0}
+              onChange={(p) => handlePageChange(p)}
+              showSizeChanger={false}
             />
-            <Button
-              colorScheme="purple" 
-              variant="outline" 
-              borderRadius="xl"
-              isDisabled={page >= count}
-              onClick={() => handlePageButton(1)}
-            >
-              Next
-            </Button>
-          </Box>
+          </Flex>
         </Box>
       </Box>
     </Grid>

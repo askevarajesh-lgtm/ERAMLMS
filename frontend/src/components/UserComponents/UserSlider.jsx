@@ -2,6 +2,7 @@
 import { Box, Flex, Heading, Text, Badge, Button, Grid } from "@chakra-ui/react";
 import React, { useEffect, useState } from "react";
 import { FaGraduationCap, FaChevronLeft, FaChevronRight, FaTrophy, FaLightbulb, FaBriefcase } from "react-icons/fa";
+import { Rocket } from "lucide-react";
 
 const UserSlider = () => {
   const slides = [
@@ -83,8 +84,11 @@ const UserSlider = () => {
               fontWeight="800"
               letterSpacing="1px"
               textTransform="uppercase"
+              display="inline-flex"
+              alignItems="center"
+              gap={1.5}
             >
-              🚀 {slide.tag}
+              <Rocket size={11} /> {slide.tag}
             </Badge>
             
             <Heading

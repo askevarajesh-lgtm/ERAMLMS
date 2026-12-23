@@ -1,5 +1,7 @@
 /* eslint-disable no-restricted-globals, no-undef */
 import React, { useEffect, useState } from "react";
+import { Select as AntSelect, DatePicker, Table as AntTable, Tag as AntTag } from "antd";
+import dayjs from "dayjs";
 import {
   Box,
   Button,
@@ -10,14 +12,8 @@ import {
   Text,
   VStack,
   HStack,
-  Select,
+  Avatar,
   Badge,
-  Table,
-  Thead,
-  Tbody,
-  Tr,
-  Th,
-  Td,
   Modal,
   ModalOverlay,
   ModalContent,
@@ -28,6 +24,8 @@ import {
   FormControl,
   FormLabel,
   Input,
+  InputGroup,
+  InputLeftElement,
   Textarea,
   useDisclosure,
   Progress,
@@ -41,15 +39,16 @@ import {
   Stack,
   Spinner,
   Icon,
-  SimpleGrid,
-  useColorModeValue
+  SimpleGrid
 } from "@chakra-ui/react";
-import { RepeatIcon, AddIcon, DeleteIcon } from "@chakra-ui/icons";
-import { FaBook, FaClock, FaUsers } from "react-icons/fa";
-import { Users, BarChart3, BookOpen, ClipboardList, UserCheck } from "lucide-react";
+import { RepeatIcon, AddIcon } from "@chakra-ui/icons";
+import { FaClock, FaUsers } from "react-icons/fa";
+import { Users, BarChart3, BookOpen, ClipboardList, UserCheck, Trash2, Layers, CheckCircle2, Award, Search } from "lucide-react";
+import KPICard from "../shared/KPICard";
 
 import axios from "axios";
 import { useModalToast } from "../../context/GlobalModalToast";
+import PageHeader from "../shared/PageHeader";
 
 const ProjectGroups = () => {
   const [groups, setGroups] = useState([]);
@@ -58,7 +57,9 @@ const ProjectGroups = () => {
 
   const [allUsers, setAllUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [tabIndex, setTabIndex] = useState(0);
   
   // Modals state
   const { isOpen: isCreateOpen, onOpen: onCreateOpen, onClose: onCreateClose } = useDisclosure();
@@ -86,8 +87,12 @@ const ProjectGroups = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchInitialData = async () => {
-    setLoading(true);
+  const fetchInitialData = async (isRefresh = false) => {
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      setLoading(true);
+    }
     try {
       const token = JSON.parse(localStorage.getItem("user"))?.token || "";
       const config = { headers: { Authorization: `Bearer ${token}` } };
@@ -99,17 +104,23 @@ const ProjectGroups = () => {
         axios.get(`${process.env.REACT_APP_API_URL}/api/auth`, config)
       ]);
 
-      setGroups(Array.isArray(groupsRes.data) ? groupsRes.data : (groupsRes.data?.groups || []));
+      const fetchedGroups = Array.isArray(groupsRes.data) ? groupsRes.data : (groupsRes.data?.groups || []);
+      setGroups(fetchedGroups);
       setCourses(coursesRes.data?.course || coursesRes.data?.courses || (Array.isArray(coursesRes.data) ? coursesRes.data : []));
       setBundles(Array.isArray(bundlesRes.data) ? bundlesRes.data : (bundlesRes.data?.bundles || []));
       // Filter to only display employees/students/users
       const allFetchedUsers = usersRes.data.users || usersRes.data || [];
       setAllUsers(allFetchedUsers);
       
-      // If groups are present, set active progress view to first group
-      if (groupsRes.data && groupsRes.data.length > 0) {
-        setActiveGroupProgress(groupsRes.data[0]);
-      }
+      // Preserve currently selected group on refresh, or default to first group
+      setActiveGroupProgress(prev => {
+        if (fetchedGroups.length === 0) return null;
+        if (prev?._id) {
+          const updated = fetchedGroups.find(g => g._id === prev._id);
+          if (updated) return updated;
+        }
+        return fetchedGroups[0];
+      });
     } catch (err) {
       console.error("Failed to load project groups core data", err);
       toast({
@@ -120,7 +131,11 @@ const ProjectGroups = () => {
         isClosable: true
       });
     } finally {
-      setLoading(false);
+      if (isRefresh) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
     }
   };
 
@@ -310,31 +325,23 @@ const ProjectGroups = () => {
       <Box>
         
 
-        <Tabs variant="soft-rounded" colorScheme="purple" mt={4}>
-          <Flex justify="space-between" align="center" mb={6} wrap="wrap" gap={4}>
-            <Box>
-              <Flex align="center" gap={2.5}>
-                <Box p={2} borderRadius="xl" bg="app.primaryTint" color="app.primary" display="flex">
-                  <Users size={22} />
-                </Box>
-                <Heading size="lg" fontWeight="900" letterSpacing="-0.5px" color={textMain}>
-                  Corporate Project Groups
-                </Heading>
-              </Flex>
-              <Text fontSize="sm" color={textSub} mt={1} fontWeight="500">
-                Deploy and track targeted training curricula across specialized business squads
-              </Text>
-            </Box>
-            
-            <TabList bg="app.surface" p={1.5} borderRadius="2xl" border="1px solid" borderColor="app.border" boxShadow="sm">
-              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
-                <Users size={14} /> Manage Groups
-              </Tab>
-              <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
-                <BarChart3 size={14} /> Compliance & Progress
-              </Tab>
-            </TabList>
-          </Flex>
+        <Tabs index={tabIndex} onChange={setTabIndex} variant="soft-rounded" colorScheme="purple">
+          <PageHeader
+            icon={<Users size={22} />}
+            title="Corporate Project Groups"
+            subtitle="Deploy and track targeted training curricula across specialized business squads"
+            mb={6}
+            actions={
+              <TabList bg="app.surface" p={1.5} borderRadius="2xl" border="1px solid" borderColor="app.border" boxShadow="sm">
+                <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
+                  <Users size={14} /> Manage Groups
+                </Tab>
+                <Tab fontSize="xs" fontWeight="800" px={5} py={2.5} borderRadius="xl" gap={1.5}>
+                  <BarChart3 size={14} /> Compliance & Progress
+                </Tab>
+              </TabList>
+            }
+          />
 
           <TabPanels>
             {/* TAB 1: MANAGE GROUPS */}
@@ -365,64 +372,130 @@ const ProjectGroups = () => {
                   </VStack>
                 </Flex>
               ) : (
-                <SimpleGrid templateColumns={{ base: "1fr", md: "1fr 1fr", xl: "1fr 1fr 1fr" }} gap={6}>
-                  {groups.map((group) => (
+                <SimpleGrid columns={{ base: 1, md: 2, xl: 3 }} spacing={6}>
+                  {groups.map((group, idx) => {
+                    const accents = [
+                      { color: "#7C6FF7", glow: "rgba(124, 111, 247, 0.35)", tint: "rgba(124, 111, 247, 0.14)" },
+                      { color: "#3B82F6", glow: "rgba(59, 130, 246, 0.35)", tint: "rgba(59, 130, 246, 0.14)" },
+                      { color: "#10B981", glow: "rgba(16, 185, 129, 0.35)", tint: "rgba(16, 185, 129, 0.14)" },
+                      { color: "#F59E0B", glow: "rgba(245, 158, 11, 0.35)", tint: "rgba(245, 158, 11, 0.14)" },
+                    ];
+                    const theme = accents[idx % accents.length];
+                    return (
                     <Box
                       key={group._id}
                       bg={cardBg}
                       p={6}
-                      borderRadius="3xl"
+                      borderRadius="2xl"
                       border="1px solid"
                       borderColor={cardBorder}
-                      boxShadow="sm"
-                      transition="transform 0.2s, box-shadow 0.2s"
-                      _hover={{ transform: "translateY(-4px)", boxShadow: "md" }}
+                      boxShadow="0 4px 20px rgba(15, 23, 42, 0.04)"
+                      transition="all 0.25s cubic-bezier(0.16, 1, 0.3, 1)"
+                      _hover={{ transform: "translateY(-4px)", boxShadow: "0 16px 32px rgba(15, 23, 42, 0.09)", borderColor: theme.color }}
                       position="relative"
+                      overflow="hidden"
+                      display="flex"
+                      flexDirection="column"
+                      justifyContent="space-between"
                     >
-                      <Flex justify="space-between" align="start" mb={4}>
-                        <VStack align="start" spacing={1} maxW="75%">
-                          <Heading size="md" fontWeight="850" color={textMain} letterSpacing="-0.5px">
-                            {group.name}
-                          </Heading>
-                          <Text fontSize="11px" color={textSub} fontWeight="bold">
-                            Created By: {group.createdBy?.fullName || "HCM System"}
-                          </Text>
-                        </VStack>
-                        <IconButton
-                          icon={<DeleteIcon />}
-                          variant="ghost"
-                          colorScheme="red"
-                          size="sm"
-                          onClick={() => handleDeleteGroup(group._id)}
-                        />
-                      </Flex>
+                      {/* Soft radial corner glow */}
+                      <Box
+                        position="absolute"
+                        top="-35px"
+                        right="-35px"
+                        w="130px"
+                        h="130px"
+                        borderRadius="full"
+                        bg={theme.glow}
+                        filter="blur(24px)"
+                        opacity={0.4}
+                        pointerEvents="none"
+                      />
 
-                      <Text fontSize="xs" color={textSub} noOfLines={2} minH="36px" mb={5}>
-                        {group.description || "No description provided for this business training group."}
-                      </Text>
+                      <Box position="relative" zIndex={1}>
+                        <Flex justify="space-between" align="flex-start" gap={3} mb={3.5}>
+                          <Flex align="center" gap={3} minW={0} flex={1}>
+                            <Flex
+                              w="42px"
+                              h="42px"
+                              borderRadius="xl"
+                              bg={theme.tint}
+                              color={theme.color}
+                              align="center"
+                              justify="center"
+                              flexShrink={0}
+                            >
+                              <Layers size={20} />
+                            </Flex>
+                            <Box minW={0} flex={1}>
+                              <Heading size="sm" fontWeight="800" color={textMain} letterSpacing="-0.3px" noOfLines={1}>
+                                {group.name}
+                              </Heading>
+                              <Text fontSize="11px" color={textSub} fontWeight="600" noOfLines={1} mt={0.5}>
+                                By {group.createdBy?.fullName || "HCM System"}
+                              </Text>
+                            </Box>
+                          </Flex>
+                          <IconButton
+                            icon={<Trash2 size={15} />}
+                            aria-label="Delete project group"
+                            variant="ghost"
+                            colorScheme="red"
+                            size="sm"
+                            borderRadius="xl"
+                            flexShrink={0}
+                            onClick={() => handleDeleteGroup(group._id)}
+                          />
+                        </Flex>
 
-                      <SimpleGrid columns={2} gap={4} py={3} borderTop="1px solid" borderBottom="1px solid" borderColor={cardBorder} mb={6}>
-                        <HStack spacing={2}>
-                          <Icon as={FaUsers} color="blue.500" />
-                          <VStack align="start" spacing={0}>
-                            <Text fontSize="10px" color={textSub} fontWeight="bold">MEMBERS</Text>
-                            <Text fontWeight="800" fontSize="sm">{group.members?.length || 0} Employees</Text>
-                          </VStack>
-                        </HStack>
+                        <Text fontSize="xs" color={textSub} noOfLines={2} minH="36px" mb={5} lineHeight="1.5">
+                          {group.description || "No description provided for this business training group."}
+                        </Text>
 
-                        <HStack spacing={2}>
-                          <Icon as={FaBook} color="purple.500" />
-                          <VStack align="start" spacing={0}>
-                            <Text fontSize="10px" color={textSub} fontWeight="bold">CURRICULUM</Text>
-                            <Text fontWeight="800" fontSize="sm">{group.assignedCourses?.length || 0} Courses</Text>
-                          </VStack>
-                        </HStack>
-                      </SimpleGrid>
+                        <SimpleGrid columns={2} spacing={3} mb={5}>
+                          <Flex
+                            align="center"
+                            gap={2.5}
+                            p={3}
+                            borderRadius="xl"
+                            bg={tableHeaderBg}
+                            border="1px solid"
+                            borderColor={cardBorder}
+                          >
+                            <Flex w="30px" h="30px" borderRadius="lg" bg="rgba(59, 130, 246, 0.12)" color="#3B82F6" align="center" justify="center" flexShrink={0}>
+                              <Users size={14} />
+                            </Flex>
+                            <Box minW={0}>
+                              <Text fontSize="9px" color={textSub} fontWeight="700" letterSpacing="0.5px">MEMBERS</Text>
+                              <Text fontWeight="800" fontSize="xs" color={textMain} noOfLines={1}>{group.members?.length || 0} Employees</Text>
+                            </Box>
+                          </Flex>
 
-                      <Stack direction="row" spacing={3}>
+                          <Flex
+                            align="center"
+                            gap={2.5}
+                            p={3}
+                            borderRadius="xl"
+                            bg={tableHeaderBg}
+                            border="1px solid"
+                            borderColor={cardBorder}
+                          >
+                            <Flex w="30px" h="30px" borderRadius="lg" bg={theme.tint} color={theme.color} align="center" justify="center" flexShrink={0}>
+                              <BookOpen size={14} />
+                            </Flex>
+                            <Box minW={0}>
+                              <Text fontSize="9px" color={textSub} fontWeight="700" letterSpacing="0.5px">CURRICULUM</Text>
+                              <Text fontWeight="800" fontSize="xs" color={textMain} noOfLines={1}>{group.assignedCourses?.length || 0} Courses</Text>
+                            </Box>
+                          </Flex>
+                        </SimpleGrid>
+                      </Box>
+
+                      <Flex gap={2.5} direction={{ base: "column", sm: "row" }} position="relative" zIndex={1}>
                         <Button
                           flex={1}
                           size="sm"
+                          borderRadius="xl"
                           variant="crmSecondary"
                           leftIcon={<Users size={13} />}
                           onClick={() => handleOpenMembersModal(group)}
@@ -432,15 +505,17 @@ const ProjectGroups = () => {
                         <Button
                           flex={1}
                           size="sm"
+                          borderRadius="xl"
                           variant="crmPrimary"
                           leftIcon={<BookOpen size={13} />}
                           onClick={() => handleOpenAssignModal(group)}
                         >
                           Assign Courses
                         </Button>
-                      </Stack>
+                      </Flex>
                     </Box>
-                  ))}
+                    );
+                  })}
                 </SimpleGrid>
               )}
             </TabPanel>
@@ -459,21 +534,18 @@ const ProjectGroups = () => {
                   <Grid templateColumns={{ base: "1fr", lg: "1fr 2fr" }} gap={8} alignItems="start">
                     <Box bg={cardBg} p={6} borderRadius="3xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
                       <FormLabel fontSize="xs" fontWeight="bold" color={textSub} mb={2}>SELECT PROJECT GROUP FOR ROSTER</FormLabel>
-                      <Select
+                      <AntSelect
+                        showSearch
+                        optionFilterProp="label"
+                        style={{ width: "100%" }}
                         placeholder="Choose training group..."
-                        value={activeGroupProgress?._id || ""}
-                        onChange={(e) => {
-                          const grp = groups.find(g => g._id === e.target.value);
+                        value={activeGroupProgress?._id || undefined}
+                        onChange={(val) => {
+                          const grp = groups.find(g => g._id === val);
                           if (grp) setActiveGroupProgress(grp);
                         }}
-                        borderRadius="xl"
-                        fontWeight="700"
-                        bg={inputBg}
-                      >
-                        {groups.map(g => (
-                          <option key={g._id} value={g._id}>{g.name}</option>
-                        ))}
-                      </Select>
+                        options={groups.map(g => ({ value: g._id, label: g.name }))}
+                      />
 
                       {activeGroupProgress && (
                         <VStack mt={6} align="start" spacing={4}>
@@ -492,216 +564,317 @@ const ProjectGroups = () => {
                     </Box>
 
                     {activeGroupProgress && (
-                      <SimpleGrid columns={{ base: 1, md: 3 }} gap={6}>
-                        <Box bg={cardBg} p={6} borderRadius="3xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
-                          <VStack align="start" spacing={1}>
-                            <Text fontSize="10px" fontWeight="800" color={textSub}>TOTAL GROUP ENROLLMENTS</Text>
-                            <Heading size="lg" fontWeight="900" color="blue.500">{metrics.total}</Heading>
-                            <Text fontSize="11px" color={textSub}>Enrolled employees</Text>
-                          </VStack>
-                        </Box>
-
-                        <Box bg={cardBg} p={6} borderRadius="3xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
-                          <VStack align="start" spacing={1}>
-                            <Text fontSize="10px" fontWeight="800" color={textSub}>COMPLETED CURRICULA</Text>
-                            <Heading size="lg" fontWeight="900" color="green.500">{metrics.completed}</Heading>
-                            <Text fontSize="11px" color={textSub}>100% full completions</Text>
-                          </VStack>
-                        </Box>
-
-                        <Box bg={cardBg} p={6} borderRadius="3xl" border="1px solid" borderColor={cardBorder} boxShadow="sm">
-                          <VStack align="start" spacing={1} w="full">
-                            <Text fontSize="10px" fontWeight="800" color={textSub}>COMPLIANCE RATIO</Text>
-                            <Heading size="lg" fontWeight="900" color="purple.500">{metrics.percentage}%</Heading>
-                            <Progress value={metrics.percentage} size="xs" colorScheme="purple" borderRadius="full" w="full" bg="purple.50" />
-                          </VStack>
-                        </Box>
+                      <SimpleGrid columns={{ base: 1, md: 3 }} gap={5}>
+                        <KPICard
+                          accent="#3B82F6"
+                          glowColor="#3B82F6"
+                          iconBgColor="rgba(59, 130, 246, 0.14)"
+                          iconColor="#3B82F6"
+                          icon={Users}
+                          title="Total Group Enrollments"
+                          value={metrics.total}
+                          subtext="Enrolled employees"
+                        />
+                        <KPICard
+                          accent="#10B981"
+                          glowColor="#10B981"
+                          iconBgColor="rgba(16, 185, 129, 0.14)"
+                          iconColor="#10B981"
+                          icon={CheckCircle2}
+                          title="Completed Curricula"
+                          value={metrics.completed}
+                          subtext="100% full completions"
+                        />
+                        <KPICard
+                          accent="#7C6FF7"
+                          glowColor="#7C6FF7"
+                          iconBgColor="rgba(124, 111, 247, 0.14)"
+                          iconColor="#7C6FF7"
+                          icon={Award}
+                          title="Compliance Ratio"
+                          value={`${metrics.percentage}%`}
+                          subtext="Squad completion average"
+                          ringPercent={metrics.percentage}
+                        />
                       </SimpleGrid>
                     )}
                   </Grid>
 
                   {activeGroupProgress && (
                     <Box
-                      borderRadius="3xl"
+                      borderRadius="2xl"
                       bg={cardBg}
                       border="1px solid"
                       borderColor={cardBorder}
-                      boxShadow="sm"
+                      boxShadow="0 4px 20px rgba(15, 23, 42, 0.04)"
                       overflow="hidden"
-                      p={4}
                     >
-                      <Flex justify="space-between" align="center" mb={4} px={2} wrap="wrap" gap={3}>
-                        <Box flex={1} minW="250px">
-                          <Heading size="sm" fontWeight="850" color={textMain}>
-                            <Flex align="center" gap={2}><Users size={16} /><span>{activeGroupProgress.name} Training Compliance Table</span></Flex>
-                          </Heading>
-                          <Text fontSize="11px" color={textSub} mt={1}>
-                            Real-time tracking of squad member progress, course syllabus, and designated instructors
-                          </Text>
-                        </Box>
-                        
-                        <HStack spacing={3} minW="300px" justify="flex-end">
-                          <Input 
-                            placeholder="Search employee name or email..."
-                            value={complianceSearch}
-                            onChange={(e) => setComplianceSearch(e.target.value)}
-                            size="xs"
-                            borderRadius="lg"
-                            w="200px"
-                            bg={inputBg}
-                          />
+                      <Flex
+                        justify="space-between"
+                        align={{ base: "flex-start", md: "center" }}
+                        direction={{ base: "column", md: "row" }}
+                        p={{ base: 4, md: 5 }}
+                        borderBottom="1px solid"
+                        borderColor={cardBorder}
+                        gap={3}
+                      >
+                        <Flex align="center" gap={3} minW={0}>
+                          <Flex
+                            w="38px"
+                            h="38px"
+                            borderRadius="xl"
+                            bg="app.primaryTint"
+                            color="app.primary"
+                            align="center"
+                            justify="center"
+                            flexShrink={0}
+                          >
+                            <Users size={18} />
+                          </Flex>
+                          <Box minW={0}>
+                            <Heading size="sm" fontWeight="800" color={textMain} noOfLines={1}>
+                              {activeGroupProgress.name} Training Compliance Table
+                            </Heading>
+                            <Text fontSize="xs" color={textSub} mt={0.5}>
+                              Real-time tracking of squad member progress, course syllabus, and designated instructors
+                            </Text>
+                          </Box>
+                        </Flex>
+
+                        <Flex gap={2.5} w={{ base: "100%", md: "auto" }} align="center" flexWrap="wrap">
+                          <InputGroup size="sm" maxW={{ base: "100%", sm: "250px" }} flex={1}>
+                            <InputLeftElement pointerEvents="none">
+                              <Search size={14} color="gray" />
+                            </InputLeftElement>
+                            <Input
+                              placeholder="Search employee name or email..."
+                              value={complianceSearch}
+                              onChange={(e) => setComplianceSearch(e.target.value)}
+                              borderRadius="xl"
+                              bg={inputBg}
+                              borderColor={cardBorder}
+                            />
+                          </InputGroup>
                           <Button
+                            variant="crmPrimary"
                             leftIcon={<RepeatIcon />}
-                            size="xs"
-                            borderRadius="lg"
-                            onClick={fetchInitialData}
+                            size="sm"
+                            borderRadius="xl"
+                            flexShrink={0}
+                            onClick={() => fetchInitialData(true)}
+                            isLoading={refreshing}
+                            loadingText="Refreshing..."
                           >
                             Refresh Progress
                           </Button>
-                        </HStack>
+                        </Flex>
                       </Flex>
 
-                      <Box overflowX="auto">
-                        <Table variant="simple">
-                          <Thead bg={tableHeaderBg}>
-                            <Tr>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">EMPLOYEE</Th>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">DEPARTMENT</Th>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">CURRICULUM SYLLABUS</Th>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">COMPLIANCE METRIC</Th>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">DESIGNATED INSTRUCTOR</Th>
-                              <Th fontSize="10px" fontWeight="800" color={textSub} letterSpacing="0.5px">STATUS</Th>
-                            </Tr>
-                          </Thead>
-                          
-                          <Tbody>
-                            {!activeGroupProgress.members || activeGroupProgress.members.length === 0 ? (
-                              <Tr>
-                                <Td colSpan={6} textAlign="center" py={10}>
-                                  <Text fontSize="xs" color={textSub} fontStyle="italic">
-                                    No members enrolled in this group. Click 'Members' to add employees.
-                                  </Text>
-                                </Td>
-                              </Tr>
-                            ) : (
-                              (() => {
-                                const filteredMembers = activeGroupProgress.members.filter(member => {
-                                  const memberUser = member.user || member;
-                                  if (!memberUser) return false;
-                                  const name = memberUser.fullName || '';
-                                  const email = memberUser.email || '';
-                                  const q = complianceSearch.toLowerCase();
-                                  return name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
-                                });
+                      <Box w="100%" minW={0} overflowX="auto">
+                        {(() => {
+                          const q = complianceSearch.trim().toLowerCase();
+                          const filteredMembers = (activeGroupProgress.members || []).filter((member) => {
+                            const memberUser = member.user || member;
+                            if (!memberUser) return false;
+                            if (!q) return true;
+                            const name = memberUser.fullName || "";
+                            const email = memberUser.email || "";
+                            return name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+                          });
 
-                                if (filteredMembers.length === 0) {
-                                  return (
-                                    <Tr>
-                                      <Td colSpan={6} textAlign="center" py={10}>
-                                        <Text fontSize="xs" color={textSub} fontStyle="italic">
-                                          No employees found matching "{complianceSearch}"
-                                        </Text>
-                                      </Td>
-                                    </Tr>
-                                  );
-                                }
-
-                                return filteredMembers.map((member, idx) => {
-                                  const memberUser = member.user || member;
-                                  const memberId = String(memberUser?._id || memberUser || '');
-                                  const userEnrolls = (activeGroupProgress.enrollments || []).filter(e => String(e.userId) === memberId);
-                                  const totalCourses = activeGroupProgress.assignedCourses?.length || 0;
-                                  const avgProgress = totalCourses > 0 
-                                    ? Math.round(userEnrolls.reduce((sum, e) => sum + (e.progress || 0), 0) / totalCourses)
-                                    : 0;
-                                  const isCompleted = avgProgress === 100 && userEnrolls.length === totalCourses && totalCourses > 0;
-                                  const mentorObj = member.mentor;
-                                  
-                                  return (
-                                  <Tr
-                                    key={idx}
-                                    transition="all 0.2s"
-                                    _hover={{ bg: cardBorder }}
-                                  >
-                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                      <VStack align="start" spacing={0}>
-                                        <Text fontWeight="850" color={textMain} fontSize="xs">{memberUser?.fullName}</Text>
-                                        <Text fontSize="9px" fontWeight="700" color={textSub}>{memberUser?.email}</Text>
-                                      </VStack>
-                                    </Td>
-                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                      <Badge colorScheme="blue" variant="subtle" borderRadius="full" px={2.5} fontSize="9px" fontWeight="800">
-                                        {memberUser?.department || 'Operations'}
-                                      </Badge>
-                                    </Td>
-                                    <Td borderBottom="1px solid" borderColor={cardBorder} minW="250px">
-                                      <VStack align="stretch" spacing={3}>
-                                        {activeGroupProgress.assignedCourses.map(assigned => {
+                          return (
+                            <AntTable
+                              rowKey={(member, idx) => String((member.user || member)?._id || idx)}
+                              dataSource={filteredMembers}
+                              pagination={{ pageSize: 10, showSizeChanger: false }}
+                              scroll={{ x: 960 }}
+                              locale={{
+                                emptyText:
+                                  !activeGroupProgress.members || activeGroupProgress.members.length === 0
+                                    ? "No members enrolled in this group. Click 'Members' to add employees."
+                                    : `No employees found matching "${complianceSearch}"`,
+                              }}
+                              columns={[
+                                {
+                                  title: "Employee",
+                                  key: "employee",
+                                  width: 220,
+                                  render: (_, member) => {
+                                    const memberUser = member.user || member;
+                                    return (
+                                      <Flex align="center" gap={3}>
+                                        <Avatar
+                                          size="sm"
+                                          name={memberUser?.fullName}
+                                          bg="linear-gradient(135deg, #7C6FF7 0%, #5B52D6 100%)"
+                                          color="white"
+                                          flexShrink={0}
+                                        />
+                                        <Box minW={0}>
+                                          <Text fontWeight="700" color={textMain} fontSize="xs" noOfLines={1}>
+                                            {memberUser?.fullName || "Unknown"}
+                                          </Text>
+                                          <Text fontSize="11px" color={textSub} noOfLines={1}>
+                                            {memberUser?.email}
+                                          </Text>
+                                        </Box>
+                                      </Flex>
+                                    );
+                                  },
+                                },
+                                {
+                                  title: "Department",
+                                  key: "department",
+                                  width: 140,
+                                  render: (_, member) => {
+                                    const memberUser = member.user || member;
+                                    return (
+                                      <AntTag
+                                        color="blue"
+                                        style={{ borderRadius: 6, fontSize: 11, fontWeight: 600, margin: 0, padding: "2px 8px" }}
+                                      >
+                                        {memberUser?.department || "Operations"}
+                                      </AntTag>
+                                    );
+                                  },
+                                },
+                                {
+                                  title: "Curriculum Syllabus",
+                                  key: "syllabus",
+                                  width: 290,
+                                  render: (_, member) => {
+                                    const memberUser = member.user || member;
+                                    const memberId = String(memberUser?._id || memberUser || "");
+                                    const userEnrolls = (activeGroupProgress.enrollments || []).filter(
+                                      (e) => String(e.userId) === memberId
+                                    );
+                                    const assignedList = activeGroupProgress.assignedCourses || [];
+                                    if (assignedList.length === 0) {
+                                      return <Text fontSize="xs" color={textSub}>No courses assigned</Text>;
+                                    }
+                                    return (
+                                      <VStack align="stretch" spacing={2.5} py={1}>
+                                        {assignedList.map((assigned) => {
                                           const course = assigned.courseId;
                                           if (!course) return null;
-                                          const enroll = userEnrolls.find(e => String(e.courseId) === String(course._id));
-                                          const progress = enroll ? (enroll.progress || 0) : 0;
+                                          const enroll = userEnrolls.find(
+                                            (e) => String(e.courseId) === String(course._id)
+                                          );
+                                          const progress = enroll ? enroll.progress || 0 : 0;
                                           const isComplete = progress === 100;
                                           return (
                                             <Box key={course._id} w="full">
-                                              <Flex justify="space-between" mb={1} fontSize="10px" fontWeight="750" color={textSub}>
-                                                <Text>{course.title}</Text>
-                                                <Text>{progress}%</Text>
+                                              <Flex justify="space-between" mb={1} fontSize="11px" fontWeight="600" color={textMain} gap={2}>
+                                                <Text noOfLines={1}>{course.title}</Text>
+                                                <Text flexShrink={0} color={isComplete ? "green.500" : textSub}>
+                                                  {progress}%
+                                                </Text>
                                               </Flex>
                                               <Progress
                                                 value={progress}
                                                 size="xs"
-                                                colorScheme={isComplete ? "green" : (progress > 0 ? "orange" : "blue")}
+                                                colorScheme={isComplete ? "green" : progress > 0 ? "orange" : "purple"}
                                                 borderRadius="full"
-                                                bg={cardBorder}
                                               />
                                             </Box>
                                           );
                                         })}
-                                        {(!activeGroupProgress.assignedCourses || activeGroupProgress.assignedCourses.length === 0) && (
-                                          <Text fontSize="xs" color={textSub}>No courses assigned</Text>
-                                        )}
                                       </VStack>
-                                    </Td>
-                                    <Td minW="150px" borderBottom="1px solid" borderColor={cardBorder}>
+                                    );
+                                  },
+                                },
+                                {
+                                  title: "Compliance Metric",
+                                  key: "metric",
+                                  width: 170,
+                                  render: (_, member) => {
+                                    const memberUser = member.user || member;
+                                    const memberId = String(memberUser?._id || memberUser || "");
+                                    const userEnrolls = (activeGroupProgress.enrollments || []).filter(
+                                      (e) => String(e.userId) === memberId
+                                    );
+                                    const totalCourses = activeGroupProgress.assignedCourses?.length || 0;
+                                    const avgProgress =
+                                      totalCourses > 0
+                                        ? Math.round(userEnrolls.reduce((sum, e) => sum + (e.progress || 0), 0) / totalCourses)
+                                        : 0;
+                                    const isCompleted =
+                                      avgProgress === 100 && userEnrolls.length === totalCourses && totalCourses > 0;
+                                    return (
                                       <Box w="full">
-                                        <Flex justify="space-between" mb={1} fontSize="10px" fontWeight="750" color={textSub}>
-                                          <Text>Overall Avg</Text>
-                                          <Text>{avgProgress}%</Text>
+                                        <Flex justify="space-between" mb={1} fontSize="11px" fontWeight="700" color={textMain}>
+                                          <Text color={textSub}>Overall Avg</Text>
+                                          <Text color={isCompleted ? "green.500" : textMain}>{avgProgress}%</Text>
                                         </Flex>
                                         <Progress
                                           value={avgProgress}
                                           size="xs"
-                                          colorScheme={isCompleted ? "green" : "blue"}
+                                          colorScheme={isCompleted ? "green" : "purple"}
                                           borderRadius="full"
-                                          bg={cardBorder}
                                         />
                                       </Box>
-                                    </Td>
-                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                      <Badge variant="outline" colorScheme="purple" fontSize="9px" px={2} borderRadius="md" fontWeight="bold">
-                                        <Flex align="center" gap={1.5}><UserCheck size={13} /><span>{mentorObj ? (mentorObj.fullName || mentorObj) : 'Not Assigned'}</span></Flex>
-                                      </Badge>
-                                    </Td>
-                                    <Td borderBottom="1px solid" borderColor={cardBorder}>
-                                      <Badge
-                                        colorScheme={isCompleted ? "green" : (avgProgress > 0 ? "orange" : "gray")}
-                                        variant="solid"
-                                        borderRadius="full"
-                                        px={2.5}
-                                        py={0.5}
-                                        fontSize="8px"
-                                        fontWeight="850"
+                                    );
+                                  },
+                                },
+                                {
+                                  title: "Designated Instructor",
+                                  key: "instructor",
+                                  width: 170,
+                                  render: (_, member) => {
+                                    const mentorObj = member.mentor;
+                                    return (
+                                      <AntTag
+                                        color="purple"
+                                        icon={<UserCheck size={11} />}
+                                        style={{
+                                          display: "inline-flex",
+                                          alignItems: "center",
+                                          gap: 5,
+                                          borderRadius: 6,
+                                          fontSize: 11,
+                                          fontWeight: 600,
+                                          margin: 0,
+                                          padding: "2px 8px",
+                                        }}
                                       >
-                                        {isCompleted ? "Completed" : (avgProgress > 0 ? "In Progress" : "Not Started")}
-                                      </Badge>
-                                    </Td>
-                                  </Tr>
-                                )});
-                              })()
-                            )}
-                          </Tbody>
-                        </Table>
+                                        {mentorObj ? mentorObj.fullName || mentorObj : "Not Assigned"}
+                                      </AntTag>
+                                    );
+                                  },
+                                },
+                                {
+                                  title: "Status",
+                                  key: "status",
+                                  width: 130,
+                                  render: (_, member) => {
+                                    const memberUser = member.user || member;
+                                    const memberId = String(memberUser?._id || memberUser || "");
+                                    const userEnrolls = (activeGroupProgress.enrollments || []).filter(
+                                      (e) => String(e.userId) === memberId
+                                    );
+                                    const totalCourses = activeGroupProgress.assignedCourses?.length || 0;
+                                    const avgProgress =
+                                      totalCourses > 0
+                                        ? Math.round(userEnrolls.reduce((sum, e) => sum + (e.progress || 0), 0) / totalCourses)
+                                        : 0;
+                                    const isCompleted =
+                                      avgProgress === 100 && userEnrolls.length === totalCourses && totalCourses > 0;
+                                    const color = isCompleted ? "green" : avgProgress > 0 ? "orange" : "default";
+                                    const label = isCompleted ? "Completed" : avgProgress > 0 ? "In Progress" : "Not Started";
+                                    return (
+                                      <AntTag
+                                        color={color}
+                                        style={{ borderRadius: 6, fontSize: 11, fontWeight: 700, margin: 0, padding: "2px 10px" }}
+                                      >
+                                        {label}
+                                      </AntTag>
+                                    );
+                                  },
+                                },
+                              ]}
+                            />
+                          );
+                        })()}
                       </Box>
                     </Box>
                   )}
@@ -786,34 +959,29 @@ const ProjectGroups = () => {
 
               <FormControl>
                 <FormLabel fontSize="sm" fontWeight="bold" color={textSub}>Bundles (Multiple)</FormLabel>
-                <Select
+                <AntSelect
+                  mode="multiple"
+                  showSearch
+                  optionFilterProp="label"
+                  style={{ width: "100%" }}
                   placeholder="Select bundles..."
-                  multiple
                   value={selectedBundleIds}
-                  onChange={(e) => {
-                    const options = Array.from(e.target.selectedOptions).map(o => o.value);
-                    setSelectedBundleIds(options);
-                  }}
-                  borderRadius="xl"
-                  height="auto"
-                  bg={inputBg}
-                >
-                  {bundles.map(b => (
-                    <option key={b._id} value={b._id}>
-                      {b.title} ({b.courses?.length || 0} Courses)
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(vals) => setSelectedBundleIds(vals)}
+                  options={bundles.map(b => ({
+                    value: b._id,
+                    label: `${b.title} (${b.courses?.length || 0} Courses)`,
+                  }))}
+                />
               </FormControl>
 
               <FormControl>
                 <FormLabel fontSize="sm" fontWeight="bold" color={textSub}>Completion Due Date (Optional)</FormLabel>
-                <Input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  borderRadius="xl"
-                  bg={inputBg}
+                <DatePicker
+                  format="DD-MM-YYYY"
+                  style={{ width: "100%" }}
+                  placeholder="Select due date"
+                  value={dueDate ? dayjs(dueDate, "YYYY-MM-DD") : null}
+                  onChange={(d) => setDueDate(d ? d.format("YYYY-MM-DD") : "")}
                 />
               </FormControl>
             </VStack>
@@ -881,21 +1049,20 @@ const ProjectGroups = () => {
                             </VStack>
                           </Flex>
                           {isChecked && (
-                            <Select 
-                              size="xs" 
-                              w="180px" 
-                              borderRadius="md" 
-                              bg={cardBg}
-                              value={pair.mentorId}
-                              onChange={(e) => {
-                                setSelectedMemberPairs(prev => prev.map(p => p.userId === u._id ? { ...p, mentorId: e.target.value } : p));
+                            <AntSelect
+                              size="small"
+                              showSearch
+                              optionFilterProp="label"
+                              style={{ width: 180 }}
+                              value={pair.mentorId || ""}
+                              onChange={(val) => {
+                                setSelectedMemberPairs(prev => prev.map(p => p.userId === u._id ? { ...p, mentorId: val } : p));
                               }}
-                            >
-                              <option value="">Unassigned</option>
-                              {mentorsList.map(m => (
-                                <option key={m._id} value={m._id}>{m.fullName}</option>
-                              ))}
-                            </Select>
+                              options={[
+                                { value: "", label: "Unassigned" },
+                                ...mentorsList.map(m => ({ value: m._id, label: m.fullName })),
+                              ]}
+                            />
                           )}
                         </Flex>
                       );

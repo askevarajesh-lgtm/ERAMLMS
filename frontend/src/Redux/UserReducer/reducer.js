@@ -10,7 +10,20 @@ import {
   SINGUP_SUCCESS,
 } from "./actionType";
 
-let init = JSON.parse(localStorage.getItem("user")) || {
+// Enforce session isolation before hydrating Redux state so store and localStorage stay in sync
+if (localStorage.getItem("user") && !sessionStorage.getItem("isSsoSession")) {
+  localStorage.removeItem("user");
+  sessionStorage.clear();
+}
+
+let parsedUser = null;
+try {
+  parsedUser = JSON.parse(localStorage.getItem("user"));
+} catch {
+  localStorage.removeItem("user");
+}
+
+let init = parsedUser || {
   email: "",
   name: "",
   role: "",
