@@ -2,6 +2,9 @@ const User = require('../models/User');
 const LnaLog = require('../models/LnaLog');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const ExcelJS = require('exceljs');
+const { Readable } = require('stream');
+const { DEFAULT_COMPANY, BRANCHES } = require('../constants/branches');
 
 const autoEnrollPendingInvites = async (userObj) => {
   try {
@@ -34,7 +37,7 @@ const autoEnrollPendingInvites = async (userObj) => {
 
 exports.register = async (req, res) => {
   try {
-    const { fullName, name, role, nationality, department, gender } = req.body;
+    const { fullName, name, role, nationality, department, gender, branch } = req.body;
     const email = req.body.email ? String(req.body.email).trim() : undefined;
     const password = req.body.password ? String(req.body.password).trim() : undefined;
 
@@ -80,7 +83,8 @@ exports.register = async (req, res) => {
       existingUser.department = department || undefined;
       existingUser.gender = gender || '';
       existingUser.companyId = req.body.companyId || creatorCompanyId || null;
-      existingUser.companyName = req.body.companyName || creatorCompanyName || null;
+      existingUser.companyName = (req.body.companyName && String(req.body.companyName).trim()) || creatorCompanyName || DEFAULT_COMPANY;
+      existingUser.branch = branch ? String(branch).trim() : null;
       existingUser.lmsStatus = 'active';
       user = await existingUser.save();
     } else {
@@ -93,7 +97,8 @@ exports.register = async (req, res) => {
         department: department || undefined,
         gender: gender || '',
         companyId: req.body.companyId || creatorCompanyId || null,
-        companyName: req.body.companyName || creatorCompanyName || null
+        companyName: (req.body.companyName && String(req.body.companyName).trim()) || creatorCompanyName || DEFAULT_COMPANY,
+        branch: branch ? String(branch).trim() : null
       });
       await user.save();
     }
@@ -143,13 +148,19 @@ exports.getAllUsers = async (req, res) => {
       }
     }
 
+    if (req.query.branch && req.query.branch !== 'All') {
+      query.branch = req.query.branch;
+    }
+
     if (req.query.q) {
       const searchRegex = new RegExp(req.query.q, 'i');
       query.$or = [
         { fullName: searchRegex },
         { email: searchRegex },
         { city: searchRegex },
-        { role: searchRegex }
+        { role: searchRegex },
+        { branch: searchRegex },
+        { companyName: searchRegex }
       ];
     }
     const sortOrder = req.query.sortOrder === 'desc' ? -1 : (req.query.sortOrder === 'asc' ? 1 : 0);
@@ -316,7 +327,7 @@ exports.updateUser = async (req, res) => {
       return res.status(403).json({ message: "Access denied: You can only update your own profile" });
     }
 
-    const { name, fullName, role, password, nationality, department, gender } = req.body;
+    const { name, fullName, role, password, nationality, department, gender, companyName, branch } = req.body;
     const updateData = {
       fullName: fullName || name
     };
@@ -331,6 +342,14 @@ exports.updateUser = async (req, res) => {
 
     if (gender !== undefined) {
       updateData.gender = gender;
+    }
+
+    if (companyName !== undefined) {
+      updateData.companyName = String(companyName).trim() || DEFAULT_COMPANY;
+    }
+
+    if (branch !== undefined) {
+      updateData.branch = branch ? String(branch).trim() : null;
     }
 
     // Only admins can update roles
@@ -362,7 +381,9 @@ exports.updateUser = async (req, res) => {
         email: user.email,
         sector: user.sector,
         department: user.department,
-        nationality: user.nationality
+        nationality: user.nationality,
+        companyName: user.companyName,
+        branch: user.branch
       }
     });
   } catch (err) {
@@ -598,15 +619,26 @@ exports.verifySsoOtp = async (req, res) => {
 
 exports.forgotPassword = async (req, res) => {
   try {
+    const crypto = require('crypto');
     const email = req.body.email?.trim()?.toLowerCase();
-    if (!email) return res.status(400).json({ message: 'Email is required' });
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email || !emailRegex.test(email)) {
+      return res.status(400).json({ message: 'Please enter a valid email address' });
+    }
 
     const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: 'User not found with this email' });
+    if (!user) {
+      // Return generic success to prevent email enumeration
+      return res.status(200).json({
+        message: 'If an account exists for this email, a verification reset code has been sent.',
+        smtpSuccess: true
+      });
+    }
 
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    user.resetPasswordOtp = otp;
+    const otp = crypto.randomInt(100000, 1000000).toString();
+    user.resetPasswordOtp = crypto.createHash('sha256').update(otp).digest('hex');
     user.resetPasswordExpires = Date.now() + 10 * 60 * 1000; // 10 minutes
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     const { sendMail } = require('../utils/mailer');
@@ -619,7 +651,7 @@ exports.forgotPassword = async (req, res) => {
         <div style="background-color: #F7FAFC; border-radius: 16px; padding: 30px; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
           <h2 style="font-size: 20px; font-weight: 700; color: #2D3748; margin-top: 0; margin-bottom: 15px;">Reset Your Password</h2>
           <p style="font-size: 16px; line-height: 1.6; color: #4A5568; margin-bottom: 20px;">
-            Hello, please use the following secure 6-digit code to complete resetting your SkillUp account password:
+            Hello${user.fullName ? ` ${user.fullName}` : ''}, please use the following secure 6-digit code to complete resetting your SkillUp account password:
           </p>
           <div style="background-color: #EDF2F7; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 25px;">
             <span style="font-family: monospace; font-size: 36px; font-weight: 800; color: #2D3748; letter-spacing: 4px;">${otp}</span>
@@ -630,19 +662,22 @@ exports.forgotPassword = async (req, res) => {
     `;
     const mailResult = await sendMail({
       to: email,
-      subject: `[SkillUp] Secure Password Reset Code: ${otp}`,
+      subject: `[SkillUp] Password Reset Verification Code`,
       body: mailBody,
       type: 'forgot-password',
       otp
     });
 
-    res.status(200).json({ 
-      message: mailResult.success 
-        ? 'Verification reset code sent to your email!' 
-        : `Reset code logged in simulated outbox (SMTP dispatch failed: ${mailResult.error})`,
-      smtpSuccess: mailResult.success,
-      mockSentCode: otp,
-      previewUrl: mailResult.previewUrl
+    if (!mailResult.success) {
+      return res.status(502).json({
+        message: 'Unable to send verification email right now. Please try again later.',
+        smtpSuccess: false
+      });
+    }
+
+    res.status(200).json({
+      message: 'Verification reset code sent to your email!',
+      smtpSuccess: true
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -651,6 +686,7 @@ exports.forgotPassword = async (req, res) => {
 
 exports.resetPassword = async (req, res) => {
   try {
+    const crypto = require('crypto');
     const email = req.body.email?.trim()?.toLowerCase();
     const otp = req.body.otp?.trim();
     const newPassword = req.body.newPassword?.trim();
@@ -659,10 +695,33 @@ exports.resetPassword = async (req, res) => {
       return res.status(400).json({ message: 'All fields are required' });
     }
 
-    const user = await User.findOne({ email });
-    if (!user) return res.status(404).json({ message: 'User not found' });
+    if (newPassword.length < 6) {
+      return res.status(400).json({ message: 'New password must be at least 6 characters long' });
+    }
 
-    if (!user.resetPasswordOtp || user.resetPasswordOtp !== otp || Date.now() > user.resetPasswordExpires) {
+    const user = await User.findOne({ email });
+    if (!user) return res.status(400).json({ message: 'Invalid or expired verification reset code' });
+
+    if (!user.resetPasswordOtp || !user.resetPasswordExpires || Date.now() > user.resetPasswordExpires) {
+      user.resetPasswordOtp = undefined;
+      user.resetPasswordExpires = undefined;
+      user.resetPasswordAttempts = 0;
+      await user.save();
+      return res.status(400).json({ message: 'Invalid or expired verification reset code' });
+    }
+
+    if ((user.resetPasswordAttempts || 0) >= 5) {
+      user.resetPasswordOtp = undefined;
+      user.resetPasswordExpires = undefined;
+      user.resetPasswordAttempts = 0;
+      await user.save();
+      return res.status(429).json({ message: 'Too many invalid attempts. Please request a new verification code.' });
+    }
+
+    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+    if (user.resetPasswordOtp !== otpHash) {
+      user.resetPasswordAttempts = (user.resetPasswordAttempts || 0) + 1;
+      await user.save();
       return res.status(400).json({ message: 'Invalid or expired verification reset code' });
     }
 
@@ -670,6 +729,7 @@ exports.resetPassword = async (req, res) => {
     user.password = await bcrypt.hash(newPassword, 10);
     user.resetPasswordOtp = undefined;
     user.resetPasswordExpires = undefined;
+    user.resetPasswordAttempts = 0;
     await user.save();
 
     const token = jwt.sign(
@@ -742,5 +802,497 @@ exports.deleteUser = async (req, res) => {
   } catch (err) {
     console.error('Delete user error:', err);
     res.status(500).json({ error: err.message });
+  }
+};
+
+// ── Bulk Upload Helpers & Endpoints ───────────────────────────────────────────
+
+const BULK_ALLOWED_ROLES = ['employee', 'instructor', 'admin'];
+const BULK_ALLOWED_GENDERS = ['male', 'female'];
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const normalizeCellText = (cellValue) => {
+  if (cellValue === null || cellValue === undefined) return '';
+  if (typeof cellValue === 'object') {
+    if (cellValue.text !== undefined) return String(cellValue.text).trim();
+    if (Array.isArray(cellValue.richText)) {
+      return cellValue.richText.map((part) => part.text || '').join('').trim();
+    }
+    if (cellValue.result !== undefined) return String(cellValue.result).trim();
+  }
+  return String(cellValue).trim();
+};
+
+const normalizeHeaderKey = (header) =>
+  String(header || '')
+    .toLowerCase()
+    .replace(/\(optional\)/g, '')
+    .replace(/[^a-z0-9]/g, '');
+
+const HEADER_FIELD_MAP = {
+  fullname: 'fullName',
+  name: 'fullName',
+  employeename: 'fullName',
+  employeefullname: 'fullName',
+  email: 'email',
+  emailaddress: 'email',
+  corporateemail: 'email',
+  password: 'password',
+  role: 'role',
+  corporaterole: 'role',
+  company: 'companyName',
+  companyname: 'companyName',
+  branch: 'branch',
+  department: 'department',
+  sector: 'department',
+  nationality: 'nationality',
+  gender: 'gender',
+};
+
+const matchBranch = (rawBranch) => {
+  if (!rawBranch) return null;
+  const normalized = rawBranch.trim().toLowerCase();
+  return BRANCHES.find((b) => b.toLowerCase() === normalized) || null;
+};
+
+exports.downloadBulkTemplate = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = 'Eram LMS';
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet('Users', {
+      views: [{ state: 'frozen', ySplit: 1 }],
+    });
+
+    sheet.columns = [
+      { header: 'Full Name *', key: 'fullName', width: 24 },
+      { header: 'Email *', key: 'email', width: 30 },
+      { header: 'Password (Optional)', key: 'password', width: 22 },
+      { header: 'Role', key: 'role', width: 16 },
+      { header: 'Company', key: 'companyName', width: 16 },
+      { header: 'Branch', key: 'branch', width: 22 },
+      { header: 'Department', key: 'department', width: 20 },
+      { header: 'Nationality', key: 'nationality', width: 18 },
+      { header: 'Gender', key: 'gender', width: 14 },
+    ];
+
+    const headerRow = sheet.getRow(1);
+    headerRow.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 11 };
+    headerRow.fill = {
+      type: 'pattern',
+      pattern: 'solid',
+      fgColor: { argb: 'FF4F46E5' },
+    };
+    headerRow.alignment = { vertical: 'middle', horizontal: 'left' };
+    headerRow.height = 24;
+
+    sheet.addRow({
+      fullName: 'John Doe',
+      email: 'john.doe@eramhcm.com',
+      password: 'TempPass@123',
+      role: 'employee',
+      companyName: DEFAULT_COMPANY,
+      branch: BRANCHES[0],
+      department: 'IT',
+      nationality: 'Global',
+      gender: 'male',
+    });
+
+    sheet.addRow({
+      fullName: 'Jane Smith',
+      email: 'jane.smith@eramhcm.com',
+      password: '',
+      role: 'instructor',
+      companyName: DEFAULT_COMPANY,
+      branch: BRANCHES[1],
+      department: 'Engineering',
+      nationality: 'Global',
+      gender: 'female',
+    });
+
+    // Add Excel data-validation dropdowns for rows 2..500
+    const roleFormula = `"${BULK_ALLOWED_ROLES.join(',')}"`;
+    const branchFormula = `"${BRANCHES.join(',')}"`;
+    const genderFormula = `"${BULK_ALLOWED_GENDERS.join(',')}"`;
+
+    for (let rowIdx = 2; rowIdx <= 500; rowIdx++) {
+      sheet.getCell(`D${rowIdx}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [roleFormula],
+      };
+      sheet.getCell(`F${rowIdx}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [branchFormula],
+      };
+      sheet.getCell(`I${rowIdx}`).dataValidation = {
+        type: 'list',
+        allowBlank: true,
+        formulae: [genderFormula],
+      };
+    }
+
+    const instructions = workbook.addWorksheet('Instructions');
+    instructions.columns = [
+      { header: 'Column', key: 'column', width: 24 },
+      { header: 'Required', key: 'required', width: 12 },
+      { header: 'Allowed Values / Notes', key: 'notes', width: 65 },
+    ];
+    instructions.getRow(1).font = { bold: true };
+    const guideRows = [
+      { column: 'Full Name *', required: 'Yes', notes: 'Employee full name.' },
+      { column: 'Email *', required: 'Yes', notes: 'Valid unique corporate email address.' },
+      { column: 'Password (Optional)', required: 'No', notes: 'Leave blank if not known. Admins can set a password later via Edit Employee.' },
+      { column: 'Role', required: 'No', notes: `Defaults to "employee". Allowed: ${BULK_ALLOWED_ROLES.join(', ')}.` },
+      { column: 'Company', required: 'No', notes: `Defaults to "${DEFAULT_COMPANY}".` },
+      { column: 'Branch', required: 'No', notes: `Allowed: ${BRANCHES.join(', ')}.` },
+      { column: 'Department', required: 'No', notes: 'e.g. IT, Finance, Human Resources, Operations, Engineering, Recruitment, Sales. Defaults to General.' },
+      { column: 'Nationality', required: 'No', notes: 'Defaults to Global.' },
+      { column: 'Gender', required: 'No', notes: 'Allowed: male, female (or leave blank).' },
+    ];
+    guideRows.forEach((r) => instructions.addRow(r));
+
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="user_bulk_upload_template.xlsx"'
+    );
+
+    await workbook.xlsx.write(res);
+    res.end();
+  } catch (err) {
+    console.error('Download bulk template error:', err);
+    res.status(500).json({ message: 'Failed to generate template', error: err.message });
+  }
+};
+
+const parseBulkWorkbook = async (file) => {
+  const originalName = (file.originalname || '').toLowerCase();
+  const workbook = new ExcelJS.Workbook();
+
+  if (originalName.endsWith('.csv')) {
+    const stream = Readable.from(file.buffer);
+    await workbook.csv.read(stream);
+  } else {
+    await workbook.xlsx.load(file.buffer);
+  }
+
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet || worksheet.rowCount < 2) {
+    const err = new Error('The uploaded file is empty or missing data rows.');
+    err.status = 400;
+    throw err;
+  }
+
+  const headerRow = worksheet.getRow(1);
+  const colFieldMap = {};
+  headerRow.eachCell((cell, colNumber) => {
+    const key = normalizeHeaderKey(normalizeCellText(cell.value));
+    if (HEADER_FIELD_MAP[key]) {
+      colFieldMap[colNumber] = HEADER_FIELD_MAP[key];
+    }
+  });
+
+  const mappedFields = new Set(Object.values(colFieldMap));
+  if (!mappedFields.has('fullName') || !mappedFields.has('email')) {
+    const err = new Error('Invalid template headers. "Full Name" and "Email" columns are required.');
+    err.status = 400;
+    throw err;
+  }
+
+  const parsedRows = [];
+  worksheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    const record = {};
+    let hasAnyValue = false;
+
+    Object.entries(colFieldMap).forEach(([colIdx, field]) => {
+      const val = normalizeCellText(row.getCell(Number(colIdx)).value);
+      if (val !== '') hasAnyValue = true;
+      record[field] = val;
+    });
+
+    if (hasAnyValue) {
+      parsedRows.push({ rowNumber, ...record });
+    }
+  });
+
+  if (parsedRows.length === 0) {
+    const err = new Error('No valid data rows found in the uploaded file.');
+    err.status = 400;
+    throw err;
+  }
+
+  return parsedRows;
+};
+
+const validateBulkRow = (row) => {
+  const fullName = (row.fullName || '').trim();
+  const email = (row.email || '').trim().toLowerCase();
+  const rawPassword = (row.password || '').trim();
+  const rawRole = (row.role || 'employee').trim().toLowerCase();
+  const companyName = (row.companyName || '').trim() || DEFAULT_COMPANY;
+  const rawBranch = (row.branch || '').trim();
+  const department = (row.department || '').trim() || 'General';
+  const nationality = (row.nationality || '').trim() || 'Global';
+  const rawGender = (row.gender || '').trim().toLowerCase();
+
+  if (!fullName) {
+    return { error: 'Full Name is required.', email: email || '—', fullName: '—' };
+  }
+  if (!email || !EMAIL_REGEX.test(email)) {
+    return { error: 'Valid Email is required.', email: row.email || '—', fullName };
+  }
+  if (!BULK_ALLOWED_ROLES.includes(rawRole)) {
+    return {
+      error: `Invalid role "${row.role}". Allowed: ${BULK_ALLOWED_ROLES.join(', ')}.`,
+      email,
+      fullName,
+    };
+  }
+
+  let resolvedBranch = null;
+  if (rawBranch) {
+    resolvedBranch = matchBranch(rawBranch);
+    if (!resolvedBranch) {
+      return {
+        error: `Invalid branch "${rawBranch}". Allowed: ${BRANCHES.join(', ')}.`,
+        email,
+        fullName,
+      };
+    }
+  }
+
+  if (rawGender && !BULK_ALLOWED_GENDERS.includes(rawGender)) {
+    return {
+      error: `Invalid gender "${row.gender}". Allowed: male, female.`,
+      email,
+      fullName,
+    };
+  }
+
+  return {
+    data: {
+      fullName,
+      email,
+      rawPassword,
+      role: rawRole,
+      companyName,
+      branch: resolvedBranch,
+      department,
+      nationality,
+      gender: rawGender,
+    },
+  };
+};
+
+exports.checkBulkUpload = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ message: 'Please select an .xlsx or .csv file.' });
+    }
+
+    const parsedRows = await parseBulkWorkbook(req.file);
+    const candidateEmails = parsedRows
+      .map((r) => (r.email || '').trim().toLowerCase())
+      .filter((e) => EMAIL_REGEX.test(e));
+
+    const existingUsers = await User.find({
+      email: { $in: candidateEmails },
+      lmsStatus: { $ne: 'inactive' },
+    }).select('email fullName');
+
+    const existingByEmail = new Map(
+      existingUsers.map((u) => [u.email.toLowerCase(), u])
+    );
+
+    const seenInFile = new Set();
+    const existingRecords = [];
+    const invalidRecords = [];
+    const newRecords = [];
+
+    for (const row of parsedRows) {
+      const validated = validateBulkRow(row);
+      if (validated.error) {
+        invalidRecords.push({
+          row: row.rowNumber,
+          fullName: validated.fullName,
+          email: validated.email,
+          reason: validated.error,
+        });
+        continue;
+      }
+
+      const { data } = validated;
+      if (seenInFile.has(data.email)) {
+        existingRecords.push({
+          row: row.rowNumber,
+          fullName: data.fullName,
+          email: data.email,
+          reason: 'Duplicate email in file',
+        });
+        continue;
+      }
+      seenInFile.add(data.email);
+
+      if (existingByEmail.has(data.email)) {
+        existingRecords.push({
+          row: row.rowNumber,
+          fullName: data.fullName,
+          email: data.email,
+          reason: 'Already exists in system',
+        });
+        continue;
+      }
+
+      newRecords.push({
+        row: row.rowNumber,
+        fullName: data.fullName,
+        email: data.email,
+        role: data.role,
+        companyName: data.companyName,
+        branch: data.branch,
+        department: data.department,
+      });
+    }
+
+    res.status(200).json({
+      totalRows: parsedRows.length,
+      newCount: newRecords.length,
+      existingCount: existingRecords.length,
+      invalidCount: invalidRecords.length,
+      existingRecords,
+      invalidRecords,
+      newRecords,
+    });
+  } catch (err) {
+    console.error('Check bulk upload error:', err);
+    res.status(err.status || 500).json({ message: err.message || 'Failed to check file' });
+  }
+};
+
+exports.bulkUploadUsers = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin' && req.user.role !== 'super_admin') {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ message: 'Please upload an .xlsx or .csv file.' });
+    }
+
+    const parsedRows = await parseBulkWorkbook(req.file);
+
+    const creator = req.user.userId ? await User.findById(req.user.userId).lean() : null;
+    const creatorCompanyId = creator?.companyId || null;
+
+    const candidateEmails = parsedRows
+      .map((r) => (r.email || '').trim().toLowerCase())
+      .filter((e) => EMAIL_REGEX.test(e));
+
+    const existingUsers = await User.find({
+      email: { $in: candidateEmails },
+    });
+    const existingByEmail = new Map(
+      existingUsers.map((u) => [u.email.toLowerCase(), u])
+    );
+
+    const seenInFile = new Set();
+    const errors = [];
+    let createdCount = 0;
+    let reactivatedCount = 0;
+    let skippedCount = 0;
+
+    for (const row of parsedRows) {
+      const validated = validateBulkRow(row);
+      if (validated.error) {
+        errors.push({ row: row.rowNumber, email: validated.email, reason: validated.error });
+        continue;
+      }
+
+      const { data } = validated;
+
+      if (seenInFile.has(data.email)) {
+        skippedCount++;
+        continue;
+      }
+      seenInFile.add(data.email);
+
+      const existing = existingByEmail.get(data.email);
+      if (existing && existing.lmsStatus !== 'inactive') {
+        skippedCount++;
+        continue;
+      }
+
+      const hashedPassword = data.rawPassword ? await bcrypt.hash(data.rawPassword, 10) : undefined;
+      const scopedCompanyId = req.user.role !== 'super_admin' ? creatorCompanyId : (creatorCompanyId || null);
+
+      try {
+        let savedUser;
+        if (existing) {
+          existing.fullName = data.fullName;
+          existing.email = data.email;
+          if (hashedPassword) existing.password = hashedPassword;
+          existing.role = data.role;
+          existing.companyName = data.companyName;
+          existing.branch = data.branch;
+          existing.department = data.department;
+          existing.nationality = data.nationality;
+          existing.gender = data.gender || '';
+          existing.companyId = scopedCompanyId;
+          existing.lmsStatus = 'active';
+          savedUser = await existing.save();
+          reactivatedCount++;
+        } else {
+          const newUser = new User({
+            fullName: data.fullName,
+            email: data.email,
+            ...(hashedPassword ? { password: hashedPassword } : {}),
+            role: data.role,
+            companyName: data.companyName,
+            branch: data.branch,
+            department: data.department,
+            nationality: data.nationality,
+            gender: data.gender || '',
+            companyId: scopedCompanyId,
+          });
+          savedUser = await newUser.save();
+          createdCount++;
+        }
+
+        await autoEnrollPendingInvites(savedUser);
+      } catch (saveErr) {
+        errors.push({
+          row: row.rowNumber,
+          email: data.email,
+          reason: saveErr.message || 'Failed to save user.',
+        });
+      }
+    }
+
+    res.status(200).json({
+      message: 'Bulk upload processed',
+      totalRows: parsedRows.length,
+      createdCount,
+      reactivatedCount,
+      skippedCount,
+      failedCount: errors.length,
+      errors,
+    });
+  } catch (err) {
+    console.error('Bulk upload users error:', err);
+    res.status(err.status || 500).json({ message: err.message || 'Failed to process bulk upload', error: err.message });
   }
 };

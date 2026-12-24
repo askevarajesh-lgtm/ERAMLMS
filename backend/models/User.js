@@ -30,8 +30,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: null
   },
-  // Human-readable company name, synced from the JWT (if HCM sends `branchName`)
+  // Human-readable company name (defaults to ERAMHCM)
   companyName: {
+    type: String,
+    default: 'ERAMHCM'
+  },
+  // Fixed organizational branch
+  branch: {
     type: String,
     default: null
   },
@@ -111,6 +116,7 @@ const userSchema = new mongoose.Schema({
   ssoOtpExpires: { type: Date },
   resetPasswordOtp: { type: String },
   resetPasswordExpires: { type: Date },
+  resetPasswordAttempts: { type: Number, default: 0 },
 
   // ── Tracking ──────────────────────────────────────────────────────────────────
   // Updated on every successful SSO login. Used by the cleanup cron to find

@@ -16,6 +16,7 @@ import { Select as AntSelect } from "antd";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
+import { BRANCHES, DEFAULT_COMPANY } from "../../constants/branches";
 import AdminNavTop from "../AdminNavTop";
 import { useDispatch } from "react-redux";
 import { addUser } from "../../Redux/AdminReducer/action";
@@ -39,7 +40,8 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
     nationality: "Global",
     gender: "",
     companyId: "",
-    companyName: ""
+    companyName: DEFAULT_COMPANY,
+    branch: ""
   });
 
   const [nationalities, setNationalities] = useState([]);
@@ -211,30 +213,34 @@ const AddUser = ({ isModal = false, onSuccess, onClose }) => {
               />
             </FormControl>
 
-            {isSuperAdmin && (
-              <FormControl isRequired>
-                <FormLabel fontWeight="600" color={textSub} fontSize="sm">Company / Branch</FormLabel>
-                <AntSelect
-                  showSearch
-                  optionFilterProp="label"
-                  style={{ width: "100%" }}
-                  placeholder="Select Corporate Branch"
-                  value={detail.companyId || undefined}
-                  onChange={(val) => {
-                    const selectedComp = companies.find(c => c.companyId === val);
-                    setDetail(prev => ({
-                      ...prev,
-                      companyId: val || "",
-                      companyName: selectedComp ? selectedComp.companyName : ""
-                    }));
-                  }}
-                  options={companies.map((comp) => ({
-                    value: comp.companyId,
-                    label: `${comp.companyName} (${comp.companyId})`,
-                  }))}
-                />
-              </FormControl>
-            )}
+            <FormControl>
+              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Company</FormLabel>
+              <Input
+                type="text"
+                placeholder={DEFAULT_COMPANY}
+                name="companyName"
+                value={detail.companyName}
+                onChange={handleChange}
+                borderRadius="xl"
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Branch</FormLabel>
+              <AntSelect
+                showSearch
+                allowClear
+                optionFilterProp="label"
+                style={{ width: "100%" }}
+                placeholder="Select Branch"
+                value={detail.branch || undefined}
+                onChange={(val) => setDetail(prev => ({ ...prev, branch: val || "" }))}
+                options={BRANCHES.map((branch) => ({
+                  value: branch,
+                  label: branch,
+                }))}
+              />
+            </FormControl>
 
       <Button
         mt={4}

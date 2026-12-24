@@ -16,6 +16,7 @@ import { Select as AntSelect } from "antd";
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { DEPARTMENTS } from "../../constants/departments";
+import { BRANCHES, DEFAULT_COMPANY } from "../../constants/branches";
 import AdminNavTop from "../AdminNavTop";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
@@ -45,6 +46,8 @@ const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClo
     department: userData.department || "Global",
     nationality: userData.nationality || "Global",
     gender: userData.gender || "",
+    companyName: userData.companyName || DEFAULT_COMPANY,
+    branch: userData.branch || "",
   });
 
   const [nationalities, setNationalities] = useState([]);
@@ -137,16 +140,32 @@ const EditUser = ({ isModal = false, userId: propUserId = null, onSuccess, onClo
             </FormControl>
 
             <FormControl>
-              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Branch/Company</FormLabel>
+              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Company</FormLabel>
               <Input
                 type="text"
+                placeholder={DEFAULT_COMPANY}
                 name="companyName"
-                value={detail.companyName || "Global"}
-                isReadOnly
-                bg="gray.100"
+                value={detail.companyName}
+                onChange={handleChange}
                 borderRadius="xl"
               />
-              <Text fontSize="xs" color="gray.500" mt={1}>Company assignments are synced from HCM and cannot be edited here.</Text>
+            </FormControl>
+
+            <FormControl>
+              <FormLabel fontWeight="600" color={textSub} fontSize="sm">Branch</FormLabel>
+              <AntSelect
+                showSearch
+                allowClear
+                optionFilterProp="label"
+                style={{ width: "100%" }}
+                placeholder="Select Branch"
+                value={detail.branch || undefined}
+                onChange={(val) => setDetail(prev => ({ ...prev, branch: val || "" }))}
+                options={BRANCHES.map((branch) => ({
+                  value: branch,
+                  label: branch,
+                }))}
+              />
             </FormControl>
 
             <FormControl isRequired>

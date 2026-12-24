@@ -158,20 +158,26 @@ export default function TeacherCourses() {
 
     const handleAssignSubmit = async () => {
       if (assignMode === 'individual') {
-        if (!assignEmail.trim()) {
-          toast({ title: "Please enter a valid employee email address.", status: "info" });
+        const trimmedEmail = assignEmail.trim();
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+          toast({ title: "Please enter a valid employee email address.", status: "warning" });
           return;
         }
         setIsAssigning(true);
         try {
           const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-          await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${activeCourseId}/invite`, {
-            email: assignEmail,
+          const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${activeCourseId}/invite`, {
+            email: trimmedEmail,
             dueDate: assignDueDate || undefined
           }, {
             headers: { Authorization: `Bearer ${token}` }
           });
-          toast({ title: `Successfully invited ${assignEmail} to this course!`, status: "success", duration: 2000 });
+          toast({
+            title: res.data.message || `Successfully assigned ${trimmedEmail} to this course!`,
+            status: res.data.smtpSuccess ? "success" : "warning",
+            duration: 3500
+          });
           onAssignClose();
           setAssignEmail("");
           setAssignDueDate("");

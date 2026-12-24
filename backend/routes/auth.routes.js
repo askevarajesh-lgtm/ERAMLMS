@@ -4,6 +4,20 @@ const authController = require('../controllers/auth.controller');
 const ssoController = require('../controllers/sso.controller');
 const auth = require('../middlewares/auth');
 const rateLimit = require('express-rate-limit');
+const multer = require('multer');
+
+const bulkUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowed = /\.(xlsx|xls|csv)$/i.test(file.originalname || '');
+    if (allowed) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only .xlsx, .xls, and .csv files are allowed'));
+    }
+  }
+});
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -12,6 +26,9 @@ const authLimiter = rateLimit({
 });
 
 router.get('/', auth, authController.getAllUsers);
+router.get('/bulk-upload/template', auth, authController.downloadBulkTemplate);
+router.post('/bulk-upload/check', auth, bulkUpload.single('file'), authController.checkBulkUpload);
+router.post('/bulk-upload', auth, bulkUpload.single('file'), authController.bulkUploadUsers);
 router.post('/register', authLimiter, authController.register);
 router.post('/login', authLimiter, (req, res, next) => {
   console.log('Login route hit');

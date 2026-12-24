@@ -245,20 +245,27 @@ const Courses = () => {
   };
 
   const handleBundleInviteSubmit = async () => {
-    if (!bundleInviteEmail.trim()) {
-      toast({ title: "Missing Email", description: "Please enter a valid employee email address.", status: "warning" });
+    const trimmedEmail = bundleInviteEmail.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+      toast({ title: "Valid Email Required", description: "Please enter a valid employee email address.", status: "warning" });
       return;
     }
     setIsInviteSubmitting(true);
     try {
       const token = JSON.parse(localStorage.getItem('user'))?.token || "";
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/bundles/${activeBundleId}/invite`, {
-        email: bundleInviteEmail,
+        email: trimmedEmail,
         dueDate: bundleInviteDueDate || undefined
       }, {
         headers: { Authorization: `Bearer ${token}` }
       });
-      toast({ title: "Invite Sent", description: res.data.message, status: "success", duration: 2000 });
+      toast({
+        title: res.data.smtpSuccess ? "Email Notification Sent" : "Assigned (Email Pending)",
+        description: res.data.message,
+        status: res.data.smtpSuccess ? "success" : "warning",
+        duration: 3500
+      });
       onBundleInviteClose();
       setBundleInviteEmail("");
       setBundleInviteDueDate("");
@@ -442,20 +449,27 @@ const Courses = () => {
 
   const handleAssignSubmit = async () => {
     if (assignMode === 'individual') {
-      if (!assignEmail.trim()) {
-        toast({ title: "Missing Email", description: "Please enter a valid employee email address.", status: "warning" });
+      const trimmedEmail = assignEmail.trim();
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+        toast({ title: "Valid Email Required", description: "Please enter a valid employee email address.", status: "warning" });
         return;
       }
       setIsAssigning(true);
       try {
         const token = JSON.parse(localStorage.getItem('user'))?.token || "";
-        await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${activeCourseId}/invite`, {
-          email: assignEmail,
+        const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/courses/${activeCourseId}/invite`, {
+          email: trimmedEmail,
           dueDate: assignDueDate || undefined
         }, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        toast({ title: "Invite Sent", description: `Successfully invited ${assignEmail} to this course!`, status: "success", duration: 2000 });
+        toast({
+          title: res.data.smtpSuccess ? "Course Assigned & Email Sent" : "Course Assigned (Email Failed)",
+          description: res.data.message || `Successfully assigned ${trimmedEmail} to this course!`,
+          status: res.data.smtpSuccess ? "success" : "warning",
+          duration: 3500
+        });
         onAssignClose();
         setAssignEmail("");
         setAssignDueDate("");

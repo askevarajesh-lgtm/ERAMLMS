@@ -1,7 +1,99 @@
 const nodemailer = require('nodemailer');
+const axios = require('axios');
 const EmailLog = require('../models/EmailLog');
 
 let transporter = null;
+let sendPulseTokenCache = {
+  accessToken: null,
+  expiresAt: 0
+};
+
+/**
+ * Strip HTML tags to create a clean plain-text fallback for email clients & spam filters.
+ */
+function htmlToPlainText(html) {
+  return String(html || '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h1|h2|h3|li|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Fetch and cache a SendPulse OAuth2 Bearer token.
+ */
+async function getSendPulseToken() {
+  const now = Date.now();
+  if (sendPulseTokenCache.accessToken && now < sendPulseTokenCache.expiresAt - 60000) {
+    return sendPulseTokenCache.accessToken;
+  }
+
+  const clientId = process.env.SENDPULSE_CLIENT_ID;
+  const clientSecret = process.env.SENDPULSE_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    throw new Error('SendPulse credentials (SENDPULSE_CLIENT_ID / SENDPULSE_CLIENT_SECRET) are missing');
+  }
+
+  const res = await axios.post(
+    'https://api.sendpulse.com/oauth/access_token',
+    {
+      grant_type: 'client_credentials',
+      client_id: clientId,
+      client_secret: clientSecret
+    },
+    { timeout: 10000 }
+  );
+
+  const { access_token: accessToken, expires_in: expiresIn } = res.data || {};
+  if (!accessToken) {
+    throw new Error('Failed to obtain SendPulse access token');
+  }
+
+  sendPulseTokenCache = {
+    accessToken,
+    expiresAt: now + (Number(expiresIn) || 3600) * 1000
+  };
+  return accessToken;
+}
+
+/**
+ * Send an email via SendPulse HTTPS REST API.
+ */
+async function sendViaSendPulse({ to, subject, body, text }) {
+  const token = await getSendPulseToken();
+  const fromEmail = process.env.SENDPULSE_FROM_EMAIL || 'noreply@eramengineering.com';
+  const fromName = (process.env.SENDPULSE_FROM_NAME || 'ERAM SkillUp').replace(/^["']|["']$/g, '');
+
+  const payload = {
+    email: {
+      html: Buffer.from(String(body || ''), 'utf8').toString('base64'),
+      text: text || htmlToPlainText(body),
+      subject,
+      from: {
+        name: fromName,
+        email: fromEmail
+      },
+      to: [{ email: to }]
+    }
+  };
+
+  const res = await axios.post('https://api.sendpulse.com/smtp/emails', payload, {
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json'
+    },
+    timeout: 15000
+  });
+
+  return res.data;
+}
 
 async function getTransporter() {
   if (transporter) return transporter;
@@ -10,14 +102,15 @@ async function getTransporter() {
   if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
     transporter = nodemailer.createTransport({
       host: process.env.SMTP_HOST,
-      port: parseInt(process.env.SMTP_PORT || '587'),
+      port: parseInt(process.env.SMTP_PORT || '587', 10),
       secure: process.env.SMTP_SECURE === 'true',
+      pool: true,
       auth: {
         user: process.env.SMTP_USER,
         pass: process.env.SMTP_PASS
       },
       tls: {
-        rejectUnauthorized: false
+        rejectUnauthorized: process.env.NODE_ENV === 'production'
       }
     });
     return transporter;
@@ -39,7 +132,6 @@ async function getTransporter() {
     return transporter;
   } catch (err) {
     console.error('[SMTP] Ethereal config failed, using direct mock log transporter', err);
-    // Return dummy transporter
     return {
       sendMail: async (options) => {
         console.log(`[SMTP MOCK] Sent email: ${options.to}`);
@@ -49,56 +141,66 @@ async function getTransporter() {
   }
 }
 
-async function sendMail({ to, subject, body, type, otp }) {
+async function sendMail({ to, subject, body, text, type, otp }) {
+  const recipient = String(to || '').toLowerCase().trim();
+  const plainText = text || htmlToPlainText(body);
+
   try {
-    const activeTransporter = await getTransporter();
-    
-    // Normalize email recipient to lower case and trim spaces to avoid DB case mismatch
-    const recipient = String(to || '').toLowerCase().trim();
+    let previewUrl = null;
+    let providerId = null;
 
-    const mailOptions = {
-      from: process.env.SMTP_FROM || '"SkillUp Corporate LMS" <no-reply@skillup.com>',
-      to: recipient,
-      subject,
-      html: body
-    };
+    if (process.env.SENDPULSE_ENABLED === 'true') {
+      const spResult = await sendViaSendPulse({
+        to: recipient,
+        subject,
+        body,
+        text: plainText
+      });
+      providerId = spResult?.id || 'sendpulse';
+    } else {
+      const activeTransporter = await getTransporter();
+      const mailOptions = {
+        from: process.env.SMTP_FROM || '"ERAM SkillUp" <noreply@eramengineering.com>',
+        to: recipient,
+        subject,
+        text: plainText,
+        html: body
+      };
 
-    const info = await activeTransporter.sendMail(mailOptions);
-    
-    // If it's Ethereal, log the preview URL
-    const previewUrl = nodemailer.getTestMessageUrl(info);
-    if (previewUrl) {
-      console.log(`[SMTP PREVIEW] View simulated email at: ${previewUrl}`);
+      const info = await activeTransporter.sendMail(mailOptions);
+      previewUrl = nodemailer.getTestMessageUrl(info) || null;
+      providerId = info?.messageId || null;
+      if (previewUrl) {
+        console.log(`[SMTP PREVIEW] View simulated email at: ${previewUrl}`);
+      }
     }
 
-    // Save Email Log to MongoDB
     const emailLog = new EmailLog({
       to: recipient,
       subject,
       body,
       type,
-      otp
+      otp: otp ? '[REDACTED]' : undefined
     });
     await emailLog.save();
 
-    return { success: true, previewUrl, logId: emailLog._id };
+    return { success: true, providerId, previewUrl, logId: emailLog._id };
   } catch (err) {
-    console.error('[SMTP ERROR] Failed to send email', err);
-    // Still save the log so that the user can see it in their Outbox Drawer!
+    const errMsg = err.response?.data?.message || err.message;
+    console.error('[MAIL ERROR] Failed to send email:', errMsg);
     try {
-      const recipient = String(to || '').toLowerCase().trim();
       const emailLog = new EmailLog({
         to: recipient,
         subject,
         body,
         type,
-        otp
+        otp: otp ? '[REDACTED]' : undefined
       });
       await emailLog.save();
-      return { success: false, error: err.message, logId: emailLog._id };
+      return { success: false, error: errMsg, logId: emailLog._id };
     } catch (dbErr) {
       console.error('Failed to log email to DB', dbErr);
-      return { success: false, error: err.message };
+      return { success: false, error: errMsg };
     }
   }
 }

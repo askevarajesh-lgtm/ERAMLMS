@@ -38,17 +38,28 @@ const Login = () => {
   const [forgotOtp, setForgotOtp] = useState("");
   const [forgotNewPassword, setForgotNewPassword] = useState("");
   const [isSendingForgot, setIsSendingForgot] = useState(false);
+  const [isResettingForgot, setIsResettingForgot] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   async function handleSendForgotCode() {
-    if (!forgotEmail) {
-      toast({ title: "Email Required", description: "Please enter your email", status: "warning", duration: 3000 });
+    const trimmedEmail = forgotEmail.trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!trimmedEmail || !emailRegex.test(trimmedEmail)) {
+      toast({ title: "Valid Email Required", description: "Please enter a valid corporate email address", status: "warning", duration: 3000 });
       return;
     }
     setIsSendingForgot(true);
     try {
-      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, { email: forgotEmail });
-      toast({ title: "Code Sent", description: res.data.message || "Verification code sent to your email!", status: "success", duration: 3000 });
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/forgot-password`, { email: trimmedEmail });
+      toast({ title: "Code Sent", description: res.data.message || "Verification code sent to your email!", status: "success", duration: 3500 });
       setForgotStep(2);
+      setResendCooldown(60);
     } catch (err) {
       toast({ title: "Error", description: err.response?.data?.message || "Failed to send code", status: "error", duration: 4000 });
     } finally {
@@ -57,15 +68,16 @@ const Login = () => {
   }
 
   async function handleResetPassword() {
-    if (!forgotOtp || !forgotNewPassword) {
+    if (!forgotOtp.trim() || !forgotNewPassword.trim()) {
       toast({ title: "Missing Fields", description: "Please enter both the OTP code and new password", status: "warning", duration: 3000 });
       return;
     }
+    setIsResettingForgot(true);
     try {
       const res = await axios.post(`${process.env.REACT_APP_API_URL}/api/auth/reset-password`, {
-        email: forgotEmail,
-        otp: forgotOtp,
-        newPassword: forgotNewPassword,
+        email: forgotEmail.trim(),
+        otp: forgotOtp.trim(),
+        newPassword: forgotNewPassword.trim(),
       });
       toast({ title: "Success", description: "Password updated successfully!", status: "success", duration: 3000 });
 
@@ -96,8 +108,13 @@ const Login = () => {
 
       setShowForgot(false);
       setForgotStep(1);
+      setForgotOtp("");
+      setForgotNewPassword("");
+      setResendCooldown(0);
     } catch (err) {
       toast({ title: "Reset Failed", description: err.response?.data?.message || "Password reset failed", status: "error", duration: 4000 });
+    } finally {
+      setIsResettingForgot(false);
     }
   }
 
@@ -344,10 +361,21 @@ const Login = () => {
                     fontSize="sm"
                     fontWeight="700"
                     onClick={handleResetPassword}
+                    isLoading={isResettingForgot}
                     _hover={{ bg: "rgba(255, 255, 255, 0.22)", borderColor: "white" }}
                     transition="all 0.2s"
                   >
                     Reset & Sign In
+                  </Button>
+                  <Button
+                    variant="link"
+                    size="xs"
+                    color="rgba(255, 255, 255, 0.78)"
+                    isDisabled={resendCooldown > 0 || isSendingForgot}
+                    onClick={handleSendForgotCode}
+                    alignSelf="center"
+                  >
+                    {resendCooldown > 0 ? `Resend OTP in ${resendCooldown}s` : "Resend Verification Code"}
                   </Button>
                 </>
               )}
@@ -361,6 +389,9 @@ const Login = () => {
                 onClick={() => {
                   setShowForgot(false);
                   setForgotStep(1);
+                  setForgotOtp("");
+                  setForgotNewPassword("");
+                  setResendCooldown(0);
                 }}
               >
                 Back to Sign In

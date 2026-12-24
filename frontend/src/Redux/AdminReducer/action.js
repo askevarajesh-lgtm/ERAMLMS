@@ -105,12 +105,13 @@ export const getProduct=(page,limit,search,order,sortBy,companyId,category)=>(di
     }).catch(e=>dispatch({type:PRODUCT_FAILURE}))
    
 }
-export const getUser=(page,limit,search,order,companyId,role)=>(dispatch)=>{
+export const getUser=(page,limit,search,order,companyId,role,branch)=>(dispatch)=>{
     const token = JSON.parse(localStorage.getItem('user'))?.token || "";
     dispatch({type:PRODUCT_REQUEST})
     let url = `${process.env.REACT_APP_API_URL}/api/auth?page=${page}&limit=${limit}&q=${search || ""}&sortOrder=${order || ""}`;
     if (companyId) url += `&companyId=${companyId}`;
     if (role) url += `&role=${role}`;
+    if (branch) url += `&branch=${encodeURIComponent(branch)}`;
     axios.get(url,{
       headers:{
         Authorization:`Bearer ${token}`

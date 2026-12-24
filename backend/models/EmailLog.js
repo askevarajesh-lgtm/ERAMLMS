@@ -17,7 +17,7 @@ const emailLogSchema = new mongoose.Schema({
   },
   type: {
     type: String,
-    enum: ['sso', 'forgot-password', 'course-invite'],
+    enum: ['sso', 'forgot-password', 'course-invite', 'course-assigned', 'bundle-assigned'],
     required: true
   },
   otp: {

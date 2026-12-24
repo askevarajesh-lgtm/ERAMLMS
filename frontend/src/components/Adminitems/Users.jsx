@@ -32,7 +32,7 @@ import { Table, Thead, Tbody, Tr, Th, Td } from "@chakra-ui/react";
 import { AddIcon, EditIcon } from "@chakra-ui/icons";
 import { useDispatch, useSelector } from "react-redux";
 import { Select as AntSelect, Table as AntTable, Dropdown as AntDropdown, Tag as AntTag } from "antd";
-import { MoreVertical, Edit3, Trash2, BarChart2, Users as UsersIcon } from "lucide-react";
+import { MoreVertical, Edit3, Trash2, BarChart2, Users as UsersIcon, Upload } from "lucide-react";
 import PageHeader from "../shared/PageHeader";
 import convertDateFormat, {
   deleteUsers,
@@ -42,6 +42,8 @@ import AdminNavTop from "../AdminNavTop";
 import { useModalToast } from "../../context/GlobalModalToast";
 import AddUser from "./AddUser";
 import EditUser from "./EditUsers";
+import BulkUploadUsersModal from "./BulkUploadUsersModal";
+import { BRANCHES, DEFAULT_COMPANY } from "../../constants/branches";
 
 const ROLE_COLORS = {
   super_admin: "gold",
@@ -64,12 +66,14 @@ const Users = () => {
   const [order, setOrder] = useState("");
   const [companies, setCompanies] = useState([]);
   const [selectedCompany, setSelectedCompany] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState("");
   const [selectedRole, setSelectedRole] = useState("");
   const limit = 10;
 
   const { isOpen: isLnaOpen, onOpen: onLnaOpen, onClose: onLnaClose } = useDisclosure();
   const { isOpen: isAddOpen, onOpen: onAddOpen, onClose: onAddClose } = useDisclosure();
   const { isOpen: isEditOpen, onOpen: onEditOpen, onClose: onEditClose } = useDisclosure();
+  const { isOpen: isBulkOpen, onOpen: onBulkOpen, onClose: onBulkClose } = useDisclosure();
   const [editingUserId, setEditingUserId] = useState(null);
   const [lnaLogs, setLnaLogs] = useState([]);
   const [isLoadingLna, setIsLoadingLna] = useState(false);
@@ -106,8 +110,8 @@ const Users = () => {
 
   useEffect(() => {
     setTablePage(1);
-    dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole));
-  }, [page, search, order, selectedCompany, selectedRole, dispatch]);
+    dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole, selectedBranch));
+  }, [page, search, order, selectedCompany, selectedRole, selectedBranch, dispatch]);
 
   useEffect(() => {
     if (userRole === "super_admin") {
@@ -175,18 +179,16 @@ const Users = () => {
           >
     
             <Flex gap={3} flexWrap="wrap" align="center">
-              {userRole === "super_admin" && (
-                <AntSelect
-                  allowClear
-                  showSearch
-                  optionFilterProp="label"
-                  placeholder="All Branches"
-                  style={{ width: 170 }}
-                  value={selectedCompany || undefined}
-                  onChange={(val) => setSelectedCompany(val || "")}
-                  options={companies.map(c => ({ value: c.companyId, label: c.companyName }))}
-                />
-              )}
+              <AntSelect
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                placeholder="All Branches"
+                style={{ width: 170 }}
+                value={selectedBranch || undefined}
+                onChange={(val) => setSelectedBranch(val || "")}
+                options={BRANCHES.map(b => ({ value: b, label: b }))}
+              />
               <AntSelect
                 allowClear
                 placeholder="All Roles"
@@ -210,6 +212,9 @@ const Users = () => {
                   { value: "desc", label: "Name Z → A" },
                 ]}
               />
+              <Button onClick={onBulkOpen} leftIcon={<Upload size={14} />} variant="crmSecondary" size="sm" whiteSpace="nowrap">
+                Bulk Upload
+              </Button>
               <Button onClick={onAddOpen} variant="crmPrimary" size="sm" whiteSpace="nowrap">
                 + Add Employee
               </Button>
@@ -270,12 +275,22 @@ const Users = () => {
                   key: "email",
                 },
                 {
-                  title: "Branch/Company",
+                  title: "Company",
                   dataIndex: "companyName",
                   key: "companyName",
                   render: (val) => (
                     <Text fontWeight="600" color="app.primary" fontSize="sm">
-                      {val || "Global"}
+                      {val || DEFAULT_COMPANY}
+                    </Text>
+                  ),
+                },
+                {
+                  title: "Branch",
+                  dataIndex: "branch",
+                  key: "branch",
+                  render: (val) => (
+                    <Text fontWeight="500" fontSize="sm">
+                      {val || "—"}
                     </Text>
                   ),
                 },
@@ -500,11 +515,18 @@ const Users = () => {
             <AddUser
               isModal
               onClose={onAddClose}
-              onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole))}
+              onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole, selectedBranch))}
             />
           </ModalBody>
         </ModalContent>
       </Modal>
+
+      {/* Bulk Upload Modal */}
+      <BulkUploadUsersModal
+        isOpen={isBulkOpen}
+        onClose={onBulkClose}
+        onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole, selectedBranch))}
+      />
 
       {/* Edit Employee Modal */}
       <Modal isOpen={isEditOpen} onClose={onEditClose} size="xl" scrollBehavior="inside" isCentered>
@@ -519,7 +541,7 @@ const Users = () => {
                 isModal
                 userId={editingUserId}
                 onClose={onEditClose}
-                onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole))}
+                onSuccess={() => dispatch(getUser(page, limit, search, order, selectedCompany, selectedRole, selectedBranch))}
               />
             )}
           </ModalBody>

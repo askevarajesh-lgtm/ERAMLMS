@@ -659,6 +659,7 @@ const CourseInvite = require('../models/CourseInvite');
 
 exports.createCourseInvite = async (req, res) => {
   try {
+    const crypto = require('crypto');
     const { id } = req.params;
     const { email, dueDate } = req.body;
     const { role } = req.user;
@@ -670,25 +671,13 @@ exports.createCourseInvite = async (req, res) => {
     const course = await Course.findById(id);
     if (!course) return res.status(404).json({ message: 'Course not found' });
 
-    if (!email || !email.trim()) {
-      return res.status(400).json({ message: 'Email address is required to invite a student.' });
+    const targetEmail = String(email || '').toLowerCase().trim();
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!targetEmail || !emailRegex.test(targetEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid employee email address.' });
     }
 
-    const targetEmail = String(email).toLowerCase().trim();
-
-    // Generate random 6-digit number OTP code
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const invite = new CourseInvite({
-      courseId: id,
-      email: targetEmail,
-      otp,
-      dueDate: dueDate ? new Date(dueDate) : undefined
-    });
-
-    await invite.save();
-
-    // Auto-create Enrollment immediately if the target user is already registered in the system!
+    // Auto-create Enrollment immediately if the target user is already registered in the system
     const User = require('../models/User');
     const Enrollment = require('../models/Enrollment');
     const userTarget = await User.findOne({ email: targetEmail });
@@ -713,18 +702,30 @@ exports.createCourseInvite = async (req, res) => {
     }
 
     const { sendMail } = require('../utils/mailer');
-    const frontendUrl = process.env.FRONTEND_URL;
-    const inviteUrl = `${frontendUrl}/course/${id}?otp=${otp}`;
-    
-    let dueDateSection = "";
+    const frontendUrl = process.env.FRONTEND_URL || 'https://lms.eramworkforce.com';
+
+    let dueDateSection = '';
     if (dueDate) {
       dueDateSection = `
         <p style="font-size: 14px; color: #E53E3E; font-weight: 700; margin-top: 10px; margin-bottom: 20px; text-align: center;">
-          ⏰ Assignment Deadline: ${new Date(dueDate).toLocaleDateString()}
+          Assignment Deadline: ${new Date(dueDate).toLocaleDateString()}
         </p>
       `;
     }
 
+    let invite = null;
+    if (!userTarget) {
+      const otp = crypto.randomInt(100000, 1000000).toString();
+      invite = new CourseInvite({
+        courseId: id,
+        email: targetEmail,
+        otp,
+        dueDate: dueDate ? new Date(dueDate) : undefined
+      });
+      await invite.save();
+    }
+
+    const courseUrl = `${frontendUrl}/course/${id}`;
     const mailBody = `
       <div style="font-family: 'Inter', Helvetica, Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 40px 20px; color: #1A202C;">
         <div style="text-align: center; margin-bottom: 30px;">
@@ -732,44 +733,45 @@ exports.createCourseInvite = async (req, res) => {
           <p style="color: #718096; font-size: 14px; margin: 5px 0 0 0;">Internal Corporate Learning Platform</p>
         </div>
         <div style="background-color: #F7FAFC; border-radius: 16px; padding: 30px; border: 1px solid #E2E8F0; box-shadow: 0 4px 6px rgba(0,0,0,0.02);">
-          <h2 style="font-size: 20px; font-weight: 700; color: #2D3748; margin-top: 0; margin-bottom: 15px;">Private Course Invite</h2>
+          <h2 style="font-size: 20px; font-weight: 700; color: #2D3748; margin-top: 0; margin-bottom: 15px;">New Training Course Assigned</h2>
           <p style="font-size: 16px; line-height: 1.6; color: #4A5568; margin-bottom: 20px;">
-            You have been specially invited to participate in the corporate training course: <strong style="color: #6B46C1;">${course.title}</strong>.
+            Hello${userTarget?.fullName ? ` ${userTarget.fullName}` : ''}, you have been assigned the corporate training course: <strong style="color: #6B46C1;">${course.title}</strong>.
           </p>
           ${dueDateSection}
-          <div style="background-color: #EDF2F7; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 25px;">
-            <p style="font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #718096; font-weight: 600; margin: 0 0 10px 0;">Your Secure 6-Digit OTP Unlock Code</p>
-            <span style="font-family: monospace; font-size: 36px; font-weight: 800; color: #2D3748; letter-spacing: 4px;">${otp}</span>
+          <div style="text-align: center; margin-top: 25px;">
+            <a href="${courseUrl}" target="_blank" rel="noopener noreferrer" style="display: inline-block; background: linear-gradient(135deg, #6B46C1 0%, #4D2DB7 100%); color: #FFFFFF; font-weight: 700; font-size: 16px; padding: 16px 32px; text-decoration: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(107, 70, 193, 0.25);">Start Course Now</a>
           </div>
-          <div style="text-align: center;">
-            <a href="${inviteUrl}" style="display: inline-block; background: linear-gradient(135deg, #6B46C1 0%, #4D2DB7 100%); color: #FFFFFF; font-weight: 700; font-size: 16px; padding: 16px 32px; text-decoration: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(107, 70, 193, 0.25);">Accept Invite & Start Course</a>
-          </div>
+          <p style="font-size: 13px; color: #718096; text-align: center; margin-top: 18px; margin-bottom: 0;">
+            Sign in with your corporate account to access this course.
+          </p>
         </div>
         <div style="text-align: center; margin-top: 30px;">
-          <p style="font-size: 12px; color: #A0AEC0; margin: 0;">This email is a secure system notification generated by the SkillUp E-Learning platform.</p>
+          <p style="font-size: 12px; color: #A0AEC0; margin: 0;">This email is a secure system notification generated by the ERAM SkillUp platform.</p>
         </div>
       </div>
     `;
 
     const mailResult = await sendMail({
       to: targetEmail,
-      subject: `[SkillUp] Course Invite: ${course.title}`,
+      subject: `[SkillUp] Course Assigned: ${course.title}`,
       body: mailBody,
-      type: 'course-invite',
-      otp
+      type: userTarget ? 'course-assigned' : 'course-invite'
     });
 
     res.status(201).json({
       message: mailResult.success
-        ? `Invite generated successfully for ${targetEmail}. OTP is: ${otp}`
-        : `Invite generated & logged in simulated outbox (SMTP dispatch failed: ${mailResult.error})`,
+        ? (userTarget
+            ? `Course assigned and confirmation email sent to ${targetEmail}.`
+            : `Course invite email sent to ${targetEmail}.`)
+        : `Course assigned for ${targetEmail}, but email delivery failed: ${mailResult.error}`,
       smtpSuccess: mailResult.success,
-      invite: {
-        email: invite.email,
-        otp: invite.otp,
-        createdAt: invite.createdAt,
-        previewUrl: mailResult.previewUrl
-      }
+      assignedDirectly: Boolean(userTarget),
+      invite: invite
+        ? {
+            email: invite.email,
+            createdAt: invite.createdAt
+          }
+        : { email: targetEmail }
     });
 
   } catch (err) {
