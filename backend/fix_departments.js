@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const User = require('./models/User');
 require('dotenv').config();
 
-mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/elearning').then(async () => {
+mongoose.connect(process.env.MONGODB_URI).then(async () => {
   const result = await User.updateMany(
     { department: 'Global Operations' },
     { $set: { department: 'Global' } }
