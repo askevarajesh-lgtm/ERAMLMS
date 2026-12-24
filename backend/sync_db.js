@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const syncService = require('./services/sync.service');
 require('dotenv').config();
 
-const mongoURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/elearning';
+const mongoURI = process.env.MONGODB_URI;
 
 const run = async () => {
   try {

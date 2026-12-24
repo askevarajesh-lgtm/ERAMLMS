@@ -3,7 +3,7 @@ const Department = require('./models/Department');
 const Nationality = require('./models/Nationality');
 require('dotenv').config();
 
-const mongoURI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/elearning';
+const mongoURI = process.env.MONGODB_URI;
 
 const departments = [
   { name: 'IT' },

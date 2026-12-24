@@ -7,7 +7,7 @@ require('dotenv').config();
 
 const test = async () => {
   try {
-    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/e-learning');
+    await mongoose.connect(process.env.MONGODB_URI);
     console.log('Connected to DB');
 
     const email = "diana.i@skillup.com";
